@@ -17,6 +17,7 @@ import LegalConsentModal from '@/components/legal/LegalConsentModal';
 import MenuTabIcon from '@/components/navigation/MenuTabIcon';
 import { TallerShellContext } from '@/components/navigation/TallerShellContext';
 import { AgendaTabIcon, NuevaCotizacionFlotante, TallerChrome } from '@/components/navigation/TallerChrome';
+import { useAgenteBorradoresPendientesQuery } from '@/hooks/useAgenteIaQueries';
 import { usePipelineComercialQuery } from '@/hooks/usePipelineComercialQuery';
 import { pasoDeCaso } from '@/utils/pasoComercial';
 import { CotizacionLibreModal } from '@/components/chats/CotizacionLibreModal';
@@ -43,6 +44,7 @@ export default function TabLayout() {
     { limite: 100, fetchAllEstados: true },
     { enabled: cuentaAprobada && !esMecanicoEquipo },
   );
+  const borradores = useAgenteBorradoresPendientesQuery(cuentaAprobada && escritorio);
   const porAgendar = useMemo(
     () => (pipeline.data?.results ?? []).filter((row) => pasoDeCaso(row) === 'por_agendar').length,
     [pipeline.data?.results],
@@ -131,13 +133,13 @@ export default function TabLayout() {
 
   return (
     <TallerShellContext.Provider value={shell}>
-    <View style={shellStyles.frame}>
+    <View style={[shellStyles.frame, escritorio && shellStyles.fila]}>
     {!esMecanicoEquipo ? (
       <TallerChrome
         nombre={obtenerNombreProveedor()}
         porAgendar={porAgendar}
-        variante={escritorio ? 'superior' : 'marca'}
-        compacto={width < 1280}
+        variante={escritorio ? 'lateral' : 'marca'}
+        porRevisar={borradores.data?.count ?? 0}
       />
     ) : null}
     <View style={shellStyles.escena}>
@@ -158,7 +160,7 @@ export default function TabLayout() {
             borderTopColor: C.border.light,
             height: tabH + insets.bottom,
             paddingBottom: insets.bottom,
-            paddingTop: 6,
+            paddingTop: 4,
             ...platformShadow({
               shadowColor: C.text.primary,
               shadowOffset: { width: 0, height: -2 },
@@ -168,15 +170,16 @@ export default function TabLayout() {
             }),
           },
         tabBarLabelStyle: {
-          fontSize: 13,
+          fontSize: 11,
           fontFamily: TYPOGRAPHY.fontFamily.sansMedium,
-          marginTop: 2,
+          lineHeight: 14,
+          marginTop: 0,
         },
         tabBarIconStyle: {
           marginBottom: 0,
         },
         tabBarItemStyle: {
-          paddingVertical: 2,
+          paddingVertical: 0,
         },
       }}
     >
@@ -194,6 +197,7 @@ export default function TabLayout() {
         name="cotizaciones"
         options={{
           title: 'Cotizaciones',
+          tabBarLabel: 'Cotizar',
           href: esMecanicoEquipo ? null : undefined,
           tabBarIcon: ({ color, focused }) => (
             <FileText size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
@@ -246,7 +250,6 @@ export default function TabLayout() {
         name="perfil"
         options={{
           title: 'Menú',
-          href: esMecanicoEquipo ? undefined : null,
           tabBarIcon: ({ focused }) => <MenuTabIcon focused={focused} />,
         }}
       />
@@ -357,7 +360,11 @@ const shellStyles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.institutional.canvas,
   },
+  fila: {
+    flexDirection: 'row',
+  },
   escena: {
+    minWidth: 0,
     flex: 1,
   },
 });

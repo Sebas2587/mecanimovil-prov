@@ -35,6 +35,7 @@ import {
   Clock,
   Wrench,
   MapPinned,
+  ClipboardList,
   type LucideIcon,
 } from 'lucide-react-native';
 import TabScreenWrapper from '@/components/TabScreenWrapper';
@@ -347,8 +348,14 @@ export default function PerfilScreen() {
   const gestionRows: SettingRow[] = useMemo(() => {
     if (esMecanicoEquipo) return [];
     const rows: SettingRow[] = [];
-    // Tab inferior «Servicios» = órdenes operativas. Catálogo/precios vive aquí (Mis servicios).
+    // «Servicios» = órdenes operativas. Catálogo/precios vive aquí (Mis servicios).
     if (!esSupervisor || puede('servicios')) {
+      rows.push({
+        Icon: ClipboardList,
+        title: 'Servicios',
+        subtitle: 'Órdenes en curso y terminadas',
+        onPress: () => router.push('/(tabs)/ordenes'),
+      });
       rows.push({
         Icon: Wrench,
         title: 'Mis servicios',

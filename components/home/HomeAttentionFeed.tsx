@@ -1,42 +1,32 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowRight,
-  CalendarClock,
-  CheckCircle2,
-  ClipboardList,
-  Clock3,
-  FilePenLine,
-  MessageCircle,
-  Send,
-  Users,
-  Wrench,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Bell, ChevronRight, MessageCircle, Search } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
+import { useAlerts } from '@/context/AlertsContext';
+import { useChats } from '@/context/ChatsContext';
 import { usePipelineComercialQuery } from '@/hooks/usePipelineComercialQuery';
 import { useCotizacionesCanalTallerQuery } from '@/hooks/useCotizacionesCanalTallerQuery';
-import { useAgenteBorradoresPendientesQuery } from '@/hooks/useAgenteIaQueries';
+import {
+  useAgenteBorradoresPendientesQuery,
+  useAgenteIaActividadQuery,
+  useAgenteIaConfigQuery,
+} from '@/hooks/useAgenteIaQueries';
+import { useEquipoTallerQuery } from '@/hooks/useEquipoTallerQuery';
 import { CHAT_INBOX_QUERY_KEY, useChatInboxQuery } from '@/hooks/useChatInboxQuery';
 import { invalidateProveedorComercialQueries } from '@/utils/invalidateProveedorComercial';
 import websocketService from '@/app/services/websocketService';
-import { InstitutionalText } from '@/design-system/components/InstitutionalText';
-import { BORDERS, COLORS, SHADOWS, SPACING, TYPOGRAPHY, withOpacity } from '@/app/design-system/tokens';
-import { ICON_STROKE_WIDTH } from '@/design-system/iconography';
-import type { PipelineComercialItem } from '@/services/pipelineComercialService';
-import type { CotizacionCanal } from '@/services/cotizacionCanalService';
 import type { InboxChatItem } from '@/services/omnichannelService';
 import { obtenerNombreSeguro } from '@/services/ordenesProveedor';
-import { navegarAtencionHoy } from '@/utils/navegarCasoPipeline';
-import { pasoDeCaso } from '@/utils/pasoComercial';
 import { agendaProveedorService, type CitaAgendaPersonal } from '@/services/agendaProveedorService';
-import { estadoCotizacionVista } from '@/utils/cotizacionPresentacion';
-import { parseFechaLocal, startOfDay } from '@/utils/fechaLocal';
-import { carrilDeCita, type CarrilCita } from '@/utils/tableroTaller';
-import { formatearMontoCLP } from '@/utils/formatearMontoCLP';
+import { navegarAtencionHoy } from '@/utils/navegarCasoPipeline';
+import { omnichannelChatHref } from '@/utils/chatRoutes';
 import { consultaSinDatos, textoLista } from '@/utils/cargaHonesta';
+import { abrirWhatsAppCotizacion, mensajeSeguimientoCotizacion } from '@/utils/compartirCotizacionCliente';
+import { CLIPBOARD_MENSAJE_COPIADO } from '@/utils/entregaCotizacionCopy';
+import { showAlert } from '@/utils/platformAlert';
 import {
   HOME_DECISIONES_QUERY_KEY,
   resumenDecision,
@@ -44,10 +34,24 @@ import {
   useHomeDecisionesQuery,
   type Decision,
 } from './HomeDecisionesMarketplace';
+import {
+  agendaDeHoy,
+  citasEnAgenda,
+  construirItemsHoy,
+  filtrarItems,
+  FILTROS_HOY,
+  type AccionItem,
+  type FiltroHoy,
+  type ItemHoy,
+  type PedidoHoy,
+} from './hoy21/modelo';
+import { HoyFila, HoyFilaAviso, HoyFiltros, HoyHoja, HoyKpis, HoyTarjeta, tonoPrincipal, type Kpi } from './hoy21/piezas';
+import { HOY, TARJETA, texto } from './hoy21/estilos';
 
-const I = COLORS.institutional;
-const WIDE_METRICS = 720;
-const WIDE_SPLIT = 960;
+const ESCRITORIO = 1024;
+/** Bajo este ancho la agenda y el agente bajan debajo de la lista. */
+const DOS_COLUMNAS = 1280;
+const VISIBLES_MOVIL = 3;
 
 interface HomeAttentionFeedProps {
   enabled?: boolean;
@@ -56,77 +60,9 @@ interface HomeAttentionFeedProps {
   onAgendar?: () => void;
 }
 
-type VerboAccion = 'Agendar' | 'Iniciar' | 'Continuar' | 'Enviar' | 'Revisar' | 'Aceptar' | 'Seguir';
-
-type AccionHoy = {
-  id: string;
-  titulo: string;
-  meta: string;
-  verbo: VerboAccion;
-  icono: 'agenda' | 'iniciar' | 'continuar' | 'firma' | 'revisar' | 'aceptar' | 'seguir';
-};
-
-type ActividadHoy = {
-  id: string;
-  nombre: string;
-  detalle: string;
-  folio: string;
-};
-
-type MetricaHoy = {
-  id: string;
-  label: string;
-  value: number;
-  icon: LucideIcon;
-  accent: boolean;
-  href: Href;
-  cargando?: boolean;
-};
-
-const ORDEN_VERBO: Record<VerboAccion, number> = {
-  Agendar: 0,
-  Iniciar: 1,
-  Continuar: 2,
-  Enviar: 3,
-  Aceptar: 4,
-  Revisar: 5,
-  Seguir: 6,
-};
-
-function saludo(nombre: string): string {
-  const hora = new Date().getHours();
-  const momento = hora >= 5 && hora < 12
-    ? 'Buenos días'
-    : hora >= 12 && hora < 19
-      ? 'Buenas tardes'
-      : 'Buenas noches';
-  const limpio = nombre.trim();
-  return limpio ? `${momento}, ${limpio}` : momento;
-}
-
 function fechaLarga(ahora = new Date()): string {
-  const texto = ahora.toLocaleDateString('es-CL', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
-}
-
-function fechaCorta(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const fecha = new Date(iso);
-  if (Number.isNaN(fecha.getTime())) return '';
-  return fecha.toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }).replace('.', '');
-}
-
-function unirMeta(partes: Array<string | null | undefined>): string {
-  return partes.map((parte) => parte?.trim()).filter(Boolean).join(' · ');
-}
-
-function metaCaso(row: PipelineComercialItem, extra?: string): string {
-  const monto = row.monto_clp != null && row.monto_clp > 0 ? formatearMontoCLP(row.monto_clp) : '';
-  return unirMeta([row.servicio_resumen, row.vehiculo_resumen, monto, extra]);
+  const t = ahora.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 function chatEsperaCliente(chat: InboxChatItem): boolean {
@@ -134,18 +70,33 @@ function chatEsperaCliente(chat: InboxChatItem): boolean {
   return Boolean(chat.cliente_sin_responder) || (chat.mensajes_no_leidos || 0) > 0;
 }
 
-function fraseMensajes(cantidad: number): string {
-  if (cantidad <= 0) {
-    return 'Nadie está esperando respuesta. Cuando un cliente escriba, la IA arma el borrador y tú lo revisas antes de enviarlo.';
-  }
-  if (cantidad === 1) {
-    return 'Hay 1 cliente esperando. Responde en el chat y la IA actualizará su cotización.';
-  }
-  return `Hay ${cantidad} clientes esperando. Responde en el chat y la IA actualizará su cotización.`;
+function pedidoDeDecision(decision: Decision): PedidoHoy {
+  const esOrden = decision.kind === 'orden';
+  return {
+    id: esOrden ? `aceptar-orden-${decision.orden.id}` : `aceptar-oferta-${decision.oferta.id}`,
+    titulo: tituloDecision(decision),
+    cliente: esOrden
+      ? obtenerNombreSeguro(decision.orden.cliente_detail)
+      : decision.oferta.solicitud_detail?.cliente_nombre?.trim() || '',
+    resumen: resumenDecision(decision) || '',
+    abrir: () => router.push(
+      (esOrden ? `/orden-detalle/${decision.orden.id}` : `/solicitud-detalle/${decision.oferta.solicitud}`) as Href,
+    ),
+  };
 }
 
-function idDecision(item: Decision): string {
-  return item.kind === 'orden' ? `aceptar-orden-${item.orden.id}` : `aceptar-oferta-${item.oferta.id}`;
+async function recordarPorWhatsApp(accion: Extract<AccionItem, { tipo: 'recordar' }>) {
+  const { cotizacion } = accion;
+  const url = cotizacion.share_url || cotizacion.url_publica;
+  if (!url) return;
+  const mensaje = mensajeSeguimientoCotizacion({
+    clienteNombre: cotizacion.cliente_nombre,
+    numeroPublico: cotizacion.numero_publico,
+    servicio: cotizacion.servicio_nombre,
+    url,
+  });
+  const via = await abrirWhatsAppCotizacion({ telefono: cotizacion.cliente_telefono, mensaje, url });
+  if (via === 'clipboard') showAlert('Mensaje copiado', CLIPBOARD_MENSAJE_COPIADO);
 }
 
 export function HomeAttentionFeed({
@@ -154,16 +105,20 @@ export function HomeAttentionFeed({
   onRefreshFeed,
 }: HomeAttentionFeedProps) {
   const { width } = useWindowDimensions();
-  const metricasAnchadas = width >= WIDE_METRICS;
-  const columnas = width >= WIDE_SPLIT;
+  const escritorio = Platform.OS === 'web' && width >= ESCRITORIO;
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { obtenerNombreProveedor } = useAuth();
-  const accionesRef = useRef<Map<string, () => void>>(new Map());
+  const { usuario, obtenerNombreProveedor } = useAuth();
+  const { alertasNoLeidas } = useAlerts();
+  const { totalMensajesNoLeidos } = useChats();
 
-  const pipelineQuery = usePipelineComercialQuery(
-    { limite: 8, fetchAllEstados: true },
-    { enabled },
-  );
+  const [filtro, setFiltro] = useState<FiltroHoy>('todas');
+  const [busqueda, setBusqueda] = useState('');
+  const [verTodas, setVerTodas] = useState(false);
+  const [hoja, setHoja] = useState<ItemHoy | null>(null);
+  const buscador = useRef<TextInput>(null);
+
+  const pipelineQuery = usePipelineComercialQuery({ limite: 8, fetchAllEstados: true }, { enabled });
   const cotizacionesQuery = useCotizacionesCanalTallerQuery(enabled);
   const citasActivasQuery = useQuery({
     queryKey: ['citas-activas-proveedor'],
@@ -177,326 +132,100 @@ export function HomeAttentionFeed({
   const borradoresQuery = useAgenteBorradoresPendientesQuery(enabled);
   const decisionesQuery = useHomeDecisionesQuery(enabled);
   const chatsQuery = useChatInboxQuery(enabled);
+  const equipo = useEquipoTallerQuery(enabled);
+  const agenteConfig = useAgenteIaConfigQuery(enabled && escritorio);
+  const agenteActividad = useAgenteIaActividadQuery(enabled && escritorio);
 
-  const modelo = useMemo(() => {
-    const accionesMapa = new Map<string, () => void>();
-    const acciones: AccionHoy[] = [];
-    const filas = pipelineQuery.data?.results ?? [];
-    const cotizacionesEnPipeline = new Set(
-      filas.map((row) => row.cotizacion_id).filter((id): id is number => id != null),
-    );
-    const cotizacionesConAccion = new Set<number>();
+  const hayEquipo = Boolean(equipo.miembros?.some((m) => m.activo && m.rol === 'mecanico'));
 
-    const cotizaciones = cotizacionesQuery.data ?? [];
-    const citas = citasActivasQuery.data ?? [];
-    const citaPorId = new Map(citas.map((cita) => [cita.id, cita]));
-    const citaPorCotizacion = new Map(
-      citas
-        .filter((cita) => cita.cotizacion_canal_origen_id != null)
-        .map((cita) => [cita.cotizacion_canal_origen_id as number, cita]),
-    );
-    let porRevisar = cotizaciones.filter((cotizacion) => estadoCotizacionVista(cotizacion) === 'borrador').length;
-    let esperando = cotizaciones.filter((cotizacion) => estadoCotizacionVista(cotizacion) === 'enviada').length;
-    const porAgendar = cotizaciones.filter((cotizacion) => estadoCotizacionVista(cotizacion) === 'aceptada').length;
-    const enAgendaPorPapel = cotizaciones.filter((cotizacion) => estadoCotizacionVista(cotizacion) === 'agendada').length;
-    const enAgenda = citasActivasQuery.isSuccess
-      ? citas.filter((cita) => carrilDeCita({
-        estado: cita.estado,
-        horarioPorConfirmar: cita.horario_por_confirmar,
-        fecha: cita.fecha_servicio,
-        checklistId: cita.checklist_id,
-        checklistEstado: cita.checklist_estado,
-      }) !== 'fuera').length
-      : enAgendaPorPapel;
+  const items = useMemo(() => construirItemsHoy({
+    cotizaciones: cotizacionesQuery.data ?? [],
+    citas: citasActivasQuery.data ?? [],
+    citasListas: citasActivasQuery.isSuccess,
+    filas: pipelineQuery.data?.results ?? [],
+    pedidos: (decisionesQuery.data ?? []).map(pedidoDeDecision),
+    hayEquipo,
+    abrirCaso: navegarAtencionHoy,
+  }), [citasActivasQuery.data, citasActivasQuery.isSuccess, cotizacionesQuery.data, decisionesQuery.data, hayEquipo, pipelineQuery.data?.results]);
 
-    for (const row of filas) {
-      const paso = pasoDeCaso(row);
-      const nombre = row.cliente_nombre?.trim() || 'Cliente';
-      if (paso === 'por_agendar') {
-        const id = `agendar-${row.tipo_entidad}-${row.entidad_id}`;
-        accionesMapa.set(id, () => navegarAtencionHoy(row));
-        acciones.push({
-          id,
-          titulo: `Agendar a ${nombre}`,
-          meta: metaCaso(row),
-          verbo: 'Agendar',
-          icono: 'agenda',
-        });
-        if (row.cotizacion_id) cotizacionesConAccion.add(row.cotizacion_id);
-        continue;
-      }
-      if (paso === 'por_enviar') {
-        const id = `revisar-${row.tipo_entidad}-${row.entidad_id}`;
-        accionesMapa.set(id, () => navegarAtencionHoy(row));
-        acciones.push({
-          id,
-          titulo: `Revisar cotización para ${nombre}`,
-          meta: metaCaso(row, fechaCorta(row.fecha_referencia) ? `creada ${fechaCorta(row.fecha_referencia)}` : ''),
-          verbo: 'Revisar',
-          icono: 'revisar',
-        });
-        continue;
-      }
-      if (paso === 'esperando') {
-        const enviada = row.estado_normalizado === 'cotizacion_enviada'
-          || row.estado_normalizado === 'en_negociacion';
-        if (!enviada) continue;
-        if (row.esperando_respuesta_24h || row.demorado_48h) {
-          const id = `seguir-${row.tipo_entidad}-${row.entidad_id}`;
-          accionesMapa.set(id, () => navegarAtencionHoy(row));
-          acciones.push({
-            id,
-            titulo: `Dar seguimiento a ${nombre}`,
-            meta: metaCaso(row),
-            verbo: 'Seguir',
-            icono: 'seguir',
-          });
-        }
-        continue;
-      }
-    }
+  const citas = useMemo(() => citasActivasQuery.data ?? [], [citasActivasQuery.data]);
+  const agenda = useMemo(() => agendaDeHoy(citas), [citas]);
 
-    const hoy = startOfDay(new Date()).getTime();
-    const citasAtendidas = new Set<number>();
-    const empujarCita = (cita: CitaAgendaPersonal, cotizacion?: CotizacionCanal) => {
-      const carril: CarrilCita = carrilDeCita({
-        estado: cita.estado,
-        horarioPorConfirmar: cita.horario_por_confirmar,
-        fecha: cita.fecha_servicio,
-        checklistId: cita.checklist_id,
-        checklistEstado: cita.checklist_estado,
-      });
-      const dia = parseFechaLocal(cita.fecha_servicio || cotizacion?.fecha_agendada);
-      const yaToca = !dia || dia.getTime() <= hoy;
-      const nombre = cita.detalle?.cliente_nombre?.trim()
-        || cotizacion?.cliente_nombre?.trim()
-        || 'el cliente';
-      const meta = cotizacion
-        ? metaCotizacion(cotizacion)
-        : unirMeta([
-          cita.detalle?.servicio_nombre,
-          [cita.detalle?.vehiculo_marca, cita.detalle?.vehiculo_modelo, cita.detalle?.vehiculo_patente].filter(Boolean).join(' '),
-        ]);
-      const id = `cita-${cita.id}`;
-      const abrir = () => router.push(`/cita-agenda-personal/${cita.id}`);
-      if (carril === 'esperando_firma') {
-        accionesMapa.set(id, abrir);
-        acciones.push({ id, titulo: `Pedir la firma a ${nombre}`, meta, verbo: 'Enviar', icono: 'firma' });
-        return;
-      }
-      if (carril === 'en_taller') {
-        const enRevision = (cita.checklist_estado || '').toUpperCase() === 'PENDIENTE_FIRMA_SUPERVISOR';
-        accionesMapa.set(id, abrir);
-        acciones.push({
-          id,
-          titulo: enRevision ? `Revisar servicio de ${nombre}` : `Continuar servicio de ${nombre}`,
-          meta,
-          verbo: 'Continuar',
-          icono: 'continuar',
-        });
-        return;
-      }
-      if (carril === 'sin_registro' || (carril === 'proxima' && yaToca)) {
-        accionesMapa.set(id, abrir);
-        acciones.push({ id, titulo: `Iniciar servicio de ${nombre}`, meta, verbo: 'Iniciar', icono: 'iniciar' });
-      }
-    };
-    for (const cotizacion of cotizaciones) {
-      if (!cotizacion.id) continue;
-      const vista = estadoCotizacionVista(cotizacion);
-      const nombre = cotizacion.cliente_nombre?.trim() || 'el cliente';
-      if (vista === 'aceptada') {
-        if (cotizacionesConAccion.has(cotizacion.id)) continue;
-        const id = `agendar-cot-${cotizacion.id}`;
-        const citaId = cotizacion.cita_personal_id;
-        const cotizacionId = cotizacion.id;
-        accionesMapa.set(id, () => {
-          if (citaId) router.push(`/cita-agenda-personal/${citaId}?agendar=1`);
-          else router.push(`/cotizacion-canal/${cotizacionId}`);
-        });
-        acciones.push({
-          id,
-          titulo: `Agendar a ${nombre}`,
-          meta: metaCotizacion(cotizacion),
-          verbo: 'Agendar',
-          icono: 'agenda',
-        });
-        continue;
-      }
-      if (vista === 'agendada') {
-        const cita = (cotizacion.cita_personal_id ? citaPorId.get(cotizacion.cita_personal_id) : undefined)
-          ?? citaPorCotizacion.get(cotizacion.id);
-        if (cita) {
-          citasAtendidas.add(cita.id);
-          if (citasActivasQuery.isSuccess) empujarCita(cita, cotizacion);
-          continue;
-        }
-        if (citasActivasQuery.isSuccess) continue;
-        const dia = parseFechaLocal(cotizacion.fecha_agendada);
-        const yaToca = !dia || dia.getTime() <= hoy;
-        if (!yaToca) continue;
-        const id = `iniciar-cot-${cotizacion.id}`;
-        const citaId = cotizacion.cita_personal_id;
-        const cotizacionId = cotizacion.id;
-        accionesMapa.set(id, () => {
-          if (citaId) router.push(`/cita-agenda-personal/${citaId}`);
-          else router.push(`/cotizacion-canal/${cotizacionId}`);
-        });
-        acciones.push({
-          id,
-          titulo: `Iniciar servicio de ${nombre}`,
-          meta: metaCotizacion(cotizacion),
-          verbo: 'Iniciar',
-          icono: 'iniciar',
-        });
-        continue;
-      }
-      if (vista !== 'borrador') continue;
-      if (cotizacionesEnPipeline.has(cotizacion.id)) continue;
-      const id = `enviar-${cotizacion.id}`;
-      const cotizacionId = cotizacion.id;
-      accionesMapa.set(id, () => {
-        router.push(`/cotizacion-canal/${cotizacionId}`);
-      });
-      acciones.push({
-        id,
-        titulo: `Revisar cotización para ${nombre}`,
-        meta: metaCotizacion(cotizacion),
-        verbo: 'Revisar',
-        icono: 'revisar',
-      });
-    }
+  const conteos = useMemo(() => Object.fromEntries(
+    FILTROS_HOY.map((f) => [f.id, filtrarItems(items, f.id).length]),
+  ) as Record<FiltroHoy, number>, [items]);
 
-    if (citasActivasQuery.isSuccess) {
-      for (const cita of citas) {
-        if (citasAtendidas.has(cita.id) || cita.horario_por_confirmar) continue;
-        empujarCita(cita);
-      }
-    }
-
-    for (const decision of decisionesQuery.data ?? []) {
-      const id = idDecision(decision);
-      accionesMapa.set(id, () => abrirDecision(decision));
-      const cliente = clienteDecision(decision);
-      acciones.push({
-        id,
-        titulo: cliente ? `Aceptar pedido de ${cliente}` : `Aceptar ${tituloDecision(decision)}`,
-        meta: resumenDecision(decision) || tituloDecision(decision),
-        verbo: 'Aceptar',
-        icono: 'aceptar',
-      });
-    }
-
-    acciones.sort((a, b) => ORDEN_VERBO[a.verbo] - ORDEN_VERBO[b.verbo]);
-
-    const actividad: ActividadHoy[] = [...cotizaciones]
-      .filter((cotizacion) => cotizacion.estado !== 'cancelada' && cotizacion.estado !== 'rechazada')
-      .sort((a, b) => (b.actualizado_en || b.creado_en || '').localeCompare(a.actualizado_en || a.creado_en || ''))
-      .slice(0, 3)
-      .map((cotizacion) => {
-        const id = `actividad-cot-${cotizacion.id}`;
-        const cotizacionId = cotizacion.id;
-        const citaId = cotizacion.cita_personal_id;
-        accionesMapa.set(id, () => {
-          if (estadoCotizacionVista(cotizacion) === 'entregada' && cotizacion.cita_ultima_id) {
-            router.push(`/cita-agenda-personal/${cotizacion.cita_ultima_id}`);
-            return;
-          }
-          if (estadoCotizacionVista(cotizacion) === 'agendada' && citaId) {
-            router.push(`/cita-agenda-personal/${citaId}`);
-            return;
-          }
-          if (cotizacionId) router.push(`/cotizacion-canal/${cotizacionId}`);
-        });
-        return {
-          id,
-          nombre: cotizacion.cliente_nombre?.trim() || 'Cliente',
-          detalle: unirMeta([
-            cotizacion.servicio_nombre,
-            [cotizacion.vehiculo_marca, cotizacion.vehiculo_modelo, cotizacion.vehiculo_patente].filter(Boolean).join(' '),
-          ]) || 'Cotización',
-          folio: cotizacion.numero_publico?.trim() || 'Ver caso',
-        };
-      });
-
-    const chatsPendientes = (chatsQuery.data ?? []).filter(chatEsperaCliente).length;
-
-    return {
-      acciones: acciones.slice(0, 8),
-      accionesMapa,
-      actividad,
-      chatsPendientes,
-      metricas: [
-        {
-          id: 'revisar',
-          label: 'Por revisar',
-          value: porRevisar,
-          icon: FilePenLine,
-          accent: porRevisar > 0,
-          href: '/(tabs)/cotizaciones?estado=borrador' as Href,
-        },
-        {
-          id: 'esperando',
-          label: 'Esperando respuesta',
-          value: esperando,
-          icon: Clock3,
-          accent: false,
-          href: '/(tabs)/cotizaciones?estado=enviada' as Href,
-        },
-        {
-          id: 'agendar',
-          label: 'Por agendar',
-          value: porAgendar,
-          icon: CalendarClock,
-          accent: porAgendar > 0,
-          href: '/(tabs)/calendario?vista=por_agendar' as Href,
-        },
-        {
-          id: 'agenda',
-          label: 'En agenda',
-          value: enAgenda,
-          icon: CheckCircle2,
-          accent: false,
-          href: '/(tabs)/calendario?vista=en_agenda' as Href,
-        },
-      ] satisfies MetricaHoy[],
-    };
-  }, [chatsQuery.data, citasActivasQuery.data, citasActivasQuery.isSuccess, cotizacionesQuery.data, decisionesQuery.data, pipelineQuery.data?.results]);
-
-  accionesRef.current = modelo.accionesMapa;
+  const filtrados = filtrarItems(items, filtro, busqueda);
+  const recortar = !escritorio && filtro === 'todas' && !verTodas && filtrados.length > VISIBLES_MOVIL + 1;
+  const visibles = recortar ? filtrados.slice(0, VISIBLES_MOVIL) : filtrados;
+  const primeroId = filtrados.find((i) => i.estado !== 'rechazada')?.id;
 
   const cargandoCifras = consultaSinDatos(cotizacionesQuery) || consultaSinDatos(citasActivasQuery);
-  const cargandoAcciones = cargandoCifras
-    || consultaSinDatos(pipelineQuery)
-    || consultaSinDatos(decisionesQuery);
-  const cargandoActividad = consultaSinDatos(cotizacionesQuery);
-  const cargandoMensajes = consultaSinDatos(chatsQuery);
-  const textoAcciones = textoLista(
-    cargandoAcciones,
-    modelo.acciones.length,
-    'Cargando lo que necesita tu atención.',
-    'Nada pendiente. Cuando entre una cotización o una aceptación, aparece aquí.',
-  );
-  const textoActividad = textoLista(
-    cargandoActividad,
-    modelo.actividad.length,
-    'Cargando la actividad reciente.',
-    'Todavía no hay cotizaciones en el taller.',
-  );
-  const metricas = modelo.metricas.map((metrica) => (
-    cargandoCifras ? { ...metrica, cargando: true, accent: false } : metrica
-  ));
+  const cargando = cargandoCifras || consultaSinDatos(pipelineQuery) || consultaSinDatos(decisionesQuery);
+  const fallo = cotizacionesQuery.isError && cotizacionesQuery.data == null;
+  const textoVacio = fallo && filtrados.length === 0
+    ? 'No pudimos cargar las cotizaciones.'
+    : textoLista(
+      cargando,
+      filtrados.length,
+      'Cargando lo que necesita tu atención.',
+      items.length === 0
+        ? 'Nada pendiente. Cuando entre una cotización o una aceptación, aparece aquí.'
+        : 'No hay casos con este filtro.',
+    );
 
-  const onPressAccion = useCallback((id: string) => {
-    accionesRef.current.get(id)?.();
+  const porRevisar = borradoresQuery.data?.count ?? 0;
+  const esperandoRespuesta = (chatsQuery.data ?? []).filter(chatEsperaCliente).length;
+  const cifra = (valor: number) => (cargandoCifras || fallo ? null : valor);
+
+  const elegirFiltro = useCallback((siguiente: FiltroHoy) => {
+    setFiltro(siguiente);
+    setVerTodas(false);
   }, []);
 
-  const verCotizaciones = useCallback(() => {
-    router.push('/(tabs)/cotizaciones');
+  const kpis: Kpi[] = [
+    {
+      id: 'revisar',
+      label: 'Por revisar',
+      valor: cifra(conteos.revision),
+      onPress: () => elegirFiltro('revision'),
+    },
+    {
+      id: 'esperando',
+      label: 'Esperando',
+      valor: cifra(conteos.vista + items.filter((i) => i.estado === 'enviada').length),
+      onPress: () => router.push('/(tabs)/cotizaciones?estado=enviada' as Href),
+    },
+    {
+      id: 'agenda',
+      label: 'En agenda',
+      valor: cifra(citasEnAgenda(citas)),
+      onPress: () => router.push('/(tabs)/calendario?vista=en_agenda' as Href),
+    },
+    ...(escritorio ? [{
+      id: 'agendar',
+      label: 'Por agendar',
+      valor: cifra(conteos.agendar),
+      onPress: () => elegirFiltro('agendar'),
+    }] : []),
+  ];
+
+  const actuar = useCallback((item: ItemHoy, accion: AccionItem) => {
+    if (accion.tipo === 'ruta') router.push(accion.ruta as Href);
+    else if (accion.tipo === 'recordar') void recordarPorWhatsApp(accion);
+    else item.abrir?.();
   }, []);
 
-  const verMensajes = useCallback(() => {
-    router.push('/(tabs)/chats');
+  // El chat usa el mismo armado de ruta que el resto de la app.
+  const abrirHoja = useCallback((item: ItemHoy) => {
+    setHoja({
+      ...item,
+      secundarias: item.secundarias.map((a) => (
+        a.tipo === 'ruta' && a.ruta.startsWith('/chat-omnicanal')
+          ? { ...a, ruta: omnichannelChatHref(Number(a.ruta.split('=')[1])) as string }
+          : a
+      )),
+    });
   }, []);
 
   const refreshAll = useCallback(async () => {
@@ -512,25 +241,14 @@ export function HomeAttentionFeed({
       queryClient.invalidateQueries({ queryKey: ['agenda-calendario'] }),
     ]);
     onRefreshFeed?.();
-  }, [
-    borradoresQuery,
-    chatsQuery,
-    cotizacionesQuery,
-    decisionesQuery,
-    onRefreshFeed,
-    pipelineQuery,
-    queryClient,
-  ]);
+  }, [borradoresQuery, chatsQuery, cotizacionesQuery, decisionesQuery, onRefreshFeed, pipelineQuery, queryClient]);
 
   useEffect(() => {
-    if (refreshing) {
-      void refreshAll();
-    }
+    if (refreshing) void refreshAll();
   }, [refreshing, refreshAll]);
 
   useEffect(() => {
     if (!enabled) return;
-
     const unsubIa = websocketService.onAgenteIaEvent(() => {
       invalidateProveedorComercialQueries(queryClient);
       void queryClient.invalidateQueries({ queryKey: CHAT_INBOX_QUERY_KEY });
@@ -543,7 +261,6 @@ export function HomeAttentionFeed({
       invalidateProveedorComercialQueries(queryClient);
       void queryClient.invalidateQueries({ queryKey: HOME_DECISIONES_QUERY_KEY });
     });
-
     return () => {
       unsubIa();
       unsubMensaje?.();
@@ -551,446 +268,243 @@ export function HomeAttentionFeed({
     };
   }, [enabled, queryClient]);
 
+  useEffect(() => {
+    if (!escritorio) return;
+    const alTeclear = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        buscador.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', alTeclear);
+    return () => window.removeEventListener('keydown', alTeclear);
+  }, [escritorio]);
+
   if (!enabled) return null;
 
-  const nombre = obtenerNombreProveedor() || 'taller';
+  const nombre = usuario?.first_name?.trim() || obtenerNombreProveedor() || 'taller';
+
+  const encabezado = (
+    <View style={[s.encabezado, !escritorio && { paddingTop: insets.top }]}>
+      <View style={s.saludo}>
+        <Text numberOfLines={1} accessibilityRole="header" style={s.hola}>Hola, {nombre}</Text>
+        <Text style={texto.menor}>{fechaLarga()}</Text>
+      </View>
+      {escritorio ? (
+        <View style={[s.buscador, TARJETA]}>
+          <Search size={18} color={HOY.gris} />
+          <TextInput
+            ref={buscador}
+            value={busqueda}
+            onChangeText={setBusqueda}
+            placeholder="Buscar patente, cliente o servicio"
+            placeholderTextColor={HOY.gris}
+            accessibilityLabel="Buscar patente, cliente o servicio"
+            style={s.entrada}
+          />
+          <Text style={[texto.menor, s.atajo]}>⌘K</Text>
+        </View>
+      ) : (
+        <>
+          <Icono label="Mensajes" punto={totalMensajesNoLeidos > 0} onPress={() => router.push('/(tabs)/chats')}>
+            <MessageCircle size={22} color={HOY.tinta} />
+          </Icono>
+          <Icono label="Notificaciones" punto={alertasNoLeidas > 0} onPress={() => router.push('/notificaciones')}>
+            <Bell size={22} color={HOY.tinta} />
+          </Icono>
+        </>
+      )}
+    </View>
+  );
+
+  const avisos = (
+    <>
+      <HoyFilaAviso
+        icono="agente"
+        titulo="Agente:"
+        detalle={porRevisar > 0
+          ? `${porRevisar} ${porRevisar === 1 ? 'lista' : 'listas'} para revisar`
+          : 'sin borradores pendientes'}
+        onPress={() => (porRevisar > 0 ? elegirFiltro('revision') : router.push('/configuracion-agente-ia'))}
+      />
+      {esperandoRespuesta > 0 ? (
+        <HoyFilaAviso
+          icono="mensajes"
+          titulo="Mensajes:"
+          detalle={`${esperandoRespuesta} ${esperandoRespuesta === 1 ? 'cliente espera' : 'clientes esperan'} respuesta`}
+          onPress={() => router.push('/(tabs)/chats')}
+        />
+      ) : null}
+    </>
+  );
+
+  const cabezaLista = (
+    <View style={s.cabeza}>
+      <Text accessibilityRole="header" style={texto.titulo}>
+        {escritorio ? 'Cotizaciones por estado' : 'Requieren tu acción'}
+      </Text>
+      <Enlace label="Ver cotizaciones" onPress={() => router.push('/(tabs)/cotizaciones')} />
+    </View>
+  );
+
+  const filtros = <HoyFiltros activo={filtro} conteos={conteos} onChange={elegirFiltro} />;
+
+  const vacio = textoVacio ? (
+    <View style={s.vacio}>
+      <Text style={texto.cuerpo}>{textoVacio}</Text>
+      {fallo ? <Enlace label="Reintentar" onPress={() => void refreshAll()} /> : null}
+    </View>
+  ) : null;
+
+  const abrirCita = (cita: CitaAgendaPersonal) => router.push(`/cita-agenda-personal/${cita.id}`);
+  const textoAgenda = textoLista(
+    consultaSinDatos(citasActivasQuery),
+    agenda.length,
+    'Cargando la agenda.',
+    'No hay citas para hoy.',
+  );
+  const panelAgenda = (
+    <View style={[s.panel, TARJETA]}>
+      <View style={s.cabeza}>
+        <Text accessibilityRole="header" style={texto.titulo}>Agenda de hoy</Text>
+        <Enlace
+          label={!escritorio && agenda.length > 1 ? `Ver ${agenda.length} citas` : 'Ver agenda'}
+          onPress={() => router.push('/(tabs)/calendario')}
+        />
+      </View>
+      {textoAgenda ? <Text style={texto.menor}>{textoAgenda}</Text> : (escritorio ? agenda : agenda.slice(0, 1)).map((cita) => (
+        <Pressable key={cita.id} style={s.cita} onPress={() => abrirCita(cita)} accessibilityRole="button">
+          <Text style={[texto.fuerte, texto.cifra]}>{cita.hora_servicio?.slice(0, 5)}</Text>
+          <View style={s.crece}>
+            <Text numberOfLines={1} style={texto.fuerte}>{cita.detalle?.servicio_nombre || 'Cita'}</Text>
+            <Text numberOfLines={1} style={texto.menor}>
+              {[[cita.detalle?.vehiculo_marca, cita.detalle?.vehiculo_modelo].filter(Boolean).join(' '), cita.mecanico_nombre].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+          <ChevronRight size={18} color={HOY.gris} />
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  const hojaAcciones = <HoyHoja item={hoja} onClose={() => setHoja(null)} onActuar={actuar} />;
+
+  if (!escritorio) {
+    return (
+      <View style={s.movil}>
+        {encabezado}
+        <HoyKpis kpis={kpis} />
+        {avisos}
+        {cabezaLista}
+        {filtros}
+        {vacio ?? visibles.map((item) => (
+          <HoyTarjeta key={item.id} item={item} tono={tonoPrincipal(item, item.id === primeroId)} onActuar={actuar} onMas={abrirHoja} />
+        ))}
+        {recortar ? (
+          <Pressable style={[s.verMas, TARJETA]} onPress={() => setVerTodas(true)} accessibilityRole="button">
+            <Text style={texto.fuerte}>Ver {filtrados.length - VISIBLES_MOVIL} más</Text>
+          </Pressable>
+        ) : null}
+        {panelAgenda}
+        {hojaAcciones}
+      </View>
+    );
+  }
+
+  const eventos = agenteActividad.data?.eventos_recientes ?? [];
+  const agenteActivo = agenteConfig.data?.habilitado && agenteConfig.data.agente_ia_disponible_en_plan !== false;
 
   return (
-    <View style={styles.feed}>
-      <View style={[styles.hero, columnas && styles.heroRow]}>
-        <View style={styles.heroCopy}>
-          <InstitutionalText role="captionBold" color="primary">
-            {fechaLarga()}
-          </InstitutionalText>
-          <InstitutionalText role="h1" style={styles.saludo}>
-            {saludo(nombre)}
-          </InstitutionalText>
-          <InstitutionalText role="body" color="body">
-            Esto es lo que necesita tu atención hoy.
-          </InstitutionalText>
+    <View style={s.web}>
+      {encabezado}
+      <HoyKpis kpis={kpis} />
+      <View style={width < DOS_COLUMNAS ? s.apiladas : s.columnas}>
+        <View style={[width >= DOS_COLUMNAS && s.principal, s.panel, TARJETA]}>
+          {cabezaLista}
+          {filtros}
+          {vacio ?? visibles.map((item) => (
+            <HoyFila key={item.id} item={item} tono={tonoPrincipal(item, item.id === primeroId)} onActuar={actuar} onMas={abrirHoja} />
+          ))}
         </View>
-      </View>
-
-      <View style={styles.metricas}>
-        {metricas.map((metrica) => (
-          <MetricaCard
-            key={metrica.id}
-            metrica={metrica}
-            ancha={metricasAnchadas}
-          />
-        ))}
-      </View>
-
-      <View style={[styles.split, columnas && styles.splitRow]}>
-        <View style={styles.splitMain}>
-          <View style={styles.sectionHead}>
-            <View style={styles.sectionCopy}>
-              <InstitutionalText role="h3">Siguiente acción</InstitutionalText>
-              <InstitutionalText role="caption" color="body">
-                Un vistazo rápido para no dejar nada pendiente.
-              </InstitutionalText>
+        <View style={width < DOS_COLUMNAS ? s.apiladas : s.lateral}>
+          {panelAgenda}
+          <View style={[s.panel, TARJETA]}>
+            <View style={s.cabeza}>
+              <Text accessibilityRole="header" style={texto.titulo}>Actividad del agente</Text>
+              {agenteActivo ? <Text style={[texto.menor, s.activo]}>● Activo</Text> : null}
             </View>
-            <Pressable
-              onPress={verCotizaciones}
-              style={styles.link}
-              accessibilityRole="button"
-              accessibilityLabel="Ver cotizaciones"
-            >
-              <InstitutionalText role="captionBold" color="primary">
-                Ver cotizaciones
-              </InstitutionalText>
-              <ArrowRight size={16} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
+            {avisos}
+            {eventos.slice(0, 4).map((evento) => (
+              <Pressable
+                key={evento.conversation_id}
+                style={s.cita}
+                onPress={() => router.push(omnichannelChatHref(evento.conversation_id))}
+                accessibilityRole="button"
+              >
+                <View style={s.crece}>
+                  <Text numberOfLines={1} style={texto.fuerte}>{evento.cliente_nombre || 'Cliente'}</Text>
+                  <Text numberOfLines={1} style={texto.menor}>{evento.estado_label}</Text>
+                </View>
+                <ChevronRight size={18} color={HOY.gris} />
+              </Pressable>
+            ))}
+            <Pressable style={s.botonSuave} onPress={() => router.push('/configuracion-agente-ia')} accessibilityRole="button">
+              <Text style={texto.fuerte}>Abrir agente</Text>
             </Pressable>
           </View>
-
-          {textoAcciones ? (
-            <View style={styles.vacio}>
-              <InstitutionalText role="body" color="body">
-                {textoAcciones}
-              </InstitutionalText>
-            </View>
-          ) : (
-            <View style={styles.acciones}>
-              {modelo.acciones.map((accion) => (
-                <AccionRow key={accion.id} accion={accion} onPress={onPressAccion} />
-              ))}
-            </View>
-          )}
-        </View>
-
-        <View style={[styles.aside, columnas && styles.asideWide]}>
-          <View style={styles.asideIcono}>
-            <MessageCircle size={20} color={I.onPrimary} strokeWidth={ICON_STROKE_WIDTH} />
-          </View>
-          <InstitutionalText role="h3" color={I.onDark} style={styles.asideTitulo}>
-            Mensajes que requieren respuesta
-          </InstitutionalText>
-          <InstitutionalText role="body" color={I.onDarkSoft}>
-            {cargandoMensajes ? 'Cargando mensajes.' : fraseMensajes(modelo.chatsPendientes)}
-          </InstitutionalText>
-          <Pressable
-            onPress={verMensajes}
-            style={styles.asideCta}
-            accessibilityRole="button"
-            accessibilityLabel="Ver mensajes"
-          >
-            <MessageCircle size={16} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-            <InstitutionalText role="bodyBold">Ver mensajes</InstitutionalText>
-          </Pressable>
         </View>
       </View>
-
-      <View style={styles.actividad}>
-        <View style={styles.sectionHead}>
-          <View style={styles.sectionCopy}>
-            <InstitutionalText role="h4">Actividad reciente</InstitutionalText>
-            <InstitutionalText role="caption" color="body">
-              Tus clientes y sus cotizaciones, en un solo lugar.
-            </InstitutionalText>
-          </View>
-          <Users size={20} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-        </View>
-        {textoActividad ? (
-          <InstitutionalText role="body" color="body">
-            {textoActividad}
-          </InstitutionalText>
-        ) : (
-          <View style={styles.actividadGrid}>
-            {modelo.actividad.map((item) => (
-              <ActividadCard
-                key={item.id}
-                item={item}
-                ancha={metricasAnchadas}
-                onPress={onPressAccion}
-              />
-            ))}
-          </View>
-        )}
-      </View>
+      {hojaAcciones}
     </View>
   );
 }
 
-function metaCotizacion(cotizacion: CotizacionCanal): string {
-  const vehiculo = unirMeta([
-    [cotizacion.vehiculo_marca, cotizacion.vehiculo_modelo].filter(Boolean).join(' '),
-    cotizacion.vehiculo_patente,
-  ]);
-  return unirMeta([
-    cotizacion.servicio_nombre,
-    vehiculo,
-    fechaCreada(cotizacion),
-  ]);
-}
-
-function fechaCreada(cotizacion: CotizacionCanal): string {
-  const corta = fechaCorta(cotizacion.creado_en || cotizacion.actualizado_en);
-  return corta ? `creada ${corta}` : '';
-}
-
-function clienteDecision(decision: Decision): string {
-  if (decision.kind === 'orden') return obtenerNombreSeguro(decision.orden.cliente_detail);
-  return decision.oferta.solicitud_detail?.cliente_nombre?.trim() || '';
-}
-
-function abrirDecision(decision: Decision) {
-  if (decision.kind === 'orden') {
-    router.push(`/orden-detalle/${decision.orden.id}`);
-    return;
-  }
-  router.push(`/solicitud-detalle/${decision.oferta.solicitud}`);
-}
-
-const ICONO_ACCION: Record<AccionHoy['icono'], LucideIcon> = {
-  agenda: CalendarClock,
-  iniciar: CheckCircle2,
-  continuar: Wrench,
-  firma: FilePenLine,
-  revisar: Send,
-  aceptar: ClipboardList,
-  seguir: Clock3,
-};
-
-const AccionRow = memo(function AccionRow({
-  accion,
-  onPress,
-}: {
-  accion: AccionHoy;
-  onPress: (id: string) => void;
-}) {
-  const handlePress = useCallback(() => onPress(accion.id), [accion.id, onPress]);
-  const Icono = ICONO_ACCION[accion.icono];
-  const acento = accion.icono === 'agenda' || accion.icono === 'iniciar' || accion.icono === 'continuar' || accion.icono === 'firma';
+function Enlace({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable
-      onPress={handlePress}
-      style={styles.accion}
-      accessibilityRole="button"
-      accessibilityLabel={`${accion.verbo}. ${accion.titulo}`}
-    >
-      <View style={[styles.accionIcono, acento ? styles.accionIconoAcento : styles.accionIconoNeutro]}>
-        <Icono
-          size={20}
-          color={acento ? I.primary : I.ink}
-          strokeWidth={ICON_STROKE_WIDTH}
-        />
-      </View>
-      <View style={styles.accionCopy}>
-        <InstitutionalText role="bodyBold" numberOfLines={1}>
-          {accion.titulo}
-        </InstitutionalText>
-        {accion.meta ? (
-          <InstitutionalText role="caption" color="body" numberOfLines={1}>
-            {accion.meta}
-          </InstitutionalText>
-        ) : null}
-      </View>
-      <InstitutionalText role="captionBold" color="primary">
-        {accion.verbo}
-      </InstitutionalText>
+    <Pressable onPress={onPress} style={s.enlace} accessibilityRole="button" accessibilityLabel={label}>
+      <Text style={[texto.fuerte, { color: HOY.gris }]}>{label}</Text>
     </Pressable>
   );
-});
+}
 
-const MetricaCard = memo(function MetricaCard({
-  metrica,
-  ancha,
-}: {
-  metrica: MetricaHoy;
-  ancha: boolean;
+function Icono({ label, punto, onPress, children }: {
+  label: string;
+  punto: boolean;
+  onPress: () => void;
+  children: React.ReactNode;
 }) {
-  const handlePress = useCallback(() => {
-    router.push(metrica.href);
-  }, [metrica.href]);
-  const Icono = metrica.icon;
   return (
-    <Pressable
-      onPress={handlePress}
-      style={[styles.metrica, ancha ? styles.metricaAncha : styles.metricaEstrecha]}
-      accessibilityRole="button"
-      accessibilityLabel={metrica.cargando ? `Cargando ${metrica.label}` : `${metrica.value} ${metrica.label}`}
-    >
-      <Icono
-        size={20}
-        color={metrica.accent ? I.primary : I.muted}
-        strokeWidth={ICON_STROKE_WIDTH}
-      />
-      <InstitutionalText role="h2" style={styles.metricaValor}>
-        {metrica.cargando ? '…' : String(metrica.value)}
-      </InstitutionalText>
-      <InstitutionalText role="caption" color="body" numberOfLines={2}>
-        {metrica.label}
-      </InstitutionalText>
+    <Pressable onPress={onPress} style={s.icono} accessibilityRole="button" accessibilityLabel={label}>
+      {children}
+      {punto ? <View style={s.punto} /> : null}
     </Pressable>
   );
-});
+}
 
-const ActividadCard = memo(function ActividadCard({
-  item,
-  ancha,
-  onPress,
-}: {
-  item: ActividadHoy;
-  ancha: boolean;
-  onPress: (id: string) => void;
-}) {
-  const handlePress = useCallback(() => onPress(item.id), [item.id, onPress]);
-  return (
-    <Pressable
-      onPress={handlePress}
-      style={[styles.actividadCard, ancha ? styles.actividadAncha : styles.actividadEstrecha]}
-      accessibilityRole="button"
-      accessibilityLabel={`${item.nombre}. ${item.detalle}`}
-    >
-      <InstitutionalText role="bodyBold" numberOfLines={1}>
-        {item.nombre}
-      </InstitutionalText>
-      <InstitutionalText role="caption" color="body" numberOfLines={2}>
-        {item.detalle}
-      </InstitutionalText>
-      <InstitutionalText role="captionBold" color="primary" numberOfLines={1}>
-        {item.folio}
-      </InstitutionalText>
-    </Pressable>
-  );
-});
-
-const styles = StyleSheet.create({
-  feed: {
-    width: '100%',
-    maxWidth: 1100,
-    alignSelf: 'center',
-    gap: SPACING.fixed.xl,
-  },
-  hero: {
-    gap: SPACING.fixed.md,
-  },
-  heroRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-  },
-  heroCopy: {
-    flex: 1,
-    minWidth: 0,
-    gap: SPACING.fixed.xs,
-  },
-  saludo: {
-    letterSpacing: TYPOGRAPHY.styles.h1.letterSpacing,
-  },
-  metricas: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.fixed.sm,
-  },
-  metrica: {
-    borderWidth: 1,
-    borderColor: I.hairline,
-    borderRadius: BORDERS.radius.lg,
-    backgroundColor: I.paper,
-    padding: SPACING.fixed.md,
-    gap: SPACING.fixed.xxs,
-    ...SHADOWS.editorial,
-  },
-  metricaEstrecha: {
-    flexBasis: '47%',
-    flexGrow: 1,
-  },
-  metricaAncha: {
-    flexBasis: '22%',
-    flexGrow: 1,
-  },
-  metricaValor: {
-    marginTop: SPACING.fixed.sm,
-  },
-  split: {
-    gap: SPACING.fixed.lg,
-  },
-  splitRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  splitMain: {
-    flex: 1.4,
-    minWidth: 0,
-    gap: SPACING.fixed.sm,
-  },
-  sectionHead: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: SPACING.fixed.sm,
-  },
-  sectionCopy: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  link: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    minHeight: 44,
-  },
-  acciones: {
-    gap: SPACING.fixed.sm,
-  },
-  accion: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.fixed.md,
-    borderWidth: 1,
-    borderColor: I.hairline,
-    borderRadius: BORDERS.radius.lg,
-    backgroundColor: I.paper,
-    padding: SPACING.fixed.md,
-    ...SHADOWS.editorial,
-  },
-  accionIcono: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  accionIconoAcento: {
-    backgroundColor: withOpacity(I.primary, 0.1),
-  },
-  accionIconoNeutro: {
-    backgroundColor: I.surfaceSoft,
-  },
-  accionCopy: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  vacio: {
-    borderWidth: 1,
-    borderColor: I.hairline,
-    borderRadius: BORDERS.radius.lg,
-    backgroundColor: I.paper,
-    padding: SPACING.fixed.md,
-  },
-  aside: {
-    borderRadius: BORDERS.radius.xl,
-    backgroundColor: I.surfaceDark,
-    padding: SPACING.fixed.lg,
-    gap: SPACING.fixed.sm,
-  },
-  asideWide: {
-    flex: 0.85,
-    minWidth: 260,
-  },
-  asideIcono: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: I.primary,
-  },
-  asideTitulo: {
-    marginTop: SPACING.fixed.xs,
-  },
-  asideCta: {
-    marginTop: SPACING.fixed.sm,
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.fixed.xs,
-    minHeight: 44,
-    paddingHorizontal: SPACING.fixed.md,
-    borderRadius: BORDERS.radius.pill,
-    backgroundColor: I.paper,
-  },
-  actividad: {
-    borderWidth: 1,
-    borderColor: I.hairline,
-    borderRadius: BORDERS.radius.xl,
-    backgroundColor: I.paper,
-    padding: SPACING.fixed.lg,
-    gap: SPACING.fixed.md,
-  },
-  actividadGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.fixed.sm,
-  },
-  actividadCard: {
-    borderRadius: BORDERS.radius.lg,
-    backgroundColor: I.surfaceSoft,
-    padding: SPACING.fixed.md,
-    gap: SPACING.fixed.xxs,
-    minHeight: 96,
-  },
-  actividadEstrecha: {
-    flexBasis: '100%',
-  },
-  actividadAncha: {
-    flexBasis: '31%',
-    flexGrow: 1,
-  },
+const s = StyleSheet.create({
+  movil: { gap: 10, width: '100%' },
+  web: { gap: 14, width: '100%' },
+  crece: { flex: 1, minWidth: 0 },
+  encabezado: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  saludo: { flex: 1, minWidth: 0 },
+  hola: { ...texto.titulo, fontSize: 22, lineHeight: 28 },
+  buscador: { flexDirection: 'row', alignItems: 'center', gap: 8, width: 340, minHeight: 44, paddingHorizontal: 14 },
+  entrada: { ...texto.cuerpo, fontSize: 16, flex: 1, minWidth: 0, paddingVertical: 8 },
+  atajo: { backgroundColor: HOY.suave, borderRadius: 6, paddingHorizontal: 6 },
+  icono: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  punto: { position: 'absolute', top: 10, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: HOY.marca },
+  cabeza: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  enlace: { minHeight: 44, justifyContent: 'center' },
+  vacio: { paddingVertical: 16, paddingHorizontal: 4, gap: 4 },
+  verMas: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  panel: { padding: 14, gap: 8 },
+  cita: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, borderTopWidth: 1, borderTopColor: HOY.linea },
+  columnas: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
+  principal: { flex: 1, minWidth: 0 },
+  lateral: { width: 300, gap: 14 },
+  apiladas: { gap: 14 },
+  activo: { color: '#0A6B4A' },
+  botonSuave: { minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: HOY.suave },
 });
 
 export default HomeAttentionFeed;

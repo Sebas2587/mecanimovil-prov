@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View, type ColorValue } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type ColorValue } from 'react-native';
 import { Image } from 'expo-image';
 import { router, usePathname, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,15 +7,17 @@ import {
   Bell,
   CalendarDays,
   ClipboardList,
+  FileText,
+  Home,
   Menu,
   MessageCircle,
   Plus,
+  Users,
   Wrench,
 } from 'lucide-react-native';
 import { InstitutionalText } from '@/design-system/components/InstitutionalText';
-import { PrimaryGradientFill } from '@/app/design-system/components/PrimaryGradientFill';
 import { hostIconPlateColor, hostIconPlateStyle } from '@/app/design-system/styles/institutionalSemantic';
-import { BORDERS, COLORS, GRADIENTS, SPACING, TYPOGRAPHY, platformShadow } from '@/app/design-system/tokens';
+import { BORDERS, COLORS, SPACING, TYPOGRAPHY, platformShadow } from '@/app/design-system/tokens';
 import { webKeyboardProps } from '@/utils/webKeyboard';
 import { ICON_STROKE_WIDTH } from '@/design-system/iconography';
 import { useAlerts } from '@/context/AlertsContext';
@@ -28,37 +30,38 @@ const I = COLORS.institutional;
 const FF = TYPOGRAPHY.fontFamily;
 
 const SECCIONES = [
-  { href: '/', etiqueta: 'Hoy', coincide: (ruta: string) => ruta === '/' || ruta === '/index' },
-  { href: '/cotizaciones', etiqueta: 'Cotizaciones', coincide: (ruta: string) => ruta === '/cotizaciones' || ruta.startsWith('/cotizaciones?') },
-  { href: '/bandeja', etiqueta: 'Clientes', coincide: (ruta: string) => ruta === '/bandeja' || ruta.startsWith('/bandeja?') },
-  { href: '/calendario', etiqueta: 'Agenda', coincide: (ruta: string) => ruta === '/calendario' || ruta.startsWith('/calendario?') },
+  { href: '/', etiqueta: 'Hoy', icono: Home, coincide: (ruta: string) => ruta === '/' || ruta === '/index' },
+  { href: '/cotizaciones', etiqueta: 'Cotizaciones', icono: FileText, coincide: (ruta: string) => ruta === '/cotizaciones' || ruta.startsWith('/cotizaciones?') },
+  { href: '/bandeja', etiqueta: 'Clientes', icono: Users, coincide: (ruta: string) => ruta === '/bandeja' || ruta.startsWith('/bandeja?') },
+  { href: '/calendario', etiqueta: 'Agenda', icono: CalendarDays, coincide: (ruta: string) => ruta === '/calendario' || ruta.startsWith('/calendario?') },
+  { href: '/ordenes', etiqueta: 'Servicios', icono: ClipboardList, coincide: (ruta: string) => ruta === '/ordenes' || ruta.startsWith('/ordenes?') },
+  { href: '/perfil', etiqueta: 'Menú', icono: Menu, coincide: (ruta: string) => ruta === '/perfil' || ruta.startsWith('/perfil?') },
 ] as const;
 
 type Props = {
   nombre: string;
   porAgendar: number;
-  variante: 'superior' | 'marca';
-  compacto?: boolean;
+  variante: 'lateral' | 'marca';
+  porRevisar?: number;
 };
 
-export function TallerChrome({ nombre, porAgendar, variante }: Props) {
+export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: Props) {
   const insets = useSafeAreaInsets();
   const ruta = usePathname();
-  const { estadoProveedor, usuario } = useAuth();
+  const { estadoProveedor, usuario, puede } = useAuth();
+  /** En móvil, Hoy trae su propio saludo con Mensajes y Notificaciones. */
+  const hoyConEncabezado = (ruta === '/' || ruta === '/index')
+    && estadoProveedor?.estado_verificacion === 'aprobado'
+    && puede('servicios');
   const [fotoFallida, setFotoFallida] = useState(false);
   const fotoTaller = estadoProveedor?.datos_proveedor?.foto_perfil || usuario?.foto_perfil || '';
   const { alertasNoLeidas } = useAlerts();
   const { totalMensajesNoLeidos } = useChats();
   const [solicitudesNuevas, setSolicitudesNuevas] = useState(0);
-  const [menuAbierto, setMenuAbierto] = useState(false);
 
   useEffect(() => {
     setFotoFallida(false);
   }, [fotoTaller]);
-
-  useEffect(() => {
-    setMenuAbierto(false);
-  }, [ruta]);
 
   useEffect(() => {
     const unsubscribe = websocketService.onNuevaSolicitud((_event: NuevaSolicitudEvent) => {
@@ -89,11 +92,9 @@ export function TallerChrome({ nombre, porAgendar, variante }: Props) {
           <Wrench size={16} color={hostIconPlateColor} strokeWidth={2.25} />
         )}
       </View>
-      {variante === 'superior' || variante === 'marca' ? (
-        <InstitutionalText role="h5" numberOfLines={1} style={styles.marcaNombre}>
-          {nombre || 'Taller'}
-        </InstitutionalText>
-      ) : null}
+      <InstitutionalText role="h5" numberOfLines={1} style={styles.marcaNombre}>
+        {nombre || 'Taller'}
+      </InstitutionalText>
     </Pressable>
   );
 
@@ -126,6 +127,7 @@ export function TallerChrome({ nombre, porAgendar, variante }: Props) {
   );
 
   if (variante === 'marca') {
+    if (hoyConEncabezado) return null;
     return (
       <View style={[styles.marcaBar, { paddingTop: Math.max(insets.top, SPACING.fixed.xs) }]}>
         {marca}
@@ -135,11 +137,15 @@ export function TallerChrome({ nombre, porAgendar, variante }: Props) {
   }
 
   return (
-    <View style={styles.superior}>
-      <View style={styles.zona}>{marca}</View>
-      <View style={styles.nav} accessibilityRole="tablist">
+    <View style={[styles.lateral, { paddingTop: Math.max(insets.top, SPACING.fixed.md) }]}>
+      {marca}
+      <ScrollView style={styles.lateralScroll} contentContainerStyle={styles.lateralLista}>
+        <View accessibilityRole="tablist" style={styles.lateralLista}>
           {SECCIONES.map((seccion) => {
             const activa = seccion.coincide(ruta);
+            const conteo = seccion.etiqueta === 'Agenda' ? porAgendar
+              : seccion.etiqueta === 'Cotizaciones' ? porRevisar : 0;
+            const Icono = seccion.icono;
             return (
               <Pressable
                 key={seccion.etiqueta}
@@ -148,78 +154,59 @@ export function TallerChrome({ nombre, porAgendar, variante }: Props) {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: activa }}
               >
-                <InstitutionalText role={activa ? 'bodyBold' : 'body'} color={activa ? 'ink' : 'body'}>
+                <Icono size={18} color={activa ? I.primary : I.ink} strokeWidth={ICON_STROKE_WIDTH} />
+                <InstitutionalText role={activa ? 'bodyBold' : 'body'} color={activa ? 'primary' : 'ink'} style={styles.navTexto}>
                   {seccion.etiqueta}
                 </InstitutionalText>
-                {seccion.etiqueta === 'Agenda' && porAgendar > 0 ? (
+                {conteo > 0 ? (
                   <View style={styles.navBadge}>
                     <InstitutionalText role="captionBold" color="onPrimary">
-                      {porAgendar > 9 ? '9+' : String(porAgendar)}
+                      {conteo > 9 ? '9+' : String(conteo)}
                     </InstitutionalText>
                   </View>
                 ) : null}
               </Pressable>
             );
           })}
-      </View>
-      <View style={styles.zonaDerecha}>
-        <Pressable
-          onPress={abrirNuevaCotizacion}
-          style={styles.cta}
-          accessibilityRole="button"
-          accessibilityLabel="Nueva cotización"
-          {...webKeyboardProps(false, abrirNuevaCotizacion)}
-        >
-          <PrimaryGradientFill colors={GRADIENTS.hostCtaOnText} style={styles.ctaFill}>
-            <Plus size={16} color={I.onPrimary} strokeWidth={ICON_STROKE_WIDTH} />
-            <InstitutionalText role="bodyBold" color="onPrimary">Nueva cotización</InstitutionalText>
-          </PrimaryGradientFill>
-        </Pressable>
-        <View>
-          <IconoNav
-            label="Más del taller"
-            onPress={() => setMenuAbierto((abierto) => !abierto)}
-            conteo={avisos + totalMensajesNoLeidos}
-          >
-            <Menu size={20} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-          </IconoNav>
-          {menuAbierto ? (
-            <View style={styles.menu}>
-              <OpcionMenu
-                label="Notificaciones"
-                detalle={avisos > 0 ? String(avisos) : undefined}
-                onPress={() => {
-                  setMenuAbierto(false);
-                  setSolicitudesNuevas(0);
-                  router.push('/notificaciones');
-                }}
-              />
-              <OpcionMenu
-                label="Mensajes"
-                detalle={totalMensajesNoLeidos > 0 ? String(totalMensajesNoLeidos) : undefined}
-                onPress={() => {
-                  setMenuAbierto(false);
-                  router.push('/(tabs)/chats');
-                }}
-              />
-              <OpcionMenu
-                label="Servicios"
-                onPress={() => {
-                  setMenuAbierto(false);
-                  router.push('/(tabs)/ordenes');
-                }}
-              />
-              <OpcionMenu
-                label="Menú"
-                onPress={() => {
-                  setMenuAbierto(false);
-                  router.push('/(tabs)/perfil');
-                }}
-              />
-            </View>
-          ) : null}
         </View>
-      </View>
+        {([
+          ['Notificaciones', Bell, avisos, '/notificaciones'],
+          ['Mensajes', MessageCircle, totalMensajesNoLeidos, '/(tabs)/chats'],
+        ] as const).map(([etiqueta, Icono, conteo, href]) => (
+          <Pressable
+            key={etiqueta}
+            onPress={() => {
+              if (href === '/notificaciones') setSolicitudesNuevas(0);
+              router.push(href);
+            }}
+            style={styles.navItem}
+            accessibilityRole="button"
+            accessibilityLabel={etiqueta}
+          >
+            <Icono size={18} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
+            <InstitutionalText role="body" style={styles.navTexto}>{etiqueta}</InstitutionalText>
+            {conteo > 0 ? <InstitutionalText role="captionBold" color="primary">{String(conteo)}</InstitutionalText> : null}
+          </Pressable>
+        ))}
+      </ScrollView>
+      <Pressable
+        onPress={() => router.push('/configuracion-agente-ia')}
+        style={styles.agente}
+        accessibilityRole="button"
+        accessibilityLabel="Agente del taller"
+      >
+        <InstitutionalText role="bodyBold">Agente del taller</InstitutionalText>
+      </Pressable>
+      <Pressable
+        onPress={abrirNuevaCotizacion}
+        style={styles.cta}
+        accessibilityRole="button"
+        accessibilityLabel="Nueva cotización"
+        {...webKeyboardProps(false, abrirNuevaCotizacion)}
+      >
+        <Plus size={16} color={I.onDark} strokeWidth={ICON_STROKE_WIDTH} />
+        <InstitutionalText role="bodyBold" color={I.onDark}>Nueva cotización</InstitutionalText>
+      </Pressable>
     </View>
   );
 }
@@ -270,25 +257,6 @@ export function AgendaTabIcon({
   );
 }
 
-function OpcionMenu({
-  label,
-  detalle,
-  onPress,
-}: {
-  label: string;
-  detalle?: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable onPress={onPress} style={styles.opcion} accessibilityRole="button">
-      <InstitutionalText role="body">{label}</InstitutionalText>
-      {detalle ? (
-        <InstitutionalText role="captionBold" color="primary">{detalle}</InstitutionalText>
-      ) : null}
-    </Pressable>
-  );
-}
-
 function IconoNav({
   children,
   label,
@@ -309,16 +277,28 @@ function IconoNav({
 }
 
 const styles = StyleSheet.create({
-  superior: {
-    height: 72,
+  lateral: {
+    width: 216,
     zIndex: 20,
-    flexDirection: 'row',
+    gap: SPACING.fixed.sm,
+    paddingHorizontal: SPACING.fixed.sm,
+    paddingBottom: SPACING.fixed.md,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRightColor: I.hairline,
+    backgroundColor: I.paper,
+  },
+  lateralScroll: {
+    flex: 1,
+  },
+  lateralLista: {
+    gap: 4,
+  },
+  agente: {
+    minHeight: 44,
+    borderRadius: 10,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 40,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: I.hairline,
-    backgroundColor: I.canvas,
+    justifyContent: 'center',
+    backgroundColor: I.surfaceSoft,
   },
   marcaBar: {
     flexDirection: 'row',
@@ -351,56 +331,19 @@ const styles = StyleSheet.create({
   marcaNombre: {
     flexShrink: 1,
   },
-  zona: {
-    flex: 1,
-    minWidth: 0,
-    zIndex: 1,
-  },
-  zonaDerecha: {
-    flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: SPACING.fixed.xs,
-    zIndex: 2,
-  },
-  menu: {
-    position: 'absolute',
-    top: 48,
-    right: 0,
-    width: 220,
-    borderWidth: 1,
-    borderColor: I.hairline,
-    borderRadius: BORDERS.radius.lg,
-    backgroundColor: I.paper,
-    paddingVertical: SPACING.fixed.xs,
-    zIndex: 5,
-  },
-  opcion: {
-    minHeight: 44,
-    paddingHorizontal: SPACING.fixed.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  nav: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    gap: 4,
-    zIndex: 2,
-  },
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    borderRadius: BORDERS.radius.pill,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    gap: 10,
+    minHeight: 44,
+    borderRadius: 10,
+    paddingHorizontal: 12,
   },
   navItemOn: {
-    backgroundColor: I.surfaceSoft,
+    backgroundColor: '#FFF0F6',
+  },
+  navTexto: {
+    flex: 1,
   },
   navBadge: {
     minWidth: 20,
@@ -411,23 +354,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  superiorAcciones: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.fixed.xs,
-  },
   cta: {
-    minHeight: 44,
-    borderRadius: BORDERS.radius.pill,
-    overflow: 'hidden',
-  },
-  ctaFill: {
     flexDirection: 'row',
-    alignItems: 'center',
     gap: 6,
     minHeight: 44,
-    paddingHorizontal: SPACING.fixed.md,
-    borderRadius: BORDERS.radius.pill,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: I.surfaceDark,
   },
   utilidades: {
     flexDirection: 'row',

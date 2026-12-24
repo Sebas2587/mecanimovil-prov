@@ -7,6 +7,8 @@ import {
   RefreshControl,
   TouchableOpacity,
   Image,
+  Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { HomeAttentionFeed } from '@/components/home/HomeAttentionFeed';
 import {
@@ -35,6 +37,7 @@ import { useMarcoListaStyle } from '@/components/navigation/marcoLista';
 import { devLog, devWarn } from '@/utils/devLog';
 import { createHomeScreenStyles, type HomeScreenFonts } from '@/styles/homeScreenStyles';
 import { horariosAPI } from '@/services/api';
+import { HOY } from '@/components/home/hoy21/estilos';
 import { MecanicoHomeView } from '@/components/home/MecanicoHomeView';
 import { useAgenteBorradoresPendientesQuery } from '@/hooks/useAgenteIaQueries';
 import {
@@ -46,6 +49,7 @@ export default function HomeScreen() {
   // Hook del sistema de diseño - acceso seguro a tokens
   const theme = useTheme();
   const marcoLista = useMarcoListaStyle();
+  const { width } = useWindowDimensions();
   const { saludSuscripcion, alertasNoLeidas } = useAlerts();
 
   const {
@@ -453,7 +457,7 @@ export default function HomeScreen() {
   // Cuenta aprobada: dashboard principal
   return (
     <TabScreenWrapper style={marcoHome}>
-      <View style={[themedStyles.screen, { backgroundColor: palette.canvas, minHeight: 0, overflow: 'hidden' }]}>
+      <View style={[themedStyles.screen, { backgroundColor: Platform.OS === 'web' && width >= 1024 ? HOY.lienzoWeb : HOY.lienzo, minHeight: 0, overflow: 'hidden' }]}>
         <ScrollView
           style={[hostScreenStyles.scroll, { minHeight: 0, flexShrink: 1 }]}
           showsVerticalScrollIndicator={false}
