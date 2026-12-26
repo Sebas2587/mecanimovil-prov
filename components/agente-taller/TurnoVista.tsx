@@ -1,20 +1,18 @@
 import React from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { AnimatedPressable } from '@/design-system/motion/AnimatedPressable';
 import { Transicion } from '@/design-system/motion/Transicion';
 import { AGENTE } from '@/design-system/tokens/agente';
 import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
-import type { Respuesta } from '@/utils/agenteTaller/tipos';
-
-export type Turno = { id: string; pedido: string; haciendo?: string; respuesta?: Respuesta };
+import type { Turno } from '@/utils/agenteTaller/tipos';
 
 type Props = {
   turno: Turno;
   /** Solo el último turno ofrece respuestas rápidas. */
   activo: boolean;
-  onElegir: (envia: string) => void;
+  onElegir: (envia: string, confirmar?: string) => void;
 };
 
 const FF = TYPOGRAPHY.fontFamily;
@@ -27,7 +25,10 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
         <Text style={s.texto}>{turno.pedido}</Text>
       </View>
       {!r ? (
-        <Text style={s.tenue} accessibilityLiveRegion="polite">{turno.haciendo}</Text>
+        <View style={s.paso} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="small" color={AGENTE.marca} />
+          <Text style={s.tenue}>Razonando tu pedido…</Text>
+        </View>
       ) : (
         <Transicion style={s.respuesta}>
           {r.pasos?.map((paso) => (
@@ -47,21 +48,43 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
                     {fila.meta ? <Text style={s.filaMeta}>{fila.meta}</Text> : null}
                   </View>
                   {fila.detalle ? <Text style={s.tenue}>{fila.detalle}</Text> : null}
-                  {fila.url ? (
-                    <AnimatedPressable
-                      style={s.enlace}
-                      onPress={() => void Linking.openURL(fila.url!)}
-                      accessibilityRole="link"
-                      accessibilityLabel={`${fila.urlEtiqueta ?? 'Abrir'} de ${fila.titulo}`}
-                    >
-                      <Text style={s.enlaceTexto}>{fila.urlEtiqueta ?? 'Abrir'}</Text>
-                    </AnimatedPressable>
-                  ) : null}
                 </View>
               ))}
             </View>
           ) : null}
-          {r.avisos?.map((aviso) => <Text key={aviso} style={s.aviso}>⚠ {aviso}</Text>)}
+          {r.siguiente ? <Text style={s.tenue}>{r.siguiente}</Text> : null}
+          {activo && r.confirmacion ? (
+            <View style={s.opciones}>
+              <AnimatedPressable
+                style={s.confirmar}
+                onPress={() => onElegir(r.confirmacion!.etiqueta.startsWith('Sí') ? 'sí' : r.confirmacion!.etiqueta, r.confirmacion!.token)}
+                accessibilityRole="button"
+                accessibilityLabel={r.confirmacion.etiqueta}
+              >
+                <Text style={s.confirmarTexto}>{r.confirmacion.etiqueta}</Text>
+              </AnimatedPressable>
+              <AnimatedPressable
+                style={s.opcion}
+                onPress={() => onElegir('no')}
+                accessibilityRole="button"
+                accessibilityLabel="Cancelar"
+              >
+                <Text style={s.opcionTexto}>Cancelar</Text>
+              </AnimatedPressable>
+            </View>
+          ) : null}
+          {activo && r.whatsapp ? (
+            <AnimatedPressable
+              style={s.confirmar}
+              onPress={() => void Linking.openURL(
+                `https://wa.me/${r.whatsapp!.telefono.replace(/\D/g, '')}?text=${encodeURIComponent(r.whatsapp!.texto)}`,
+              )}
+              accessibilityRole="link"
+              accessibilityLabel="Abrir WhatsApp"
+            >
+              <Text style={s.confirmarTexto}>Abrir WhatsApp</Text>
+            </AnimatedPressable>
+          ) : null}
           {r.enlace ? (
             <AnimatedPressable
               style={s.enlace}
@@ -115,6 +138,11 @@ const s = StyleSheet.create({
   aviso: { fontFamily: FF.sansRegular, fontSize: 13, lineHeight: 19, color: AGENTE.aviso },
   enlace: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   enlaceTexto: { fontFamily: FF.sansSemiBold, fontSize: 14, color: AGENTE.marca },
+  confirmar: {
+    minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingHorizontal: 18, borderRadius: 22,
+    backgroundColor: AGENTE.marca,
+  },
+  confirmarTexto: { fontFamily: FF.sansSemiBold, fontSize: 14, color: '#FFFFFF' },
   opciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   opcion: {
     minHeight: 44, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8,

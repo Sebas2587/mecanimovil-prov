@@ -48,6 +48,7 @@ import 'react-native-reanimated';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { AuthProvider } from '@/context/AuthContext';
+import { AgenteTallerProvider } from '@/context/AgenteTallerContext';
 import { RadarOportunidadesProvider } from '@/context/RadarOportunidadesContext';
 import { ChatsProvider } from '@/context/ChatsContext';
 import { AlertsProvider } from '@/context/AlertsContext';
@@ -132,6 +133,7 @@ export default function RootLayout() {
               <PushNotificationSetup />
               <ChatsProvider>
                 <ThemeProvider value={DefaultTheme}>
+                <AgenteTallerProvider>
                   <PlatformAlertHost />
                   <Stack
                     screenLayout={guardarPantalla}
@@ -213,6 +215,7 @@ export default function RootLayout() {
                   <Stack.Screen name="+not-found" />
                   </Stack>
                   <StatusBar style="auto" />
+                </AgenteTallerProvider>
                 </ThemeProvider>
               </ChatsProvider>
             </AlertsProvider>

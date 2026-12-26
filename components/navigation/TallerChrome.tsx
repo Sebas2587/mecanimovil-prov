@@ -24,6 +24,7 @@ import { useAlerts } from '@/context/AlertsContext';
 import { useAuth } from '@/context/AuthContext';
 import { useChats } from '@/context/ChatsContext';
 import websocketService, { type NuevaSolicitudEvent } from '@/app/services/websocketService';
+import { BotonAgente } from '@/components/agente-taller/BotonAgente';
 import { useTallerShell } from '@/components/navigation/TallerShellContext';
 
 const I = COLORS.institutional;
@@ -189,14 +190,7 @@ export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: P
           </Pressable>
         ))}
       </ScrollView>
-      <Pressable
-        onPress={() => router.push('/agente-taller' as never)}
-        style={styles.agente}
-        accessibilityRole="button"
-        accessibilityLabel="Agente del taller"
-      >
-        <InstitutionalText role="bodyBold">Agente del taller</InstitutionalText>
-      </Pressable>
+      <BotonAgente etiqueta="Agente del taller" ancho />
       <Pressable
         onPress={abrirNuevaCotizacion}
         style={styles.cta}
@@ -220,16 +214,19 @@ export function NuevaCotizacionFlotante({ bottom }: { bottom: number }) {
       onLayout={(event) => fijarReservaLista(Math.ceil(event.nativeEvent.layout.height))}
       style={[styles.flotanteWrap, styles.flotanteAire, { bottom }]}
     >
-      <Pressable
-        onPress={abrirNuevaCotizacion}
-        style={styles.flotante}
-        accessibilityRole="button"
-        accessibilityLabel="Nueva cotización"
-        {...webKeyboardProps(false, abrirNuevaCotizacion)}
-      >
-        <Plus size={16} color={I.onDark} strokeWidth={2.25} />
-        <InstitutionalText role="bodyBold" color={I.onDark}>Nueva cotización</InstitutionalText>
-      </Pressable>
+      <View style={styles.flotanteFila} pointerEvents="box-none">
+        <Pressable
+          onPress={abrirNuevaCotizacion}
+          style={styles.flotante}
+          accessibilityRole="button"
+          accessibilityLabel="Nueva cotización"
+          {...webKeyboardProps(false, abrirNuevaCotizacion)}
+        >
+          <Plus size={16} color={I.onDark} strokeWidth={2.25} />
+          <InstitutionalText role="bodyBold" color={I.onDark}>Nueva cotización</InstitutionalText>
+        </Pressable>
+        <BotonAgente />
+      </View>
     </View>
   );
 }
@@ -293,13 +290,6 @@ const styles = StyleSheet.create({
   lateralLista: {
     gap: 4,
   },
-  agente: {
-    minHeight: 44,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: I.surfaceSoft,
-  },
   marcaBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -315,6 +305,7 @@ const styles = StyleSheet.create({
     gap: SPACING.fixed.xs,
     flexShrink: 1,
     minWidth: 0,
+    minHeight: 44,
   },
   marcaIcono: {
     width: 36,
@@ -368,9 +359,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   icono: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -394,12 +385,17 @@ const styles = StyleSheet.create({
   flotanteAire: {
     paddingBottom: SPACING.fixed.sm,
   },
+  flotanteFila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   flotante: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     minHeight: 48,
-    paddingHorizontal: 20,
+    paddingHorizontal: 14,
     borderRadius: BORDERS.radius.pill,
     backgroundColor: I.surfaceDark,
     ...platformShadow({

@@ -240,8 +240,13 @@ const agenteIaService = {
     texto: string;
     hilo_id?: number | null;
     historial: Array<{ rol: 'dueno' | 'agente'; texto: string }>;
+    /** El servidor razona con herramientas y no escribe sin confirmación. */
+    modo?: 'razonamiento';
+    confirmar?: string;
   }): Promise<{
     ok: boolean;
+    motor?: string;
+    opciones?: string[];
     hilo_id?: number;
     hilo_titulo?: string;
     haciendo: string;
@@ -249,7 +254,7 @@ const agenteIaService = {
     resumen: string;
     filas: Array<{ id: string; titulo: string; detalle: string; meta: string }>;
     memoria_ids: string[];
-    confirmacion?: { etiqueta: string; tipo: 'accion' | 'whatsapp' } | null;
+    confirmacion?: { etiqueta: string; tipo: 'accion' | 'whatsapp'; token?: string } | null;
     abrir_whatsapp?: { telefono: string; texto: string } | null;
     enlace?: {
       url?: string;
@@ -263,7 +268,13 @@ const agenteIaService = {
     siguiente?: string;
     error?: string;
   }> {
-    const { data } = await api.post('/agente-ia/dueno/', payload);
+    // Razonar en varios pasos y buscar precios toma más que una consulta normal.
+    const { data } = await api.post('/agente-ia/dueno/', payload, payload.modo ? { timeout: 180_000 } : undefined);
+    return data;
+  },
+
+  async capacidades(): Promise<{ razonamiento?: boolean }> {
+    const { data } = await api.get('/agente-ia/capacidades/');
     return data;
   },
 

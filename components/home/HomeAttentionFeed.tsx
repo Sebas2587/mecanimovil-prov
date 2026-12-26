@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, ChevronRight, MessageCircle, Search } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
+import { useAgenteTaller } from '@/context/AgenteTallerContext';
 import { useAlerts } from '@/context/AlertsContext';
 import { useChats } from '@/context/ChatsContext';
 import { usePipelineComercialQuery } from '@/hooks/usePipelineComercialQuery';
@@ -113,6 +114,7 @@ export function HomeAttentionFeed({
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { usuario, obtenerNombreProveedor } = useAuth();
+  const { abrir: abrirAgente } = useAgenteTaller();
   const { alertasNoLeidas } = useAlerts();
   const { totalMensajesNoLeidos } = useChats();
 
@@ -329,7 +331,7 @@ export function HomeAttentionFeed({
         detalle={porRevisar > 0
           ? `${porRevisar} ${porRevisar === 1 ? 'lista' : 'listas'} para revisar`
           : 'sin borradores pendientes'}
-        onPress={() => (porRevisar > 0 ? elegirFiltro('revision') : router.push('/agente-taller' as never))}
+        onPress={() => (porRevisar > 0 ? elegirFiltro('revision') : abrirAgente())}
       />
       {esperandoRespuesta > 0 ? (
         <HoyFilaAviso

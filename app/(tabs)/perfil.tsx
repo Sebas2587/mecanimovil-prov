@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@/context/AuthContext';
+import { useAgenteTaller } from '@/context/AgenteTallerContext';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -106,6 +107,7 @@ export default function PerfilScreen() {
     miembroId,
     puede,
   } = useAuth();
+  const { abrir: abrirAgente } = useAgenteTaller();
 
   const { width: windowWidth } = useWindowDimensions();
   const insightsWide = windowWidth >= 720;
@@ -448,7 +450,7 @@ export default function PerfilScreen() {
         Icon: Sparkles,
         title: 'Agente del taller',
         subtitle: 'Pregunta por tus servicios o crea uno conversando',
-        onPress: () => router.push('/agente-taller' as never),
+        onPress: abrirAgente,
       });
     }
     if (!esSupervisor && !esMecanicoEquipo) {

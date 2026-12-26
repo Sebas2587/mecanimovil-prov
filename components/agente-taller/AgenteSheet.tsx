@@ -18,12 +18,14 @@ type Props = {
   onCerrar: () => void;
   /** Punto pedido desde fuera (por ejemplo, al empezar a conversar). */
   punto?: number;
+  /** Baja la hoja y avisa al terminar. */
+  cerrando?: boolean;
 };
 
 const RESORTE = { damping: 22, stiffness: 210, mass: 0.9 };
 
 /** Hoja que sube desde abajo y se arrastra por su asa entre tres alturas. */
-export function AgenteSheet({ children, onCerrar, punto = 1 }: Props) {
+export function AgenteSheet({ children, onCerrar, punto = 1, cerrando = false }: Props) {
   const reducir = useReducedMotion();
   const [disponible, setDisponible] = useState(0);
   const alto = useSharedValue(0);
@@ -48,6 +50,13 @@ export function AgenteSheet({ children, onCerrar, punto = 1 }: Props) {
     if (disponible > 0) mover(disponible * PUNTOS[actual.current]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [disponible, punto]);
+
+  useEffect(() => {
+    if (!cerrando) return undefined;
+    alto.value = withTiming(0, { duration: reducir ? 0 : 180 });
+    const espera = setTimeout(onCerrar, reducir ? 0 : 180);
+    return () => clearTimeout(espera);
+  }, [cerrando, alto, onCerrar, reducir]);
 
   const asentar = (destino: number) => {
     const i = PUNTOS.findIndex((p) => Math.abs(p * disponible - destino) < 1);
