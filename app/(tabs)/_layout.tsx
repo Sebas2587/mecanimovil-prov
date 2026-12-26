@@ -14,6 +14,7 @@ import { platformShadow } from '@/app/design-system/tokens';
 import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
 import { useLegalConsentGate } from '@/hooks/useLegalConsentGate';
 import LegalConsentModal from '@/components/legal/LegalConsentModal';
+import { guardarPantalla } from '@/components/auth/GuardaRol';
 import { HapticTab } from '@/components/HapticTab';
 import { FondoBarraInferior } from '@/components/navigation/FondoBarraInferior';
 import MenuTabIcon from '@/components/navigation/MenuTabIcon';
@@ -146,6 +147,7 @@ export default function TabLayout() {
     ) : null}
     <View style={shellStyles.escena}>
     <Tabs
+      screenLayout={guardarPantalla}
       tabBar={escritorio ? () => null : undefined}
       screenOptions={{
         tabBarActiveTintColor: activeTint,

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useVerMontos } from '@/hooks/useVerMontos';
 import {
   View,
   Text,
@@ -126,6 +127,7 @@ export const ChecklistCompletedView: React.FC<ChecklistCompletedViewProps> = ({
   citaPersonalId,
   instanceId,
 }) => {
+  const verMontos = useVerMontos();
   const insets = useSafeAreaInsets();
   const [instance, setInstance] = useState<ChecklistInstance | null>(null);
   const [loading, setLoading] = useState(false);
@@ -595,7 +597,7 @@ export const ChecklistCompletedView: React.FC<ChecklistCompletedViewProps> = ({
                       {rec.servicios_sugeridos.length > 0 && (
                         <Text style={styles.recServicio}>
                           Servicio sugerido: {rec.servicios_sugeridos[0].nombre}
-                          {rec.servicios_sugeridos[0].precio_referencia
+                          {verMontos && rec.servicios_sugeridos[0].precio_referencia
                             ? ` — $${rec.servicios_sugeridos[0].precio_referencia.toLocaleString('es-CL')}`
                             : ''}
                         </Text>

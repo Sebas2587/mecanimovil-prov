@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useVerMontos } from '@/hooks/useVerMontos';
 import {
   View,
   Text,
@@ -49,6 +50,7 @@ const warningStatus = institutionalStatusColors('warning');
 export default function ServicioDetalleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { esMecanicoEquipo } = useAuth();
+  const verMontos = useVerMontos();
   const [orden, setOrden] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [procesando, setProcesando] = useState(false);
@@ -514,12 +516,14 @@ export default function ServicioDetalleScreen() {
         showsVerticalScrollIndicator={false}
       >
         <>
+        {verMontos ? (
         <EstadoTrabajoCobro
           trabajo={ESTADO_OPERATIVO_LABELS[estadoTrabajo]}
           trabajoTono={ESTADO_OPERATIVO_VARIANT[estadoTrabajo]}
           cobro={cobroOrden}
           monto={montoConocidoCLP(orden.total)}
         />
+        ) : null}
         <HostSectionKicker label="Cliente" />
         <Card elevated padding="host" style={styles.clientCard}>
           <View style={styles.clientSection}>
@@ -773,6 +777,8 @@ export default function ServicioDetalleScreen() {
         )}
 
         {/* Total al final - Card destacada con desglose completo */}
+        {verMontos ? (
+        <>
         <HostSectionKicker label="Resumen de precios" />
         <Card elevated padding="host" style={styles.totalCard}>
           <Text style={styles.totalCardTitle}>Resumen de precios</Text>
@@ -848,6 +854,8 @@ export default function ServicioDetalleScreen() {
             );
           })()}
         </Card>
+        </>
+        ) : null}
       </ScrollView>
 
       {/* Botones de acción */}

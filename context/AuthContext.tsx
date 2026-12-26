@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, ReactNode, useCa
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { authAPI, EstadoProveedor } from '@/services/api';
+import { puedeEnTaller, resolverRolTaller } from '@/utils/permisosTaller';
 import { googleLoginProveedor, type GoogleLoginProveedorResponse } from '@/services/auth/googleAuth';
 import NotificationService from '@/services/push/notificationService';
 import { deleteItem, getItem, setItem } from '@/utils/authStorage';
@@ -56,6 +57,7 @@ interface Usuario {
   telefono?: string;
   direccion?: string;
   es_mecanico?: boolean;
+  rol_taller?: 'mandante' | 'supervisor' | 'mecanico' | null;
   foto_perfil?: string;
 }
 
@@ -555,6 +557,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         telefono: loginResponse.user.telefono,
         direccion: loginResponse.user.direccion,
         es_mecanico: loginResponse.user.es_mecanico,
+        rol_taller: (loginResponse.user as { rol_taller?: Usuario['rol_taller'] }).rol_taller,
         foto_perfil: loginResponse.user.foto_perfil ?? undefined,
       });
       setIsAuthenticated(true);
@@ -1050,22 +1053,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setEstadoProveedor(null);
   };
 
-  const rolTaller: 'mandante' | 'supervisor' | 'mecanico' =
-    estadoProveedor?.rol_taller === 'supervisor'
-      ? 'supervisor'
-      : estadoProveedor?.rol_taller === 'mecanico'
-        ? 'mecanico'
-        : 'mandante';
+  // Si el estado aún no llega, vale el rol que entregó el login: un mecánico no
+  // debe verse como dueño mientras carga.
+  const rolTaller = resolverRolTaller(estadoProveedor?.rol_taller, usuario?.rol_taller);
   const esSupervisor = rolTaller === 'supervisor';
   const esMecanicoEquipo = rolTaller === 'mecanico';
   const miembroId = estadoProveedor?.miembro_id ?? null;
 
   const puede = useCallback(
     (recurso: keyof import('@/services/api').PermisosSupervisor): boolean => {
-      if (rolTaller === 'mandante') return true;
-      if (rolTaller === 'mecanico') return false;
-      const permisos = estadoProveedor?.permisos;
-      return Boolean(permisos && permisos[recurso]);
+      return puedeEnTaller(rolTaller, estadoProveedor?.permisos, recurso);
     },
     [rolTaller, estadoProveedor?.permisos],
   );

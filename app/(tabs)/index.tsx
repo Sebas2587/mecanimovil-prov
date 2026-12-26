@@ -403,53 +403,11 @@ export default function HomeScreen() {
     return <EstadoRevisionScreen estadoProveedor={estadoProveedor} />;
   }
 
-  // Mecánico del equipo: home simplificado con órdenes asignadas
+  // Mecánico del equipo (2.2): solo su trabajo asignado
   if (esMecanicoEquipo) {
-    const nombreTaller = obtenerNombreProveedor();
-    const nombreMecanico =
-      estadoProveedor?.miembro_nombre
-      || `${usuario?.first_name || ''} ${usuario?.last_name || ''}`.trim()
-      || usuario?.username
-      || 'Mecánico';
-
     return (
       <TabScreenWrapper style={marcoLista}>
-        <View style={[themedStyles.screen, { backgroundColor: palette.canvas }]}>
-          <SafeAreaView edges={['top']} style={{ backgroundColor: palette.canvas }}>
-            <View style={themedStyles.header}>
-              <View style={themedStyles.headerLeft}>
-                {(usuario as any)?.foto_perfil ? (
-                  <Image source={{ uri: (usuario as any).foto_perfil }} style={themedStyles.avatar} />
-                ) : (
-                  <View style={themedStyles.avatarPlaceholder}>
-                    <Text style={themedStyles.avatarInitial}>
-                      {nombreMecanico.charAt(0).toUpperCase()}
-                    </Text>
-                  </View>
-                )}
-                <View style={{ flex: 1 }}>
-                  <Text style={themedStyles.welcomeLabel} numberOfLines={1}>
-                    {nombreTaller}
-                  </Text>
-                  <Text style={themedStyles.providerName} numberOfLines={1}>
-                    {nombreMecanico}
-                  </Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                style={themedStyles.bellOuter}
-                activeOpacity={0.7}
-                onPress={() => router.push('/notificaciones')}
-              >
-                <View style={themedStyles.bellButton}>
-                  <Bell size={20} color={palette.ink} />
-                </View>
-                {alertasNoLeidas > 0 ? <View style={themedStyles.bellDot} /> : null}
-              </TouchableOpacity>
-            </View>
-          </SafeAreaView>
-          <MecanicoHomeView />
-        </View>
+        <MecanicoHomeView />
       </TabScreenWrapper>
     );
   }

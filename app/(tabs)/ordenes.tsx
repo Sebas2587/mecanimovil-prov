@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import { useVerMontos } from '@/hooks/useVerMontos';
 import {
   View,
   Text,
@@ -75,6 +76,7 @@ type TabType = 'activas' | 'completadas' | 'rechazadas';
 export default function OrdenesScreen() {
   const params = useLocalSearchParams<{ tab?: string; canal?: string; mes?: string }>();
   const { estadoProveedor } = useAuth();
+  const verMontos = useVerMontos();
   const { reservaLista } = useTallerShell();
 
   const [tabActivo, setTabActivo] = useState<TabType>(() => {
@@ -221,7 +223,7 @@ export default function OrdenesScreen() {
         const textoEstado = presentacion.trabajo;
         const estadoVariant = presentacion.trabajoTono;
         const nombreServicio = nombreServicioCita(cita);
-        const precioFormateado = cita.detalle.precio_referencia
+        const precioFormateado = verMontos && cita.detalle.precio_referencia
           ? formatearPrecio(cita.detalle.precio_referencia)
           : '';
 
@@ -291,7 +293,7 @@ export default function OrdenesScreen() {
       const textoEstado = ESTADO_OPERATIVO_LABELS[estadoOperativo];
       const estadoVariant = ESTADO_OPERATIVO_VARIANT[estadoOperativo];
       const precioRaw = orden?.total ?? oferta?.precio_total_ofrecido ?? '0';
-      const precioFormateado = formatearPrecio(precioRaw);
+      const precioFormateado = verMontos ? formatearPrecio(precioRaw) : '';
 
       const serviciosFromOrden = orden?.lineas?.map((l) => l.servicio_nombre) || [];
       const serviciosFromOferta =

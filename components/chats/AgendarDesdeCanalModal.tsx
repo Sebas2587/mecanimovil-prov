@@ -147,8 +147,8 @@ export function AgendarDesdeCanalModal({
 }: Props) {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { puede, esSupervisor, estadoProveedor } = useAuth();
-  const puedeAgendar = !esSupervisor || puede('agenda');
+  const { puede, estadoProveedor } = useAuth();
+  const puedeAgendar = puede('agenda');
   const esMecanico = estadoProveedor?.tipo_proveedor === 'mecanico';
 
   const [clienteModo, setClienteModo] = useState<ClienteModo>('mensajes');

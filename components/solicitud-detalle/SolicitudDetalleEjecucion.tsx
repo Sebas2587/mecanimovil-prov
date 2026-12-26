@@ -1,4 +1,5 @@
 import React from 'react';
+import { useVerMontos } from '@/hooks/useVerMontos';
 import {
   View,
   Text,
@@ -103,6 +104,7 @@ export function SolicitudDetalleEjecucion({
   onOpenChecklist,
   onOpenCompletedChecklist,
 }: Props) {
+  const verMontos = useVerMontos();
   const formatearPrecio = (precio: string | number) => formatearMontoCLP(precio);
   const estadoInfo = badgeEstado
     ? {
@@ -129,12 +131,14 @@ export function SolicitudDetalleEjecucion({
 
   return (
     <>
+      {verMontos ? (
       <EstadoTrabajoCobro
         trabajo={ESTADO_OPERATIVO_LABELS[estadoTrabajo]}
         trabajoTono={ESTADO_OPERATIVO_VARIANT[estadoTrabajo]}
         cobro={cobroOferta}
         monto={miOferta.precio_total_ofrecido ? formatearPrecio(miOferta.precio_total_ofrecido) : null}
       />
+      ) : null}
       {estadoInfo ? (
         <View style={styles.badgesContainer}>
           <View style={[styles.estadoBadge, { backgroundColor: withOpacity(estadoInfo.accent, 0.12) }]}>
@@ -170,7 +174,7 @@ export function SolicitudDetalleEjecucion({
         />
       ) : null}
 
-      {mostrarPlanPago ? (
+      {verMontos && mostrarPlanPago ? (
         <View style={styles.planPagoSection}>
           <Text style={styles.planPagoTitulo}>Plan de pago del cliente</Text>
           <TipoPagoClienteChip oferta={miOferta} />
@@ -203,6 +207,8 @@ export function SolicitudDetalleEjecucion({
         </>
       ) : null}
 
+      {verMontos ? (
+        <>
       <HostSectionKicker label="Precio total" />
       <HostPaperSection style={styles.sectionGap}>
         <View style={styles.precioCard}>
@@ -287,6 +293,8 @@ export function SolicitudDetalleEjecucion({
           </View>
         ) : null}
       </HostPaperSection>
+        </>
+      ) : null}
 
       {miOferta.estado === 'pendiente_creditos' ? (
         <>

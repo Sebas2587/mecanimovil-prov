@@ -329,7 +329,7 @@ export function HomeAttentionFeed({
         detalle={porRevisar > 0
           ? `${porRevisar} ${porRevisar === 1 ? 'lista' : 'listas'} para revisar`
           : 'sin borradores pendientes'}
-        onPress={() => (porRevisar > 0 ? elegirFiltro('revision') : router.push('/configuracion-agente-ia'))}
+        onPress={() => (porRevisar > 0 ? elegirFiltro('revision') : router.push('/agente-taller' as never))}
       />
       {esperandoRespuesta > 0 ? (
         <HoyFilaAviso

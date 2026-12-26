@@ -29,6 +29,7 @@ import {
   Tags,
   MessageCircle,
   Bot,
+  Sparkles,
   Camera,
   Bookmark,
   Users,
@@ -346,10 +347,10 @@ export default function PerfilScreen() {
   };
 
   const gestionRows: SettingRow[] = useMemo(() => {
-    if (esMecanicoEquipo) return [];
+    // Cada fila depende del permiso: el mecánico de equipo solo ve lo que le habiliten.
     const rows: SettingRow[] = [];
     // «Servicios» = órdenes operativas. Catálogo/precios vive aquí (Mis servicios).
-    if (!esSupervisor || puede('servicios')) {
+    if (puede('servicios')) {
       rows.push({
         Icon: ClipboardList,
         title: 'Servicios',
@@ -369,7 +370,7 @@ export default function PerfilScreen() {
         onPress: () => router.push('/especialidades-marcas'),
       });
     }
-    if (!esSupervisor || puede('zonas_cobertura')) {
+    if (puede('zonas_cobertura')) {
       rows.push({
         Icon: MapPinned,
         title: 'Zonas de servicio',
@@ -377,7 +378,7 @@ export default function PerfilScreen() {
         onPress: () => router.push('/zonas-servicio'),
       });
     }
-    if (!esSupervisor || puede('mecanicos')) {
+    if (puede('mecanicos')) {
       rows.push({
         Icon: Users,
         title: 'Mi Equipo',
@@ -385,7 +386,7 @@ export default function PerfilScreen() {
         onPress: () => router.push('/gestion-equipo'),
       });
     }
-    if (!cuentaAprobadaPorAdmin) {
+    if (!cuentaAprobadaPorAdmin && (!esMecanicoEquipo || puede('finanzas'))) {
       rows.push({
         Icon: TrendingUp,
         title: 'Rendimiento',
@@ -393,7 +394,7 @@ export default function PerfilScreen() {
         onPress: () => router.push('/rendimiento-kpis'),
       });
     }
-    if (!esSupervisor || puede('horarios')) {
+    if (puede('horarios')) {
       rows.push({
         Icon: Clock,
         title: 'Horarios',
@@ -442,7 +443,15 @@ export default function PerfilScreen() {
 
   const herramientasRows: SettingRow[] = useMemo(() => {
     const rows: SettingRow[] = [];
-    if (!esSupervisor) {
+    if (!esMecanicoEquipo) {
+      rows.push({
+        Icon: Sparkles,
+        title: 'Agente del taller',
+        subtitle: 'Pregunta por tus servicios o crea uno conversando',
+        onPress: () => router.push('/agente-taller' as never),
+      });
+    }
+    if (!esSupervisor && !esMecanicoEquipo) {
       rows.push({
         Icon: MessageCircle,
         title: 'Canales de mensajería',

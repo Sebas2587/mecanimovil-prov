@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
+import { useVerMontos } from '@/hooks/useVerMontos';
 import {
   View,
   Text,
@@ -147,8 +148,9 @@ const AgendaEventCard = React.memo(function AgendaEventCard({
     onPress(evento);
   }, [onPress, evento]);
 
+  const verMontos = useVerMontos();
   const nombreServicio = nombreServicioEvento(evento);
-  const precio = evento.precio_referencia
+  const precio = verMontos && evento.precio_referencia
     ? formatearMontoCLP(evento.precio_referencia)
     : '';
   const hora = evento.hora_servicio ? formatearHoraStr(evento.hora_servicio) : null;

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useVerMontos } from '@/hooks/useVerMontos';
 import {
   View,
   Text,
@@ -127,6 +128,7 @@ export default function CitaAgendaPersonalDetalleScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { esMecanicoEquipo, miembroId, estadoProveedor, esSupervisor, rolTaller, puede } = useAuth();
+  const verMontos = useVerMontos();
   const esProveedorDomicilio = estadoProveedor?.tipo_proveedor === 'mecanico';
   const esMandanteTaller = rolTaller === 'mandante';
   const scrollRef = useRef<ScrollView>(null);
@@ -885,7 +887,7 @@ export default function CitaAgendaPersonalDetalleScreen() {
 
   const det = cita.detalle;
   const nombreServicio = nombreServicioCita(cita);
-  const precio = det.precio_referencia ? formatearMontoCLP(det.precio_referencia) : null;
+  const precio = verMontos && det.precio_referencia ? formatearMontoCLP(det.precio_referencia) : null;
   const tecnicoModalidad =
     cita.mecanico_modalidad_tecnico != null
       ? etiquetaModalidadMecanico({
@@ -957,8 +959,8 @@ export default function CitaAgendaPersonalDetalleScreen() {
     puedeServicios: !esSupervisor || puede('servicios'),
   });
 
-  const muestraDocumentoComercial = Boolean(cotizacionOrigen) && !editando;
-  const documentoComercialCargando = Boolean(
+  const muestraDocumentoComercial = verMontos && Boolean(cotizacionOrigen) && !editando;
+  const documentoComercialCargando = verMontos && Boolean(
     cotizacionOrigenId
     && !cotizacionOrigen
     && !cotizacionOrigenError
@@ -983,7 +985,7 @@ export default function CitaAgendaPersonalDetalleScreen() {
 
   const fabActions: CotizacionFabAction[] = [];
   const chatClienteId = cita.conversation_id || cotizacionOrigen?.conversation || null;
-  if (chatClienteId && !editando) {
+  if (chatClienteId && !editando && !esMecanicoEquipo) {
     fabActions.push({
       key: 'chat',
       label: 'Escribir al cliente',
@@ -1231,7 +1233,7 @@ export default function CitaAgendaPersonalDetalleScreen() {
                 ) : null}
               </HostPaperSection>
 
-              {muestraDocumentoComercial || documentoComercialCargando ? null : cita.resumen_economico ? (
+              {muestraDocumentoComercial || documentoComercialCargando ? null : verMontos && cita.resumen_economico ? (
                 <CitaResumenEconomicoCard
                   resumen={cita.resumen_economico}
                   servicioNombre={nombreServicio}
@@ -1290,7 +1292,7 @@ export default function CitaAgendaPersonalDetalleScreen() {
                         <HostMetricRow
                           label={ad.servicio_nombre || 'Trabajo adicional'}
                           meta={metaParts.join(' · ')}
-                          value={valueNode}
+                          value={verMontos ? valueNode : ''}
                           last={idx === arr.length - 1}
                         />
                       );

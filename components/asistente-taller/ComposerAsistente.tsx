@@ -2,6 +2,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ArrowUp, Mic } from 'lucide-react-native';
 import { COLORS, SHADOWS, TYPOGRAPHY } from '@/app/design-system/tokens';
+import { AGENTE } from '@/design-system/tokens/agente';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 
 const I = COLORS.institutional;
@@ -11,6 +12,8 @@ type Props = {
   disabled?: boolean;
   onSubmit: (texto: string) => void;
   onSinVoz?: () => void;
+  /** Variante para el Agente del taller (fondo oscuro, botones de 44px). */
+  oscuro?: boolean;
   onInteract?: () => void;
 };
 
@@ -55,6 +58,7 @@ export const ComposerAsistente = React.memo(function ComposerAsistente({
   onSubmit,
   onSinVoz,
   onInteract,
+  oscuro = false,
 }: Props) {
   const [texto, setTexto] = useState('');
   const [escuchando, setEscuchando] = useState(false);
@@ -140,7 +144,7 @@ export const ComposerAsistente = React.memo(function ComposerAsistente({
   }, [onInteract, onSinVoz, publicarVoz]);
 
   return (
-    <View style={styles.pill}>
+    <View style={[styles.pill, oscuro && styles.pillOscuro]}>
       <TextInput
         value={texto}
         onChangeText={(value) => {
@@ -149,8 +153,8 @@ export const ComposerAsistente = React.memo(function ComposerAsistente({
         }}
         onFocus={() => onInteract?.()}
         placeholder={placeholder}
-        placeholderTextColor={I.muted}
-        style={styles.input}
+        placeholderTextColor={oscuro ? AGENTE.tenue : I.muted}
+        style={[styles.input, oscuro && styles.inputOscuro]}
         editable={!disabled}
         returnKeyType="send"
         blurOnSubmit={false}
@@ -163,7 +167,7 @@ export const ComposerAsistente = React.memo(function ComposerAsistente({
       {hayTexto ? (
         <Pressable
           onPress={enviar}
-          style={({ pressed }) => [styles.send, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.send, oscuro && styles.tactil, pressed && styles.pressed]}
           accessibilityRole="button"
           accessibilityLabel="Enviar"
         >
@@ -172,13 +176,13 @@ export const ComposerAsistente = React.memo(function ComposerAsistente({
       ) : (
         <Pressable
           onPress={hablar}
-          style={({ pressed }) => [styles.mic, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.mic, oscuro && styles.tactilOscuro, pressed && styles.pressed]}
           accessibilityRole="button"
           accessibilityLabel={escuchando ? 'Escuchando' : 'Hablar'}
         >
           <Mic
             size={20}
-            color={escuchando ? I.primary : I.ink}
+            color={escuchando ? I.primary : oscuro ? AGENTE.tinta : I.ink}
             strokeWidth={ICON_STROKE_WIDTH}
           />
         </Pressable>
@@ -188,6 +192,10 @@ export const ComposerAsistente = React.memo(function ComposerAsistente({
 });
 
 const styles = StyleSheet.create({
+  tactil: { width: 44, height: 44, borderRadius: 22 },
+  tactilOscuro: { width: 44, height: 44, borderRadius: 22, backgroundColor: AGENTE.elevadoAlto },
+  inputOscuro: { color: AGENTE.tinta, fontSize: 16, minWidth: 0 },
+  pillOscuro: { backgroundColor: AGENTE.elevado, borderWidth: 1, borderColor: AGENTE.borde, shadowOpacity: 0, boxShadow: 'none' },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useVerMontos } from '@/hooks/useVerMontos';
 import {
   View,
   Text,
@@ -80,6 +81,7 @@ const neutralStatus = institutionalStatusColors('neutral');
 export default function OrdenDetalleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { esMecanicoEquipo, miembroId, estadoProveedor, esSupervisor, rolTaller, puede } = useAuth();
+  const verMontos = useVerMontos();
   const esProveedorDomicilio = estadoProveedor?.tipo_proveedor === 'mecanico';
   const esMandanteTaller = rolTaller === 'mandante';
   const [orden, setOrden] = useState<Orden | null>(null);
@@ -597,12 +599,14 @@ export default function OrdenDetalleScreen() {
       </SafeAreaView>
 
       <ScrollView style={hostScreenStyles.scroll} contentContainerStyle={[hostScreenStyles.scrollInner, styles.scrollInner]} showsVerticalScrollIndicator={false}>
+        {verMontos ? (
         <EstadoTrabajoCobro
           trabajo={ESTADO_OPERATIVO_LABELS[estadoTrabajo]}
           trabajoTono={ESTADO_OPERATIVO_VARIANT[estadoTrabajo]}
           cobro={cobro}
           monto={montoOrden}
         />
+        ) : null}
         {/* Información del cliente */}
         <HostPaperSection style={styles.section}>
           <InstitutionalSectionHeader
@@ -723,7 +727,7 @@ export default function OrdenDetalleScreen() {
                   </View>
                 </View>
               </View>
-              <Text style={styles.servicioPrecio}>${linea.precio_final}</Text>
+              {verMontos ? <Text style={styles.servicioPrecio}>${linea.precio_final}</Text> : null}
             </View>
           ))}
         </HostPaperSection>

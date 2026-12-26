@@ -55,6 +55,7 @@ import { PlatformAlertHost } from '@/components/ui/PlatformAlertHost';
 import { PushNotificationSetup } from '@/components/push/PushNotificationSetup';
 import { DesignSystemThemeProvider } from '@/app/design-system/theme/DesignSystemThemeProvider';
 import logger from '@/utils/logger';
+import { guardarPantalla } from '@/components/auth/GuardaRol';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -133,6 +134,7 @@ export default function RootLayout() {
                 <ThemeProvider value={DefaultTheme}>
                   <PlatformAlertHost />
                   <Stack
+                    screenLayout={guardarPantalla}
                     screenOptions={{
                       // iOS: evita el texto "(tabs)" junto a la flecha al abrir pantallas fuera del grupo tabs
                       headerBackTitle: '',
@@ -207,6 +209,7 @@ export default function RootLayout() {
                   <Stack.Screen name="privacidad-datos" options={{ headerShown: false }} />
                   <Stack.Screen name="cotizacion/[token]" options={{ headerShown: false }} />
                   <Stack.Screen name="informe/[token]" options={{ headerShown: false }} />
+                  <Stack.Screen name="agente-taller" options={{ headerShown: false, animation: 'fade' }} />
                   <Stack.Screen name="+not-found" />
                   </Stack>
                   <StatusBar style="auto" />

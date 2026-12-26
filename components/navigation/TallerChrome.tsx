@@ -190,7 +190,7 @@ export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: P
         ))}
       </ScrollView>
       <Pressable
-        onPress={() => router.push('/configuracion-agente-ia')}
+        onPress={() => router.push('/agente-taller' as never)}
         style={styles.agente}
         accessibilityRole="button"
         accessibilityLabel="Agente del taller"
