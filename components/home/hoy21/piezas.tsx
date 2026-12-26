@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Bell, ChevronRight, Ellipsis, MessageCircle, Sparkles } from 'lucide-react-native';
 import { BottomSheet } from '@/design-system/components/BottomSheet';
+import { AnimatedPressable } from '@/design-system/motion/AnimatedPressable';
+import { haptics } from '@/utils/haptics';
+import { ANCHO_ACCION, FilaDeslizable } from './FilaDeslizable';
 import { COLOR_ESTADO, HOY, RADIO, TARJETA, texto } from './estilos';
 import { FILTROS_HOY, type AccionItem, type FiltroHoy, type ItemHoy } from './modelo';
 
@@ -22,17 +25,19 @@ function Boton({ etiqueta, tono, onPress, compacto, descripcion }: {
   descripcion: string;
 }) {
   return (
-    <Pressable
-      onPress={onPress}
+    <AnimatedPressable
+      onPress={() => {
+        haptics.medio();
+        onPress();
+      }}
       accessibilityRole="button"
       accessibilityLabel={descripcion}
-      style={({ pressed }) => [
+      style={[
         s.boton,
         compacto ? s.botonCompacto : s.botonLleno,
         tono === 'marca' && { backgroundColor: HOY.marca },
         tono === 'tinta' && { backgroundColor: HOY.tinta },
         tono === 'suave' && { backgroundColor: HOY.suave },
-        pressed && s.presionado,
       ]}
     >
       <Text
@@ -44,20 +49,23 @@ function Boton({ etiqueta, tono, onPress, compacto, descripcion }: {
       >
         {etiqueta}
       </Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
 function BotonMas({ item, onPress, compacto }: { item: ItemHoy; onPress: () => void; compacto?: boolean }) {
   return (
-    <Pressable
-      onPress={onPress}
+    <AnimatedPressable
+      onPress={() => {
+        haptics.ligero();
+        onPress();
+      }}
       accessibilityRole="button"
       accessibilityLabel={`Más acciones: ${item.titulo}`}
-      style={({ pressed }) => [s.mas, compacto && s.masCompacto, pressed && s.presionado]}
+      style={[s.mas, compacto && s.masCompacto]}
     >
       <Ellipsis size={20} color={HOY.tinta} />
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -110,33 +118,45 @@ export function HoyTarjeta({ item, tono, onActuar, onMas }: {
   onActuar: Actuar;
   onMas: (item: ItemHoy) => void;
 }) {
-  const [ancho, setAncho] = useState(0);
   const recordar = [item.principal, ...item.secundarias].find((a) => a.tipo === 'recordar');
   const cuerpo = <Contenido item={item} tono={tono} onActuar={onActuar} onMas={onMas} />;
   if (!recordar) return <View style={[s.tarjeta, TARJETA]}>{cuerpo}</View>;
   return (
-    <View style={[s.deslizable, TARJETA]} onLayout={(e) => setAncho(e.nativeEvent.layout.width - 2)}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        snapToOffsets={[0, 176]}
-        decelerationRate="fast"
-      >
-        <View style={[s.tarjeta, ancho ? { width: ancho } : null]}>{cuerpo}</View>
-        {ancho ? (
-          <>
-            <Pressable style={[s.rapida, { backgroundColor: HOY.tinta }]} onPress={() => onActuar(item, recordar)} accessibilityRole="button" accessibilityLabel={`Recordar: ${item.titulo}`}>
-              <Bell size={20} color={HOY.papel} />
-              <Text style={[texto.fuerte, { color: HOY.papel }]}>Recordar</Text>
-            </Pressable>
-            <Pressable style={[s.rapida, { backgroundColor: HOY.gris }]} onPress={() => onMas(item)} accessibilityRole="button" accessibilityLabel={`Más opciones: ${item.titulo}`}>
-              <Ellipsis size={20} color={HOY.papel} />
-              <Text style={[texto.fuerte, { color: HOY.papel }]}>Más</Text>
-            </Pressable>
-          </>
-        ) : null}
-      </ScrollView>
-    </View>
+    <FilaDeslizable
+      anchoAcciones={ANCHO_ACCION * 2}
+      acciones={(cerrar) => (
+        <>
+          <AnimatedPressable
+            style={[s.rapida, { backgroundColor: HOY.tinta }]}
+            onPress={() => {
+              cerrar();
+              haptics.medio();
+              onActuar(item, recordar);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Recordar: ${item.titulo}`}
+          >
+            <Bell size={20} color={HOY.papel} />
+            <Text style={[texto.fuerte, { color: HOY.papel }]}>Recordar</Text>
+          </AnimatedPressable>
+          <AnimatedPressable
+            style={[s.rapida, { backgroundColor: HOY.gris }]}
+            onPress={() => {
+              cerrar();
+              haptics.ligero();
+              onMas(item);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Más opciones: ${item.titulo}`}
+          >
+            <Ellipsis size={20} color={HOY.papel} />
+            <Text style={[texto.fuerte, { color: HOY.papel }]}>Más</Text>
+          </AnimatedPressable>
+        </>
+      )}
+    >
+      <View style={s.tarjeta}>{cuerpo}</View>
+    </FilaDeslizable>
   );
 }
 
@@ -195,13 +215,13 @@ export function HoyHoja({ item, onClose, onActuar }: {
           </Text>
         </View>
         {item.secundarias.map((accion) => (
-          <Pressable key={accion.etiqueta} style={s.opcion} onPress={() => actuar(accion)} accessibilityRole="button" accessibilityLabel={accion.etiqueta}>
+          <AnimatedPressable key={accion.etiqueta} style={s.opcion} onPress={() => { haptics.ligero(); actuar(accion); }} accessibilityRole="button" accessibilityLabel={accion.etiqueta}>
             <View style={s.crece}>
               <Text style={texto.fuerte}>{accion.etiqueta}</Text>
               <Text style={texto.menor}>{accion.detalle}</Text>
             </View>
             <ChevronRight size={18} color={HOY.gris} />
-          </Pressable>
+          </AnimatedPressable>
         ))}
         <View style={s.hojaPie}>
           <Boton etiqueta={item.principal.etiqueta} descripcion={item.principal.etiqueta} tono={item.estado === 'rechazada' ? 'tinta' : 'marca'} onPress={() => actuar(item.principal)} />
@@ -217,19 +237,22 @@ export function HoyKpis({ kpis }: { kpis: Kpi[] }) {
   return (
     <View style={s.kpis}>
       {kpis.map((kpi) => (
-        <Pressable
+        <AnimatedPressable
           key={kpi.id}
-          onPress={kpi.onPress}
+          onPress={() => {
+            haptics.ligero();
+            kpi.onPress();
+          }}
           accessibilityRole="button"
           accessibilityLabel={`${kpi.label}: ${kpi.valor ?? 'sin dato'}`}
-          style={({ pressed }) => [s.kpi, TARJETA, pressed && s.presionado]}
+          style={[s.kpi, TARJETA]}
         >
           <View style={s.entre}>
             <Text style={[s.kpiValor, texto.cifra]}>{kpi.valor ?? '—'}</Text>
             <ChevronRight size={16} color={HOY.gris} />
           </View>
           <Text numberOfLines={2} style={[texto.menor, s.kpiLabel]}>{kpi.label}</Text>
-        </Pressable>
+        </AnimatedPressable>
       ))}
     </View>
   );
@@ -246,9 +269,12 @@ export function HoyFiltros({ activo, conteos, onChange }: {
         {FILTROS_HOY.map((filtro) => {
           const on = filtro.id === activo;
           return (
-            <Pressable
+            <AnimatedPressable
               key={filtro.id}
-              onPress={() => onChange(filtro.id)}
+              onPress={() => {
+                if (!on) haptics.seleccion();
+                onChange(filtro.id);
+              }}
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
               style={[s.segmento, on && s.segmentoOn]}
@@ -256,7 +282,7 @@ export function HoyFiltros({ activo, conteos, onChange }: {
               <Text style={[on ? texto.fuerte : texto.cuerpo, !on && { color: HOY.gris }]}>
                 {filtro.label} <Text style={[texto.cifra, s.conteo]}>{conteos[filtro.id]}</Text>
               </Text>
-            </Pressable>
+            </AnimatedPressable>
           );
         })}
       </ScrollView>
@@ -272,13 +298,21 @@ export function HoyFilaAviso({ icono, titulo, detalle, onPress }: {
 }) {
   const Icono = icono === 'agente' ? Sparkles : MessageCircle;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${titulo} ${detalle}`} style={({ pressed }) => [s.aviso, TARJETA, pressed && s.presionado]}>
+    <AnimatedPressable
+      onPress={() => {
+        haptics.ligero();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`${titulo} ${detalle}`}
+      style={[s.aviso, TARJETA]}
+    >
       <Icono size={18} color={icono === 'agente' ? HOY.marca : HOY.tinta} />
       <Text numberOfLines={2} style={[texto.cuerpo, s.crece]}>
         {titulo} <Text style={texto.fuerte}>{detalle}</Text>
       </Text>
       <ChevronRight size={18} color={HOY.gris} />
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -289,13 +323,11 @@ const s = StyleSheet.create({
   estadoTexto: { flexShrink: 1 },
   punto: { width: 7, height: 7, borderRadius: 4 },
   tarjeta: { padding: 14, gap: 4 },
-  deslizable: { overflow: 'hidden' },
-  rapida: { width: 88, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  rapida: { width: ANCHO_ACCION, alignItems: 'center', justifyContent: 'center', gap: 6 },
   acciones: { flexDirection: 'row', gap: 8, marginTop: 8 },
   boton: { alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingHorizontal: 14 },
   botonLleno: { flex: 1, minHeight: 44 },
   botonCompacto: { minHeight: 36 },
-  presionado: { opacity: 0.8 },
   mas: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: HOY.suave },
   masCompacto: { width: 36, height: 36 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: HOY.linea },

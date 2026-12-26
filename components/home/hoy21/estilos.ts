@@ -1,32 +1,32 @@
-import { TYPOGRAPHY, COLORS, platformShadow } from '@/app/design-system/tokens';
+import {
+  TYPOGRAPHY,
+  COLORS,
+  SURFACE,
+  SURFACE_RADIUS,
+  SURFACE_ELEVATION,
+} from '@/app/design-system/tokens';
 import type { EstadoHoy } from './modelo';
 
-/** Superficies y tinta de la pantalla 2.1 Hoy. */
+/** Superficies y tinta de la pantalla 2.1 Hoy; los valores viven en el sistema de diseño. */
 export const HOY = {
-  lienzo: '#F4F4F6',
-  lienzoWeb: '#F5F5F7',
-  papel: '#FFFFFF',
-  borde: 'rgba(15, 23, 42, 0.06)',
-  linea: '#EFEFEF',
-  riel: '#E9E9EE',
-  suave: '#EDEDF0',
-  tinta: '#1F1F23',
-  gris: '#6B7280',
+  lienzo: SURFACE.canvas,
+  lienzoWeb: SURFACE.canvasWide,
+  papel: SURFACE.paper,
+  borde: SURFACE.border,
+  linea: SURFACE.hairline,
+  riel: SURFACE.rail,
+  suave: SURFACE.soft,
+  tinta: SURFACE.ink,
+  gris: SURFACE.neutral,
   marca: COLORS.institutional.primary,
-  marcaSuave: '#FFF0F6',
+  marcaSuave: SURFACE.brandSoft,
 } as const;
 
 export const FUENTE = TYPOGRAPHY.fontFamily;
 
-export const RADIO = 14;
+export const RADIO = SURFACE_RADIUS.card;
 
-export const SOMBRA = platformShadow({
-  shadowColor: '#0F172A',
-  shadowOffset: { width: 0, height: 2 },
-  shadowOpacity: 0.06,
-  shadowRadius: 8,
-  elevation: 2,
-});
+export const SOMBRA = SURFACE_ELEVATION;
 
 export const TARJETA = {
   backgroundColor: HOY.papel,

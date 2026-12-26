@@ -18,6 +18,8 @@ export { default as SPACING_DEFAULT } from './spacing';
 export { SHADOWS } from './shadows';
 export { default as SHADOWS_DEFAULT } from './shadows';
 
+export { SURFACE, SURFACE_RADIUS, SURFACE_ELEVATION } from './surface';
+
 export { BORDERS } from './borders';
 export { default as BORDERS_DEFAULT } from './borders';
 

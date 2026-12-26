@@ -27,6 +27,9 @@ import { consultaSinDatos, textoLista } from '@/utils/cargaHonesta';
 import { abrirWhatsAppCotizacion, mensajeSeguimientoCotizacion } from '@/utils/compartirCotizacionCliente';
 import { CLIPBOARD_MENSAJE_COPIADO } from '@/utils/entregaCotizacionCopy';
 import { showAlert } from '@/utils/platformAlert';
+import { AnimatedPressable } from '@/design-system/motion/AnimatedPressable';
+import { Transicion } from '@/design-system/motion/Transicion';
+import { haptics } from '@/utils/haptics';
 import {
   HOME_DECISIONES_QUERY_KEY,
   resumenDecision,
@@ -96,6 +99,7 @@ async function recordarPorWhatsApp(accion: Extract<AccionItem, { tipo: 'recordar
     url,
   });
   const via = await abrirWhatsAppCotizacion({ telefono: cotizacion.cliente_telefono, mensaje, url });
+  haptics.exito();
   if (via === 'clipboard') showAlert('Mensaje copiado', CLIPBOARD_MENSAJE_COPIADO);
 }
 
@@ -398,14 +402,25 @@ export function HomeAttentionFeed({
         {cabezaLista}
         {filtros}
         {vacio ?? visibles.map((item) => (
-          <HoyTarjeta key={item.id} item={item} tono={tonoPrincipal(item, item.id === primeroId)} onActuar={actuar} onMas={abrirHoja} />
+          <Transicion key={item.id}>
+            <HoyTarjeta item={item} tono={tonoPrincipal(item, item.id === primeroId)} onActuar={actuar} onMas={abrirHoja} />
+          </Transicion>
         ))}
         {recortar ? (
-          <Pressable style={[s.verMas, TARJETA]} onPress={() => setVerTodas(true)} accessibilityRole="button">
-            <Text style={texto.fuerte}>Ver {filtrados.length - VISIBLES_MOVIL} más</Text>
-          </Pressable>
+          <Transicion entrar={false}>
+            <AnimatedPressable
+              style={[s.verMas, TARJETA]}
+              onPress={() => {
+                haptics.ligero();
+                setVerTodas(true);
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={texto.fuerte}>Ver {filtrados.length - VISIBLES_MOVIL} más</Text>
+            </AnimatedPressable>
+          </Transicion>
         ) : null}
-        {panelAgenda}
+        <Transicion entrar={false}>{panelAgenda}</Transicion>
         {hojaAcciones}
       </View>
     );
@@ -423,7 +438,9 @@ export function HomeAttentionFeed({
           {cabezaLista}
           {filtros}
           {vacio ?? visibles.map((item) => (
-            <HoyFila key={item.id} item={item} tono={tonoPrincipal(item, item.id === primeroId)} onActuar={actuar} onMas={abrirHoja} />
+            <Transicion key={item.id}>
+              <HoyFila item={item} tono={tonoPrincipal(item, item.id === primeroId)} onActuar={actuar} onMas={abrirHoja} />
+            </Transicion>
           ))}
         </View>
         <View style={width < DOS_COLUMNAS ? s.apiladas : s.lateral}>
@@ -448,9 +465,9 @@ export function HomeAttentionFeed({
                 <ChevronRight size={18} color={HOY.gris} />
               </Pressable>
             ))}
-            <Pressable style={s.botonSuave} onPress={() => router.push('/configuracion-agente-ia')} accessibilityRole="button">
+            <AnimatedPressable style={s.botonSuave} onPress={() => { haptics.ligero(); router.push('/configuracion-agente-ia'); }} accessibilityRole="button">
               <Text style={texto.fuerte}>Abrir agente</Text>
-            </Pressable>
+            </AnimatedPressable>
           </View>
         </View>
       </View>
@@ -461,9 +478,9 @@ export function HomeAttentionFeed({
 
 function Enlace({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={s.enlace} accessibilityRole="button" accessibilityLabel={label}>
+    <AnimatedPressable onPress={() => { haptics.ligero(); onPress(); }} style={s.enlace} accessibilityRole="button" accessibilityLabel={label}>
       <Text style={[texto.fuerte, { color: HOY.gris }]}>{label}</Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -474,10 +491,10 @@ function Icono({ label, punto, onPress, children }: {
   children: React.ReactNode;
 }) {
   return (
-    <Pressable onPress={onPress} style={s.icono} accessibilityRole="button" accessibilityLabel={label}>
+    <AnimatedPressable onPress={() => { haptics.ligero(); onPress(); }} style={s.icono} accessibilityRole="button" accessibilityLabel={label}>
       {children}
       {punto ? <View style={s.punto} /> : null}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

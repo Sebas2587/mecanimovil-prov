@@ -14,6 +14,8 @@ import { platformShadow } from '@/app/design-system/tokens';
 import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
 import { useLegalConsentGate } from '@/hooks/useLegalConsentGate';
 import LegalConsentModal from '@/components/legal/LegalConsentModal';
+import { HapticTab } from '@/components/HapticTab';
+import { FondoBarraInferior } from '@/components/navigation/FondoBarraInferior';
 import MenuTabIcon from '@/components/navigation/MenuTabIcon';
 import { TallerShellContext } from '@/components/navigation/TallerShellContext';
 import { AgendaTabIcon, NuevaCotizacionFlotante, TallerChrome } from '@/components/navigation/TallerChrome';
@@ -149,13 +151,13 @@ export default function TabLayout() {
         tabBarActiveTintColor: activeTint,
         tabBarInactiveTintColor: inactiveTint,
         headerShown: false,
-        tabBarBackground: () => (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: C.background.paper }]} />
-        ),
+        tabBarBackground: () => <FondoBarraInferior />,
+        // Las pestañas con `href: null` reemplazan este botón por el suyo.
+        tabBarButton: Platform.OS === 'web' ? undefined : (props) => <HapticTab {...props} />,
         tabBarStyle: escritorio
           ? { display: 'none', height: 0 }
           : {
-            backgroundColor: C.background.paper,
+            backgroundColor: 'transparent',
             borderTopWidth: StyleSheet.hairlineWidth,
             borderTopColor: C.border.light,
             height: tabH + insets.bottom,
@@ -166,7 +168,7 @@ export default function TabLayout() {
               shadowOffset: { width: 0, height: -2 },
               shadowOpacity: Platform.OS === 'ios' ? 0.04 : 0.06,
               shadowRadius: 8,
-              elevation: 8,
+              elevation: Platform.OS === 'android' ? 0 : 8,
             }),
           },
         tabBarLabelStyle: {
