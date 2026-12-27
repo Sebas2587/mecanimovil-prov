@@ -37,6 +37,44 @@ describe('con un servidor que razona', () => {
     expect(consultar).toHaveBeenLastCalledWith(expect.objectContaining({ confirmar: 'abc' }));
   });
 
+  it('mapea permiso estructurado v2 y deduplica pasos reales ejecutados', async () => {
+    consultar.mockResolvedValueOnce({
+      ...base,
+      resumen: 'Voy a enviar este mensaje a María por WhatsApp conectado del taller.',
+      pasos: [
+        { texto: 'Busqué clientes del taller', estado: 'hecho' },
+        { texto: 'Busqué clientes del taller', estado: 'hecho' },
+        { texto: 'Preparé permiso para escribirle a un cliente', estado: 'hecho' },
+      ],
+      permiso: {
+        tipo: 'mensaje',
+        titulo: 'Permiso requerido: enviar mensaje a María',
+        accion_etiqueta: 'Sí, enviar por WhatsApp',
+        resumen: 'Voy a enviar este mensaje a María.',
+        canal: 'WhatsApp conectado del taller',
+        envio_automatico: true,
+        detalles: [{ titulo: 'Destinatario', detalle: '+56988887777', meta: 'María' }],
+        token: 'tok-v2',
+      },
+      confirmacion: { etiqueta: 'Sí, enviar por WhatsApp', tipo: 'accion', token: 'tok-v2' },
+    });
+    const r = await preguntar(sesionNueva(), 'escríbele a María', []);
+    expect(r.pasos).toEqual([
+      'Busqué clientes del taller',
+      'Preparé permiso para escribirle a un cliente',
+    ]);
+    expect(r.permiso).toEqual({
+      tipo: 'mensaje',
+      titulo: 'Permiso requerido: enviar mensaje a María',
+      accionEtiqueta: 'Sí, enviar por WhatsApp',
+      resumen: 'Voy a enviar este mensaje a María.',
+      canal: 'WhatsApp conectado del taller',
+      envioAutomatico: true,
+      detalles: [{ titulo: 'Destinatario', detalle: '+56988887777', meta: 'María' }],
+      token: 'tok-v2',
+    });
+  });
+
   it('no repite a ciegas una confirmación sin respuesta', async () => {
     consultar.mockRejectedValue(new Error('timeout'));
     const r = await preguntar(sesionNueva(), 'sí', [], 'abc');

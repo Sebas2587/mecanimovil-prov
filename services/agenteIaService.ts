@@ -255,6 +255,16 @@ const agenteIaService = {
     filas: Array<{ id: string; titulo: string; detalle: string; meta: string }>;
     memoria_ids: string[];
     confirmacion?: { etiqueta: string; tipo: 'accion' | 'whatsapp'; token?: string } | null;
+    permiso?: {
+      tipo: 'servicio' | 'mensaje' | 'caso';
+      titulo: string;
+      accion_etiqueta: string;
+      resumen: string;
+      canal?: string;
+      envio_automatico?: boolean;
+      detalles?: Array<{ id?: string; titulo: string; detalle?: string; meta?: string }>;
+      token?: string;
+    } | null;
     abrir_whatsapp?: { telefono: string; texto: string } | null;
     enlace?: {
       url?: string;
@@ -273,7 +283,7 @@ const agenteIaService = {
     return data;
   },
 
-  async capacidades(): Promise<{ razonamiento?: boolean }> {
+  async capacidades(): Promise<{ razonamiento?: boolean; tool_calling_nativo?: boolean; version?: number }> {
     const { data } = await api.get('/agente-ia/capacidades/');
     return data;
   },
