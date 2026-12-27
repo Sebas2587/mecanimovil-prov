@@ -60,13 +60,31 @@ export async function preguntar(
         /* Queda el desglose que el borrador alcanzó a armar. */
       }
     }
+    const pasos = Array.from(new Set((r.pasos ?? []).map((p) => p.texto).filter(Boolean)));
+    const permiso = r.permiso
+      ? {
+          tipo: r.permiso.tipo,
+          titulo: r.permiso.titulo,
+          accionEtiqueta: r.permiso.accion_etiqueta || r.confirmacion?.etiqueta || 'Aprobar',
+          resumen: r.permiso.resumen || r.resumen || '',
+          canal: r.permiso.canal,
+          envioAutomatico: r.permiso.envio_automatico,
+          detalles: (r.permiso.detalles ?? filas).map((f) => ({
+            titulo: f.titulo,
+            detalle: f.detalle,
+            meta: f.meta,
+          })),
+          token: r.permiso.token || r.confirmacion?.token,
+        }
+      : undefined;
     return {
       titulo: r.titulo && r.titulo !== 'Agente del taller' ? r.titulo : undefined,
       texto: r.resumen || r.error || 'El agente no devolvió respuesta.',
-      filas: filas.map((f) => ({ titulo: f.titulo, detalle: f.detalle, meta: f.meta })),
-      pasos: (r.pasos ?? []).map((p) => p.texto),
+      filas: permiso ? [] : filas.map((f) => ({ titulo: f.titulo, detalle: f.detalle, meta: f.meta })),
+      pasos,
       siguiente: r.siguiente || undefined,
       opciones: (r.opciones ?? []).map((o) => ({ etiqueta: o, envia: o })),
+      permiso,
       confirmacion: r.confirmacion
         ? { etiqueta: r.confirmacion.etiqueta, token: r.confirmacion.token }
         : undefined,
