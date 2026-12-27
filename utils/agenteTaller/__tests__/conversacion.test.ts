@@ -75,6 +75,32 @@ describe('con un servidor que razona', () => {
     });
   });
 
+
+  it('mapea auto_abrir de WhatsApp, link_publico y pdf_url en respuestas de envío autónomo', async () => {
+    consultar.mockResolvedValueOnce({
+      ...base,
+      titulo: 'WhatsApp listo para enviar',
+      resumen: 'Listo: emití la cotización y abro WhatsApp.',
+      abrir_whatsapp: {
+        telefono: '+56977776666',
+        texto: 'Hola Pedro, aquí tienes tu cotización.',
+        auto_abrir: true,
+      },
+      link_publico: 'https://mecanimovil-usuarios.vercel.app/cotizacion/abc',
+      pdf_url: 'https://mecanimovil-api.onrender.com/api/ordenes/cotizaciones-publicas/abc/pdf/',
+      documento_url: 'https://mecanimovil-api.onrender.com/api/ordenes/cotizaciones-publicas/abc/pdf/',
+    });
+    const r = await preguntar(sesionNueva(), 'sí', [], 'tok-1');
+    expect(r.whatsapp).toEqual({
+      telefono: '+56977776666',
+      texto: 'Hola Pedro, aquí tienes tu cotización.',
+      autoAbrir: true,
+    });
+    expect(r.linkPublico).toBe('https://mecanimovil-usuarios.vercel.app/cotizacion/abc');
+    expect(r.pdfUrl).toBe('https://mecanimovil-api.onrender.com/api/ordenes/cotizaciones-publicas/abc/pdf/');
+    expect(r.documentoUrl).toBe('https://mecanimovil-api.onrender.com/api/ordenes/cotizaciones-publicas/abc/pdf/');
+  });
+
   it('no repite a ciegas una confirmación sin respuesta', async () => {
     consultar.mockRejectedValue(new Error('timeout'));
     const r = await preguntar(sesionNueva(), 'sí', [], 'abc');

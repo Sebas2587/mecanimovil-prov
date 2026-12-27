@@ -1,11 +1,12 @@
 import React from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Check, CheckCircle2, ShieldAlert } from 'lucide-react-native';
+import { Check, CheckCircle2, ExternalLink, FileText, ShieldAlert } from 'lucide-react-native';
 import { AnimatedPressable } from '@/design-system/motion/AnimatedPressable';
 import { Transicion } from '@/design-system/motion/Transicion';
 import { AGENTE } from '@/design-system/tokens/agente';
 import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
+import { abrirUrlExterna, abrirWhatsapp } from '@/utils/agenteTaller/abrirExterno';
 import type { Turno } from '@/utils/agenteTaller/tipos';
 
 type Props = {
@@ -64,6 +65,12 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
                 ) : null}
               </View>
               <Text style={s.permisoTitulo}>{permiso.titulo.replace(/^Permiso requerido:\s*/i, '')}</Text>
+              {permiso.incluyeDocumento ? (
+                <View style={s.docChip}>
+                  <FileText size={13} color={AGENTE.marca} />
+                  <Text style={s.docChipTexto}>Incluye cotización con link público y PDF</Text>
+                </View>
+              ) : null}
               <Text style={s.texto} accessibilityLiveRegion="polite">
                 {r.texto}
               </Text>
@@ -163,19 +170,45 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
 
           {r.siguiente ? <Text style={s.tenue}>{r.siguiente}</Text> : null}
 
-          {activo && r.whatsapp ? (
-            <AnimatedPressable
-              style={s.confirmar}
-              onPress={() =>
-                void Linking.openURL(
-                  `https://wa.me/${r.whatsapp!.telefono.replace(/\D/g, '')}?text=${encodeURIComponent(r.whatsapp!.texto)}`,
-                )
-              }
-              accessibilityRole="link"
-              accessibilityLabel="Abrir WhatsApp"
-            >
-              <Text style={s.confirmarTexto}>Abrir WhatsApp</Text>
-            </AnimatedPressable>
+          {r.whatsapp || r.linkPublico || r.pdfUrl ? (
+            <View style={s.opciones}>
+              {r.whatsapp ? (
+                <AnimatedPressable
+                  style={s.confirmar}
+                  onPress={() => abrirWhatsapp(r.whatsapp!.telefono, r.whatsapp!.texto)}
+                  accessibilityRole="link"
+                  accessibilityLabel="Abrir WhatsApp"
+                >
+                  <Text style={s.confirmarTexto}>Abrir WhatsApp</Text>
+                </AnimatedPressable>
+              ) : null}
+              {r.linkPublico ? (
+                <AnimatedPressable
+                  style={s.opcion}
+                  onPress={() => abrirUrlExterna(r.linkPublico!)}
+                  accessibilityRole="link"
+                  accessibilityLabel="Ver link"
+                >
+                  <View style={s.docBtnFila}>
+                    <ExternalLink size={14} color={AGENTE.tinta} />
+                    <Text style={s.opcionTexto}>Ver link</Text>
+                  </View>
+                </AnimatedPressable>
+              ) : null}
+              {r.pdfUrl ? (
+                <AnimatedPressable
+                  style={s.opcion}
+                  onPress={() => abrirUrlExterna(r.pdfUrl!)}
+                  accessibilityRole="link"
+                  accessibilityLabel="Abrir PDF"
+                >
+                  <View style={s.docBtnFila}>
+                    <FileText size={14} color={AGENTE.tinta} />
+                    <Text style={s.opcionTexto}>Abrir PDF</Text>
+                  </View>
+                </AnimatedPressable>
+              ) : null}
+            </View>
           ) : null}
           {r.enlace ? (
             <AnimatedPressable
@@ -297,4 +330,18 @@ const s = StyleSheet.create({
     backgroundColor: AGENTE.elevadoAlto,
   },
   opcionTexto: { fontFamily: FF.sansMedium, fontSize: 14, color: AGENTE.tinta },
+  docChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: AGENTE.hoja,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: AGENTE.borde,
+  },
+  docChipTexto: { fontFamily: FF.sansMedium, fontSize: 12, color: AGENTE.marca },
+  docBtnFila: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });
