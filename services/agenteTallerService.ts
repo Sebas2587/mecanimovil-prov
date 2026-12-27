@@ -69,6 +69,7 @@ export async function preguntar(
           resumen: r.permiso.resumen || r.resumen || '',
           canal: r.permiso.canal,
           envioAutomatico: r.permiso.envio_automatico,
+          ...(r.permiso.incluye_documento ? { incluyeDocumento: true } : {}),
           detalles: (r.permiso.detalles ?? filas).map((f) => ({
             titulo: f.titulo,
             detalle: f.detalle,
@@ -88,7 +89,16 @@ export async function preguntar(
       confirmacion: r.confirmacion
         ? { etiqueta: r.confirmacion.etiqueta, token: r.confirmacion.token }
         : undefined,
-      whatsapp: r.abrir_whatsapp ?? undefined,
+      whatsapp: r.abrir_whatsapp
+        ? {
+            telefono: r.abrir_whatsapp.telefono,
+            texto: r.abrir_whatsapp.texto,
+            ...(r.abrir_whatsapp.auto_abrir ? { autoAbrir: true } : {}),
+          }
+        : undefined,
+      linkPublico: r.link_publico || undefined,
+      pdfUrl: r.pdf_url || undefined,
+      documentoUrl: r.documento_url || undefined,
       enlace: cotizacionId ? { etiqueta: 'Abrir cotización', ruta: `/cotizacion-canal/${cotizacionId}` } : undefined,
     };
   } catch {

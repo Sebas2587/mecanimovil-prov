@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { preguntar, sesionNueva, type Historial } from '@/services/agenteTallerService';
 import type { Turno } from '@/utils/agenteTaller/tipos';
 import { haptics } from '@/utils/haptics';
+import { abrirWhatsapp } from '@/utils/agenteTaller/abrirExterno';
 
 /** La conversación vive fuera del panel: cerrarlo y reabrirlo no la pierde. */
 export function useConversacionAgente() {
@@ -34,6 +35,9 @@ export function useConversacionAgente() {
       if (confirmar) {
         // Lo confirmado pudo cambiar el catálogo que otras pantallas muestran.
         void queryClient.invalidateQueries();
+        if (respuesta.whatsapp?.autoAbrir && respuesta.whatsapp.telefono) {
+          abrirWhatsapp(respuesta.whatsapp.telefono, respuesta.whatsapp.texto);
+        }
       }
     } finally {
       if (propia === vigente.current) {

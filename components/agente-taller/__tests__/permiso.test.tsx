@@ -6,7 +6,7 @@ import type { Turno } from '@/utils/agenteTaller/tipos';
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('lucide-react-native', () => {
   const { View } = require('react-native');
-  return { Check: View, CheckCircle2: View, ShieldAlert: View };
+  return { Check: View, CheckCircle2: View, ExternalLink: View, FileText: View, ShieldAlert: View };
 });
 jest.mock('@/design-system/motion/AnimatedPressable', () => {
   const { Pressable } = require('react-native');
@@ -57,5 +57,61 @@ describe('TurnoVista — tarjeta de permiso v2 y pasos reales', () => {
 
     await fireEvent.press(vista.getByText('Pedir cambios'));
     expect(onElegir).toHaveBeenCalledWith('Quiero ajustar algo antes de aprobarlo');
+  });
+
+  it('muestra chip de cotización con PDF/link en permiso de envío y botones de WhatsApp, Ver link y Abrir PDF al completar', async () => {
+    const { Linking } = require('react-native');
+    const openSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+    const onElegir = jest.fn();
+
+    const turnoPermiso: Turno = {
+      id: 't-envio-1',
+      pedido: 'Envíale la cotización a Pedro',
+      respuesta: {
+        texto: 'Al aprobar, preparo todo con cotización, link público y PDF y abro WhatsApp listo.',
+        permiso: {
+          tipo: 'mensaje',
+          titulo: 'Enviar cotización a Pedro',
+          accionEtiqueta: 'Aprobar y abrir WhatsApp',
+          resumen: 'Al aprobar, abro WhatsApp listo.',
+          canal: 'WhatsApp (1 toque)',
+          envioAutomatico: false,
+          incluyeDocumento: true,
+          detalles: [
+            { titulo: 'Destinatario', detalle: '+56977776666', meta: 'Pedro' },
+            { titulo: 'Cotización adjunta', detalle: 'Cambio de embrague · Link público + PDF', meta: '$215.000' },
+          ],
+          token: 'tok-wa-1',
+        },
+      },
+    };
+    const v1 = await render(<TurnoVista turno={turnoPermiso} activo onElegir={onElegir} />);
+    expect(v1.getByText('Incluye cotización con link público y PDF')).toBeTruthy();
+    expect(v1.getByText('Aprobar y abrir WhatsApp')).toBeTruthy();
+
+    const turnoListo: Turno = {
+      id: 't-envio-2',
+      pedido: 'sí',
+      respuesta: {
+        titulo: 'WhatsApp listo para enviar',
+        texto: 'Listo: emití la cotización con su link público y PDF y abro WhatsApp.',
+        whatsapp: {
+          telefono: '+56977776666',
+          texto: 'Hola Pedro, aquí va tu cotización.',
+          autoAbrir: true,
+        },
+        linkPublico: 'https://mecanimovil-usuarios.vercel.app/cotizacion/tok123',
+        pdfUrl: 'https://mecanimovil-api.onrender.com/api/ordenes/cotizaciones-publicas/tok123/pdf/',
+      },
+    };
+    const v2 = await render(<TurnoVista turno={turnoListo} activo onElegir={onElegir} />);
+    await fireEvent.press(v2.getByText('Abrir WhatsApp'));
+    await fireEvent.press(v2.getByText('Ver link'));
+    await fireEvent.press(v2.getByText('Abrir PDF'));
+
+    expect(openSpy).toHaveBeenCalledWith(expect.stringContaining('https://wa.me/56977776666?text='));
+    expect(openSpy).toHaveBeenCalledWith('https://mecanimovil-usuarios.vercel.app/cotizacion/tok123');
+    expect(openSpy).toHaveBeenCalledWith('https://mecanimovil-api.onrender.com/api/ordenes/cotizaciones-publicas/tok123/pdf/');
+    openSpy.mockRestore();
   });
 });

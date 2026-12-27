@@ -262,10 +262,14 @@ const agenteIaService = {
       resumen: string;
       canal?: string;
       envio_automatico?: boolean;
+      incluye_documento?: boolean;
       detalles?: Array<{ id?: string; titulo: string; detalle?: string; meta?: string }>;
       token?: string;
     } | null;
-    abrir_whatsapp?: { telefono: string; texto: string } | null;
+    abrir_whatsapp?: { telefono: string; texto: string; auto_abrir?: boolean } | null;
+    link_publico?: string | null;
+    pdf_url?: string | null;
+    documento_url?: string | null;
     enlace?: {
       url?: string;
       cotizacion_id: number;
