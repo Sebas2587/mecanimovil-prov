@@ -34,7 +34,7 @@ export function AgentePanel({ onCerrar, fondoSolido = false }: Props) {
   // En teléfonos angostos el título necesita el espacio del ícono.
   const angosto = useWindowDimensions().width < 360;
   const { turnos, hiloId, ocupado, enviar, abrirHilo, avisar, reiniciar } = useConversacionCompartida();
-  const { alertasProactivas, descartarAlerta } = useAgenteTaller();
+  const { alertasProactivas, descartarAlerta, conciliarCotizacion } = useAgenteTaller();
   const [verHistorial, setVerHistorial] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const [cerrando, setCerrando] = useState(false);
@@ -98,6 +98,9 @@ export function AgentePanel({ onCerrar, fondoSolido = false }: Props) {
               compactoInicial={turnos.length > 0}
               onAccion={(prompt) => void enviar(prompt)}
               onDescartar={(id) => void descartarAlerta(id)}
+              onConciliar={(cotId, alertaId, accion) =>
+                conciliarCotizacion(cotId, alertaId, { accion })
+              }
             />
             {turnos.length === 0 ? (
               <View style={s.vacio}>

@@ -101,7 +101,7 @@ export function AsistenteTallerScreen({ enabled, alertas }: Props) {
   const queryClient = useQueryClient();
   const { usuario, obtenerNombreProveedor } = useAuth();
   const { saludSuscripcion } = useAlerts();
-  const { alertasProactivas, descartarAlerta } = useAgenteTaller();
+  const { alertasProactivas, descartarAlerta, conciliarCotizacion } = useAgenteTaller();
   const hiloRef = useRef<ScrollView>(null);
   const [mes, setMes] = useState(() => new Date());
   const [anclaId, setAnclaId] = useState<string | null>(null);
@@ -621,6 +621,9 @@ export function AsistenteTallerScreen({ enabled, alertas }: Props) {
               void onSubmit(prompt);
             }}
             onDescartar={(id) => void descartarAlerta(id)}
+            onConciliar={(cotId, alertaId, accion) =>
+              conciliarCotizacion(cotId, alertaId, { accion })
+            }
           />
           <InstitutionalButton
             label="Nueva cotización"
