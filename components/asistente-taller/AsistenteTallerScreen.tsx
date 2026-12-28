@@ -275,7 +275,7 @@ export function AsistenteTallerScreen({ enabled, alertas }: Props) {
     }
   }, []);
 
-  const onSubmit = useCallback(async (texto: string) => {
+  const onSubmit = useCallback(async (texto: string, confirmarToken?: string) => {
     chatListo.current = true;
     setChatAbierto(true);
     const id = idMensaje();
@@ -308,6 +308,8 @@ export function AsistenteTallerScreen({ enabled, alertas }: Props) {
         texto,
         historial,
         hilo_id: hiloId,
+        modo: 'razonamiento',
+        ...(confirmarToken ? { confirmar: confirmarToken } : {}),
       });
       if (remoto.ok) {
         if (reloj) clearInterval(reloj);
@@ -393,8 +395,10 @@ export function AsistenteTallerScreen({ enabled, alertas }: Props) {
   }, [agenda.eventos, cargarHilos, hiloId, memoriaIds, pipeline.data?.results, queryClient, turnos]);
 
   const onConfirmarPaso = useCallback(() => {
-    void onSubmit('sí');
-  }, [onSubmit]);
+    const ultimoConToken = [...turnos].reverse().find((t) => t.resultado?.confirmacion?.token);
+    const token = ultimoConToken?.resultado?.confirmacion?.token;
+    void onSubmit('sí', token);
+  }, [onSubmit, turnos]);
 
   const onElegirFila = useCallback((fila: { id: string }) => {
     void onSubmit(`elijo ${fila.id}`);

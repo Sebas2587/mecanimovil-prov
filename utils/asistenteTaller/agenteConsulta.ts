@@ -14,6 +14,7 @@ export type FilaConsulta = {
 export type ConfirmacionConsulta = {
   etiqueta: string;
   tipo: 'accion' | 'whatsapp';
+  token?: string;
 };
 
 export type EnlaceConsulta = {

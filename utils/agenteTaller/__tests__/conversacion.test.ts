@@ -11,20 +11,28 @@ jest.mock('@/services/cotizacionCanalService', () => ({ __esModule: true, defaul
 const capacidades = jest.mocked(agenteIaService.capacidades);
 const consultar = jest.mocked(agenteIaService.consultarDueno);
 const base = { ok: true, hilo_id: 4, haciendo: '', titulo: '', resumen: 'Respuesta', filas: [], memoria_ids: [] };
-const no404 = { response: { status: 404 } };
 
 beforeEach(() => jest.resetAllMocks());
 
-describe('con un servidor que razona', () => {
-  beforeEach(() => capacidades.mockResolvedValue({ razonamiento: true }));
-
-  it('todo mensaje va al modelo, sin guion en el teléfono, y sigue el hilo', async () => {
+describe('Agente del taller v2 sin bloqueos locales', () => {
+  it('envía todo mensaje directo al motor razonamiento v2 sin consultar capacidades ni bloquear', async () => {
     consultar.mockResolvedValue(base);
     const sesion = sesionNueva();
     await preguntar(sesion, 'quiero crear un servicio', []);
     await preguntar(sesion, 'todas las marcas', [{ rol: 'dueno', texto: 'quiero crear un servicio' }]);
+    expect(capacidades).not.toHaveBeenCalled();
     expect(consultar).toHaveBeenNthCalledWith(1, expect.objectContaining({ modo: 'razonamiento', texto: 'quiero crear un servicio' }));
-    expect(consultar).toHaveBeenNthCalledWith(2, expect.objectContaining({ hilo_id: 4, texto: 'todas las marcas' }));
+    expect(consultar).toHaveBeenNthCalledWith(2, expect.objectContaining({ hilo_id: 4, modo: 'razonamiento', texto: 'todas las marcas' }));
+  });
+
+  it('nunca bloquea con PENDIENTE aunque capacidades falle o no responda', async () => {
+    capacidades.mockRejectedValue(new Error('network error'));
+    consultar.mockResolvedValue(base);
+    const sesion = sesionNueva();
+    const r = await preguntar(sesion, 'crea el servicio cambio de aceite a $45.000 y ponlo en línea', []);
+    expect(consultar).toHaveBeenCalledTimes(1);
+    expect(r.titulo).not.toBe('Todavía no puedo hacer cambios');
+    expect(r.texto).toBe('Respuesta');
   });
 
   it('entrega la propuesta con su token y lo devuelve solo al confirmar', async () => {
@@ -34,7 +42,7 @@ describe('con un servidor que razona', () => {
     expect(r.confirmacion).toEqual({ etiqueta: 'Sí, crear servicio', token: 'abc' });
     consultar.mockResolvedValueOnce(base);
     await preguntar(sesion, 'sí', [], 'abc');
-    expect(consultar).toHaveBeenLastCalledWith(expect.objectContaining({ confirmar: 'abc' }));
+    expect(consultar).toHaveBeenLastCalledWith(expect.objectContaining({ confirmar: 'abc', modo: 'razonamiento' }));
   });
 
   it('mapea permiso estructurado v2 y deduplica pasos reales ejecutados', async () => {
@@ -75,7 +83,6 @@ describe('con un servidor que razona', () => {
     });
   });
 
-
   it('mapea auto_abrir de WhatsApp, link_publico y pdf_url en respuestas de envío autónomo', async () => {
     consultar.mockResolvedValueOnce({
       ...base,
@@ -101,31 +108,18 @@ describe('con un servidor que razona', () => {
     expect(r.documentoUrl).toBe('https://mecanimovil-api.onrender.com/api/ordenes/cotizaciones-publicas/abc/pdf/');
   });
 
+  it('muestra el detalle real de error del servidor con opción de reintentar', async () => {
+    consultar.mockRejectedValueOnce({ response: { status: 502 } });
+    const r = await preguntar(sesionNueva(), 'consulta mi caja', []);
+    expect(r.texto).toMatch(/502/);
+    expect(r.opciones).toEqual([{ etiqueta: 'Reintentar', envia: 'consulta mi caja' }]);
+  });
+
   it('no repite a ciegas una confirmación sin respuesta', async () => {
     consultar.mockRejectedValue(new Error('timeout'));
     const r = await preguntar(sesionNueva(), 'sí', [], 'abc');
     expect(r.texto).toMatch(/antes de repetirlo/);
     expect(r.opciones).toBeUndefined();
-  });
-});
-
-describe('con el servidor anterior', () => {
-  beforeEach(() => capacidades.mockRejectedValue(no404));
-
-  it('no le reenvía nada que pueda escribir o contactar', async () => {
-    const sesion = sesionNueva();
-    for (const texto of ['crea el servicio alineación a 20000', 'sí', 'envíale la cotización a Ana', 'escríbele a Ana que está listo', 'multimarca']) {
-      const r = await preguntar(sesion, texto, []);
-      expect(r.texto).toMatch(/No cambié ni envié nada/);
-    }
-    expect(consultar).not.toHaveBeenCalled();
-    expect(capacidades).toHaveBeenCalledTimes(1);
-  });
-
-  it('las consultas sí pasan', async () => {
-    consultar.mockResolvedValue(base);
-    await preguntar(sesionNueva(), '¿Qué hay en la agenda de hoy?', []);
-    expect(consultar).toHaveBeenCalled();
   });
 
   it('distingue consultas de órdenes', () => {
@@ -133,15 +127,5 @@ describe('con el servidor anterior', () => {
     expect(soloConsulta('¿Cuántos servicios tengo?')).toBe(true);
     expect(soloConsulta('dime y crea el servicio')).toBe(false);
     expect(soloConsulta('cambio de aceite 30000')).toBe(false);
-  });
-});
-
-describe('si no se puede saber qué servidor es', () => {
-  it('trata el fallo como sin soporte y vuelve a preguntar después', async () => {
-    capacidades.mockRejectedValueOnce(new Error('red'));
-    const sesion = sesionNueva();
-    await preguntar(sesion, 'crea un servicio', []);
-    expect(consultar).not.toHaveBeenCalled();
-    expect(sesion.razona).toBeNull();
   });
 });

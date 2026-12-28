@@ -2,37 +2,36 @@
 import agenteIaService from '@/services/agenteIaService';
 import cotizacionCanalService from '@/services/cotizacionCanalService';
 import { filasBorrador } from '@/utils/asistenteTaller/agenteConsulta';
-import { soloConsulta } from '@/utils/agenteTaller/guardia';
 import type { Respuesta } from '@/utils/agenteTaller/tipos';
 
 export type Sesion = {
   hiloId: number | null;
-  /** `null` mientras no se sabe si el servidor sabe pedir confirmación. */
+  /** Conservado por compatibilidad; el motor v2 del servidor siempre está habilitado. */
   razona: boolean | null;
 };
 
-export const sesionNueva = (): Sesion => ({ hiloId: null, razona: null });
+export const sesionNueva = (): Sesion => ({ hiloId: null, razona: true });
 
 export type Historial = Array<{ rol: 'dueno' | 'agente'; texto: string }>;
 
-async function detectar(sesion: Sesion): Promise<boolean> {
-  if (sesion.razona !== null) return sesion.razona;
-  try {
-    sesion.razona = Boolean((await agenteIaService.capacidades()).razonamiento);
-  } catch (error) {
-    // Solo un 404 es definitivo; otro fallo se vuelve a preguntar.
-    if ((error as { response?: { status?: number } })?.response?.status === 404) sesion.razona = false;
-    return false;
+function extraerDetalleError(error: unknown): string {
+  const err = error as {
+    response?: { status?: number; data?: { detail?: string; error?: string; resumen?: string } };
+    message?: string;
+    code?: string;
+  };
+  const data = err?.response?.data;
+  const msgServidor = data?.resumen || data?.error || data?.detail;
+  if (typeof msgServidor === 'string' && msgServidor.trim()) {
+    return msgServidor.trim();
   }
-  return sesion.razona;
+  const status = err?.response?.status;
+  if (status === 403) return 'Tu usuario no tiene permisos para usar el Agente del taller.';
+  if (status === 401) return 'Tu sesión expiró. Vuelve a iniciar sesión e intenta de nuevo.';
+  if (status && status >= 500) return `El servidor devolvió un error (${status}). Intenta de nuevo en unos segundos.`;
+  if (err?.code === 'ECONNABORTED') return 'El agente tardó demasiado en responder. Intenta de nuevo.';
+  return 'No pude conectar con el agente del servidor. Intenta otra vez.';
 }
-
-const PENDIENTE: Respuesta = {
-  titulo: 'Todavía no puedo hacer cambios',
-  texto: 'Para crear o modificar servicios y escribir a clientes desde aquí falta activar la actualización del servidor. No cambié ni envié nada. Mientras tanto puedo responder consultas, y los cambios se hacen en Mis servicios.',
-  enlace: { etiqueta: 'Abrir Mis servicios', ruta: '/mis-servicios' },
-  opciones: [{ etiqueta: '¿Qué servicios tengo?', envia: '¿Qué servicios tengo configurados?' }],
-};
 
 export async function preguntar(
   sesion: Sesion,
@@ -40,8 +39,6 @@ export async function preguntar(
   historial: Historial,
   confirmar?: string,
 ): Promise<Respuesta> {
-  const razona = await detectar(sesion);
-  if (!razona && !soloConsulta(texto)) return PENDIENTE;
   try {
     const r = await agenteIaService.consultarDueno({
       texto,
@@ -50,6 +47,7 @@ export async function preguntar(
       modo: 'razonamiento',
       confirmar,
     });
+    sesion.razona = true;
     if (r.hilo_id) sesion.hiloId = r.hilo_id;
     let filas = r.filas ?? [];
     const cotizacionId = r.enlace?.cotizacion_id;
@@ -84,7 +82,9 @@ export async function preguntar(
       filas: permiso ? [] : filas.map((f) => ({ titulo: f.titulo, detalle: f.detalle, meta: f.meta })),
       pasos,
       siguiente: r.siguiente || undefined,
-      opciones: (r.opciones ?? []).map((o) => ({ etiqueta: o, envia: o })),
+      opciones: r.ok === false
+        ? [{ etiqueta: 'Reintentar', envia: texto }]
+        : (r.opciones ?? []).map((o) => ({ etiqueta: o, envia: o })),
       permiso,
       confirmacion: r.confirmacion
         ? { etiqueta: r.confirmacion.etiqueta, token: r.confirmacion.token }
@@ -101,11 +101,11 @@ export async function preguntar(
       documentoUrl: r.documento_url || undefined,
       enlace: cotizacionId ? { etiqueta: 'Abrir cotización', ruta: `/cotizacion-canal/${cotizacionId}` } : undefined,
     };
-  } catch {
+  } catch (error) {
     return {
       texto: confirmar
-        ? 'No recibí respuesta al confirmar. Revisa Mis servicios antes de repetirlo, para no duplicar.'
-        : 'El agente del servidor no respondió. Intenta otra vez.',
+        ? 'No recibí respuesta al confirmar. Revisa Mis servicios o tu agenda antes de repetirlo, para no duplicar.'
+        : extraerDetalleError(error),
       enlace: confirmar ? { etiqueta: 'Abrir Mis servicios', ruta: '/mis-servicios' } : undefined,
       opciones: confirmar ? undefined : [{ etiqueta: 'Reintentar', envia: texto }],
     };
