@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Settings2, Sparkles, SquarePen, X } from 'lucide-react-native';
+import { History, Settings2, Sparkles, SquarePen, X } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useConversacionCompartida } from '@/context/AgenteTallerContext';
 import { ComposerAsistente } from '@/components/asistente-taller/ComposerAsistente';
 import { AgenteSheet } from '@/components/agente-taller/AgenteSheet';
 import { TurnoVista } from '@/components/agente-taller/TurnoVista';
+import { HistorialAgenteModal } from '@/components/agente-taller/HistorialAgenteModal';
 import { AGENTE } from '@/design-system/tokens/agente';
 import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
 
@@ -31,7 +32,8 @@ export function AgentePanel({ onCerrar, fondoSolido = false }: Props) {
   const { rolTaller } = useAuth();
   // En teléfonos angostos el título necesita el espacio del ícono.
   const angosto = useWindowDimensions().width < 360;
-  const { turnos, ocupado, enviar, avisar, reiniciar } = useConversacionCompartida();
+  const { turnos, hiloId, ocupado, enviar, abrirHilo, avisar, reiniciar } = useConversacionCompartida();
+  const [verHistorial, setVerHistorial] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const [cerrando, setCerrando] = useState(false);
   const cerrar = useCallback(() => setCerrando(true), []);
@@ -54,6 +56,14 @@ export function AgentePanel({ onCerrar, fondoSolido = false }: Props) {
           <View style={s.barra}>
             {angosto ? null : <View style={s.halo}><Sparkles size={18} color={AGENTE.marca} /></View>}
             <Text style={s.titulo} numberOfLines={1} accessibilityRole="header">Agente del taller</Text>
+            <Pressable
+              style={s.boton}
+              onPress={() => setVerHistorial(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Historial y registros del agente"
+            >
+              <History size={19} color={AGENTE.tinta} />
+            </Pressable>
             {turnos.length ? (
               <Pressable style={s.boton} onPress={reiniciar} accessibilityRole="button" accessibilityLabel="Nueva conversación">
                 <SquarePen size={19} color={AGENTE.tinta} />
@@ -109,6 +119,14 @@ export function AgentePanel({ onCerrar, fondoSolido = false }: Props) {
           </View>
         </AgenteSheet>
       </View>
+      <HistorialAgenteModal
+        visible={verHistorial}
+        oscuro
+        hiloActualId={hiloId}
+        onCerrar={() => setVerHistorial(false)}
+        onAbrirHilo={(id) => void abrirHilo(id)}
+        onNuevaConversacion={reiniciar}
+      />
     </KeyboardAvoidingView>
   );
 }

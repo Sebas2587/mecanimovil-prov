@@ -5,6 +5,8 @@ import { ChevronRight, X } from 'lucide-react-native';
 import { InstitutionalText } from '@/app/design-system/components';
 import { COLORS, SHADOWS, SPACING } from '@/app/design-system/tokens';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
+import { BloquesUiAgente } from '@/components/agente-taller/BloquesUiAgente';
+import { TextoEnriquecido } from '@/components/agente-taller/TextoEnriquecido';
 import type { FilaConsulta, ResultadoConsulta } from '@/utils/asistenteTaller/agenteConsulta';
 
 const I = COLORS.institutional;
@@ -111,7 +113,8 @@ export const PanelConsulta = React.memo(function PanelConsulta({
           </Pressable>
         ) : null}
       </View>
-      <InstitutionalText role="body">{resultado.resumen}</InstitutionalText>
+      <TextoEnriquecido texto={resultado.resumen} oscuro={false} />
+      <BloquesUiAgente bloques={resultado.bloquesUi} comprobante={resultado.comprobante} oscuro={false} />
       {(resultado.pasos || []).map((paso) => (
         <InstitutionalText
           key={`${paso.estado}-${paso.texto}`}
