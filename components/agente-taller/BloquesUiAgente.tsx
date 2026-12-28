@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Calendar, Car, CheckCircle2, ChevronDown, ChevronUp, Cpu, ExternalLink, FileText, ShieldCheck, Sparkles, User, Wrench } from 'lucide-react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import * as Clipboard from 'expo-clipboard';
+import { Calendar, Car, Check, CheckCircle2, ChevronDown, ChevronUp, Copy, Cpu, ExternalLink, FileText, HelpCircle, Lock, ShieldCheck, SlidersHorizontal, Sparkles, User, Wrench } from 'lucide-react-native';
 import { AGENTE } from '@/design-system/tokens/agente';
 import { COLORS } from '@/app/design-system/tokens';
 import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
-import type { BloqueOrquestacion, BloqueUi, ComprobanteAccion } from '@/utils/agenteTaller/tipos';
+import type { BloqueCotizacionDesglose, BloqueOrquestacion, BloquePreguntasAclaratorias, BloqueUi, ComprobanteAccion } from '@/utils/agenteTaller/tipos';
 
 const FF = TYPOGRAPHY.fontFamily;
 const I = COLORS.institutional;
@@ -14,6 +16,7 @@ type Props = {
   comprobante?: ComprobanteAccion;
   orquestacion?: BloqueOrquestacion;
   oscuro?: boolean;
+  onElegir?: (envia: string, confirmar?: string) => void;
 };
 
 type Tema = {
@@ -202,11 +205,306 @@ const OrquestacionCard = React.memo(function OrquestacionCard({
   );
 });
 
+
+async function copiarTextoSeguro(texto: string): Promise<boolean> {
+  try {
+    await Clipboard.setStringAsync(texto); return true;
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+  } catch {
+    // Silencioso en entornos sin portapapeles
+  }
+  return false;
+}
+
+function textoResumenCotizacion(b: BloqueCotizacionDesglose): string {
+  const lineas: string[] = [
+    `${b.titulo}`,
+    [b.cliente, b.vehiculo, b.patente ? `(${b.patente})` : ''].filter(Boolean).join(' · '),
+    `Mano de obra (neto): ${b.mano_obra_fmt}`,
+    ...(b.repuestos ?? []).map(
+      (r) => `- ${r.cantidad > 1 ? `${r.cantidad}x ` : ''}${r.nombre}: ${r.subtotal_fmt || r.precio_fmt}${r.tienda ? ` (${r.tienda})` : ''}`,
+    ),
+    `Subtotal neto: ${b.subtotal_neto_fmt}`,
+    `IVA (19%): ${b.iva_fmt}`,
+    `Total CLP: ${b.total_fmt}`,
+  ].filter(Boolean);
+  return lineas.join('\n');
+}
+
+function CotizacionDesgloseCard({
+  bloque,
+  t,
+  onElegir,
+}: {
+  bloque: BloqueCotizacionDesglose;
+  t: Tema;
+  onElegir?: (envia: string) => void;
+}) {
+  const [abierto, setAbierto] = useState(bloque.expandido_por_defecto !== false);
+  const [copiado, setCopiado] = useState(false);
+
+  const subtitulo = [
+    bloque.cliente,
+    bloque.vehiculo ? `${bloque.vehiculo}${bloque.patente ? ` (${bloque.patente})` : ''}` : bloque.patente,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <View
+      style={[s.seccion, { backgroundColor: t.card, borderColor: bloque.verificado_en_bd ? t.verdeBorde : t.borde }]}
+      testID={bloque.cotizacion_id ? `cotizacion-card-${bloque.cotizacion_id}` : 'cotizacion-desglose-card'}
+    >
+      <Pressable
+        onPress={() => setAbierto((v) => !v)}
+        style={s.cotizHeaderBtn}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: abierto }}
+        accessibilityLabel={`${abierto ? 'Colapsar' : 'Desplegar'} ${bloque.titulo}`}
+      >
+        <View style={s.cotizHeaderLeft}>
+          <View style={s.tituloConIcono}>
+            <FileText size={15} color={t.marca} />
+            <Text style={[s.seccionTitulo, { color: t.tinta }]} numberOfLines={2}>
+              {bloque.titulo}
+            </Text>
+          </View>
+          {subtitulo ? (
+            <Text style={[s.itemSub, { color: t.tenue }]} numberOfLines={1}>
+              {subtitulo}
+            </Text>
+          ) : null}
+          <View style={s.cotizBadgesRow}>
+            {bloque.verificado_en_bd ? (
+              <View style={[s.estadoPill, s.badgeInline, { backgroundColor: t.verdeBg }]}>
+                <ShieldCheck size={11} color={t.verde} />
+                <Text style={[s.estadoTexto, { color: t.verde }]}>Verificado en BD</Text>
+              </View>
+            ) : (
+              <View style={[s.estadoPill, { backgroundColor: t.marcaSuave }]}>
+                <Text style={[s.estadoTexto, { color: t.marca }]}>Propuesta lista</Text>
+              </View>
+            )}
+            {bloque.estado ? (
+              <View style={[s.chip, { borderColor: t.borde, backgroundColor: t.cardInner }]}>
+                <Text style={[s.chipTexto, { color: t.tenue }]}>{bloque.estado}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+        <View style={s.cotizHeaderRight}>
+          <View style={[s.contadorPill, { backgroundColor: t.marcaSuave }]}>
+            <Text style={[s.contadorTexto, { color: t.marca }]}>{bloque.total_fmt}</Text>
+          </View>
+          <View style={s.chevronWrap}>
+            <Text style={[s.metaChica, { color: t.tenue }]}>{abierto ? 'Ocultar' : 'Desplegar'}</Text>
+            {abierto ? <ChevronUp size={16} color={t.tenue} /> : <ChevronDown size={16} color={t.tenue} />}
+          </View>
+        </View>
+      </Pressable>
+
+      {abierto ? (
+        <View style={s.cotizBody}>
+          <View style={s.cardsLista}>
+            <View style={[s.itemCard, { backgroundColor: t.cardInner, borderColor: t.borde }]}>
+              <View style={s.filaTop}>
+                <Text style={[s.itemTitulo, { color: t.tinta }]}>Mano de obra (neto)</Text>
+                <Text style={[s.precioPrincipal, { color: t.tinta }]}>{bloque.mano_obra_fmt}</Text>
+              </View>
+              {bloque.fuente_mano_obra ? (
+                <Text style={[s.metaChica, { color: t.tenue }]}>{bloque.fuente_mano_obra}</Text>
+              ) : null}
+            </View>
+
+            {(bloque.repuestos ?? []).map((rep, j) => (
+              <View key={`rep-${j}`} style={[s.itemCard, { backgroundColor: t.cardInner, borderColor: t.borde }]}>
+                <View style={s.filaTop}>
+                  <Text style={[s.itemTitulo, { color: t.tinta }]}>
+                    {rep.cantidad > 1 ? `${rep.cantidad}x ` : ''}{rep.nombre}
+                  </Text>
+                  <Text style={[s.precioPrincipal, { color: t.tinta }]}>{rep.subtotal_fmt || rep.precio_fmt}</Text>
+                </View>
+                <View style={s.precioRow}>
+                  <Text style={[s.itemSub, { color: t.tenue }]}>
+                    {[
+                      rep.cantidad > 1 ? `${rep.precio_fmt} c/u` : '',
+                      rep.tienda,
+                    ].filter(Boolean).join(' · ')}
+                  </Text>
+                  {rep.url ? (
+                    <Pressable
+                      onPress={() => {
+                        void Linking.openURL(rep.url as string);
+                      }}
+                      style={s.linkBtn}
+                      accessibilityRole="link"
+                    >
+                      <ExternalLink size={12} color={t.marca} />
+                      <Text style={[s.metaChica, { color: t.marca }]}>Ver tienda</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            ))}
+          </View>
+
+          <View style={[s.totalesBox, { backgroundColor: t.cardInner, borderColor: t.borde }]}>
+            <View style={s.filaTop}>
+              <Text style={[s.itemSub, { color: t.tenue }]}>Subtotal neto</Text>
+              <Text style={[s.itemSub, { color: t.tinta }]}>{bloque.subtotal_neto_fmt}</Text>
+            </View>
+            <View style={s.filaTop}>
+              <Text style={[s.itemSub, { color: t.tenue }]}>IVA (19%)</Text>
+              <Text style={[s.itemSub, { color: t.tinta }]}>{bloque.iva_fmt}</Text>
+            </View>
+            <View style={[s.filaTop, { marginTop: 2 }]}>
+              <Text style={[s.itemTitulo, { color: t.tinta }]}>Total CLP</Text>
+              <Text style={[s.precioPrincipal, { color: t.marca }]}>{bloque.total_fmt}</Text>
+            </View>
+          </View>
+
+          {bloque.solo_taller ? (
+            <View style={[s.soloTallerBox, { backgroundColor: t.cardInner, borderColor: t.borde }]}>
+              <View style={s.badgeInline}>
+                <Lock size={12} color={t.tenue} />
+                <Text style={[s.metaChica, { color: t.tenue }]}>Solo taller (costos y margen interno)</Text>
+              </View>
+              <View style={s.filaTop}>
+                <Text style={[s.itemSub, { color: t.tenue }]}>Costo repuestos</Text>
+                <Text style={[s.itemSub, { color: t.tinta }]}>{bloque.solo_taller.costo_repuestos_fmt}</Text>
+              </View>
+              <View style={s.filaTop}>
+                <Text style={[s.itemSub, { color: t.tenue }]}>Margen neto estimado</Text>
+                <Text style={[s.itemSub, { color: t.verde }]}>{bloque.solo_taller.margen_estimado_fmt}</Text>
+              </View>
+            </View>
+          ) : null}
+
+          {bloque.observaciones ? (
+            <Text style={[s.itemSub, { color: t.tenue }]}>Notas: {bloque.observaciones}</Text>
+          ) : null}
+
+          {(bloque.advertencias ?? []).map((adv, j) => (
+            <Text key={`adv-${j}`} style={[s.metaChica, { color: t.aviso }]}>
+              • {adv}
+            </Text>
+          ))}
+
+          <View style={s.accionesRow}>
+            {onElegir ? (
+              <Pressable
+                style={[s.accionBtn, { borderColor: t.borde, backgroundColor: t.cardInner }]}
+                onPress={() =>
+                  onElegir(
+                    `Quiero afinar la cotización ${bloque.folio || ''} de ${bloque.servicio}`.trim(),
+                  )
+                }
+                accessibilityRole="button"
+                accessibilityLabel="Afinar con el agente"
+              >
+                <SlidersHorizontal size={14} color={t.marca} />
+                <Text style={[s.accionBtnTexto, { color: t.tinta }]}>Afinar con el agente</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              style={[s.accionBtn, { borderColor: t.borde, backgroundColor: t.cardInner }]}
+              onPress={() => {
+                void copiarTextoSeguro(textoResumenCotizacion(bloque)).then((ok) => {
+                  if (ok) {
+                    setCopiado(true);
+                    setTimeout(() => setCopiado(false), 1800);
+                  }
+                });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Copiar resumen"
+            >
+              {copiado ? <Check size={14} color={t.verde} /> : <Copy size={14} color={t.tenue} />}
+              <Text style={[s.accionBtnTexto, { color: copiado ? t.verde : t.tinta }]}>
+                {copiado ? 'Copiado' : 'Copiar resumen'}
+              </Text>
+            </Pressable>
+            {bloque.cotizacion_id ? (
+              <Pressable
+                style={[s.accionBtn, { borderColor: t.marca, backgroundColor: t.marcaSuave }]}
+                onPress={() => router.push(`/cotizacion-canal/${bloque.cotizacion_id}`)}
+                accessibilityRole="button"
+                accessibilityLabel="Ver ficha de cotización"
+              >
+                <ExternalLink size={14} color={t.marca} />
+                <Text style={[s.accionBtnTexto, { color: t.marca }]}>Ver ficha</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function PreguntasAclaratoriasCard({
+  bloque,
+  t,
+  onElegir,
+}: {
+  bloque: BloquePreguntasAclaratorias;
+  t: Tema;
+  onElegir?: (envia: string) => void;
+}) {
+  return (
+    <View
+      style={[s.seccion, { backgroundColor: t.card, borderColor: t.marca }]}
+      testID="preguntas-aclaratorias-card"
+    >
+      <View style={s.seccionHeader}>
+        <View style={s.tituloConIcono}>
+          <HelpCircle size={15} color={t.marca} />
+          <Text style={[s.seccionTitulo, { color: t.tinta }]}>{bloque.titulo}</Text>
+        </View>
+        <View style={[s.contadorPill, { backgroundColor: t.marcaSuave }]}>
+          <Text style={[s.contadorTexto, { color: t.marca }]}>
+            {bloque.preguntas.length} {bloque.preguntas.length === 1 ? 'pregunta' : 'preguntas'}
+          </Text>
+        </View>
+      </View>
+      {bloque.contexto ? <Text style={[s.itemSub, { color: t.tenue }]}>{bloque.contexto}</Text> : null}
+      <View style={s.cardsLista}>
+        {bloque.preguntas.map((q, idx) => (
+          <View key={q.id || `q-${idx}`} style={[s.itemCard, { backgroundColor: t.cardInner, borderColor: t.borde }]}>
+            <Text style={[s.itemTitulo, { color: t.tinta }]}>
+              {idx + 1}. {q.pregunta}
+            </Text>
+            {q.opciones?.length && onElegir ? (
+              <View style={s.chipsRapidosRow}>
+                {q.opciones.map((op, j) => (
+                  <Pressable
+                    key={`${q.id}-op-${j}`}
+                    style={[s.chipRapido, { borderColor: t.borde, backgroundColor: t.card }]}
+                    onPress={() => onElegir(op.envia)}
+                    accessibilityRole="button"
+                    accessibilityLabel={op.etiqueta}
+                  >
+                    <Text style={[s.chipRapidoTexto, { color: t.tinta }]}>{op.etiqueta}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export const BloquesUiAgente = React.memo(function BloquesUiAgente({
   bloques,
   comprobante,
   orquestacion,
   oscuro = true,
+  onElegir,
 }: Props) {
   const t = temaPara(oscuro);
   const lista: BloqueUi[] = [...(bloques ?? [])];
@@ -267,85 +565,23 @@ export const BloquesUiAgente = React.memo(function BloquesUiAgente({
 
         if (bloque.tipo === 'cotizacion_desglose') {
           return (
-            <View key={`cdes-${idx}`} style={[s.seccion, { backgroundColor: t.card, borderColor: t.borde }]}>
-              <View style={s.seccionHeader}>
-                <View style={s.tituloConIcono}>
-                  <FileText size={15} color={t.marca} />
-                  <Text style={[s.seccionTitulo, { color: t.tinta }]}>{bloque.titulo}</Text>
-                </View>
-                <View style={[s.contadorPill, { backgroundColor: t.marcaSuave }]}>
-                  <Text style={[s.contadorTexto, { color: t.marca }]}>{bloque.total_fmt}</Text>
-                </View>
-              </View>
+            <CotizacionDesgloseCard
+              key={`cdes-${bloque.cotizacion_id ?? idx}`}
+              bloque={bloque}
+              t={t}
+              onElegir={onElegir}
+            />
+          );
+        }
 
-              {(bloque.cliente || bloque.vehiculo) ? (
-                <Text style={[s.itemSub, { color: t.tenue }]}>
-                  {[
-                    bloque.cliente,
-                    bloque.telefono,
-                    bloque.vehiculo ? `${bloque.vehiculo}${bloque.patente ? ` (${bloque.patente})` : ''}` : bloque.patente,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
-              ) : null}
-
-              <View style={s.cardsLista}>
-                <View style={[s.itemCard, { backgroundColor: t.cardInner, borderColor: t.borde }]}>
-                  <View style={s.filaTop}>
-                    <Text style={[s.itemTitulo, { color: t.tinta }]}>Mano de obra (neto)</Text>
-                    <Text style={[s.precioPrincipal, { color: t.tinta }]}>{bloque.mano_obra_fmt}</Text>
-                  </View>
-                </View>
-
-                {(bloque.repuestos ?? []).map((rep, j) => (
-                  <View key={`rep-${j}`} style={[s.itemCard, { backgroundColor: t.cardInner, borderColor: t.borde }]}>
-                    <View style={s.filaTop}>
-                      <Text style={[s.itemTitulo, { color: t.tinta }]}>
-                        {rep.cantidad > 1 ? `${rep.cantidad}x ` : ''}{rep.nombre}
-                      </Text>
-                      <Text style={[s.precioPrincipal, { color: t.tinta }]}>{rep.precio_fmt}</Text>
-                    </View>
-                    <View style={s.precioRow}>
-                      {rep.tienda ? <Text style={[s.itemSub, { color: t.tenue }]}>{rep.tienda}</Text> : null}
-                      {rep.url ? (
-                        <Pressable
-                          onPress={() => {
-                            void Linking.openURL(rep.url as string);
-                          }}
-                          style={s.linkBtn}
-                          accessibilityRole="link"
-                        >
-                          <ExternalLink size={12} color={t.marca} />
-                          <Text style={[s.metaChica, { color: t.marca }]}>Ver tienda</Text>
-                        </Pressable>
-                      ) : null}
-                    </View>
-                  </View>
-                ))}
-              </View>
-
-              <View style={[s.totalesBox, { backgroundColor: t.cardInner, borderColor: t.borde }]}>
-                <View style={s.filaTop}>
-                  <Text style={[s.itemSub, { color: t.tenue }]}>Subtotal neto</Text>
-                  <Text style={[s.itemSub, { color: t.tinta }]}>{bloque.subtotal_neto_fmt}</Text>
-                </View>
-                <View style={s.filaTop}>
-                  <Text style={[s.itemSub, { color: t.tenue }]}>IVA (19%)</Text>
-                  <Text style={[s.itemSub, { color: t.tinta }]}>{bloque.iva_fmt}</Text>
-                </View>
-                <View style={[s.filaTop, { marginTop: 2 }]}>
-                  <Text style={[s.itemTitulo, { color: t.tinta }]}>Total CLP</Text>
-                  <Text style={[s.precioPrincipal, { color: t.marca }]}>{bloque.total_fmt}</Text>
-                </View>
-              </View>
-
-              {(bloque.advertencias ?? []).map((adv, j) => (
-                <Text key={`adv-${j}`} style={[s.metaChica, { color: t.aviso }]}>
-                  • {adv}
-                </Text>
-              ))}
-            </View>
+        if (bloque.tipo === 'preguntas_aclaratorias') {
+          return (
+            <PreguntasAclaratoriasCard
+              key={`preg-${idx}`}
+              bloque={bloque}
+              t={t}
+              onElegir={onElegir}
+            />
           );
         }
 
@@ -671,4 +907,41 @@ const s = StyleSheet.create({
   orqAgenteNombre: { fontFamily: FF.sansSemiBold, fontSize: 12 },
   totalesBox: { borderRadius: 12, borderWidth: 1, padding: 10, gap: 4 },
   linkBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 28 },
+  cotizHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+    minHeight: 48,
+  },
+  cotizHeaderLeft: { flex: 1, minWidth: 0, gap: 4 },
+  cotizHeaderRight: { alignItems: 'flex-end', gap: 6, flexShrink: 0 },
+  cotizBadgesRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 },
+  badgeInline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  chevronWrap: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  cotizBody: { gap: 10, paddingTop: 4 },
+  soloTallerBox: { borderRadius: 12, borderWidth: 1, padding: 10, gap: 4 },
+  accionesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
+  accionBtn: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  accionBtnTexto: { fontFamily: FF.sansSemiBold, fontSize: 13 },
+  chipsRapidosRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  chipRapido: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 22,
+    borderWidth: 1,
+    justifyContent: 'center',
+    maxWidth: '100%',
+  },
+  chipRapidoTexto: { fontFamily: FF.sansMedium, fontSize: 13 },
 });

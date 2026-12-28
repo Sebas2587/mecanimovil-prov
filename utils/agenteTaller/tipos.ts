@@ -114,19 +114,36 @@ export type RepuestoCotizacionItem = {
   cantidad: number;
   precio_unitario_clp: number;
   precio_fmt: string;
+  subtotal_clp?: number;
+  subtotal_fmt?: string;
   tienda?: string;
   url?: string;
   fuente?: string;
 };
 
+export type BloqueCotizacionSoloTaller = {
+  costo_repuestos_clp: number;
+  costo_repuestos_fmt: string;
+  mano_obra_clp: number;
+  mano_obra_fmt: string;
+  margen_estimado_clp: number;
+  margen_estimado_fmt: string;
+};
+
 export type BloqueCotizacionDesglose = {
   tipo: 'cotizacion_desglose';
+  cotizacion_id?: number;
+  folio?: string;
+  estado?: string;
+  verificado_en_bd?: boolean;
+  expandido_por_defecto?: boolean;
   titulo: string;
   cliente?: string;
   telefono?: string;
   vehiculo?: string;
   patente?: string;
   servicio: string;
+  observaciones?: string;
   mano_obra_clp: number;
   mano_obra_fmt: string;
   fuente_mano_obra?: string;
@@ -139,7 +156,46 @@ export type BloqueCotizacionDesglose = {
   iva_fmt: string;
   total_clp: number;
   total_fmt: string;
+  solo_taller?: BloqueCotizacionSoloTaller;
   advertencias?: string[];
+  link_publico?: string;
+  pdf_url?: string;
+};
+
+export type PreguntaAclaratoriaOpcion = {
+  etiqueta: string;
+  envia: string;
+};
+
+export type PreguntaAclaratoria = {
+  id: string;
+  campo?: string;
+  pregunta: string;
+  opciones?: PreguntaAclaratoriaOpcion[];
+};
+
+export type BloquePreguntasAclaratorias = {
+  tipo: 'preguntas_aclaratorias';
+  titulo: string;
+  contexto?: string;
+  preguntas: PreguntaAclaratoria[];
+};
+
+export type PasoProgresoVivo = {
+  id?: string;
+  texto: string;
+  detalle?: string;
+  estado: 'hecho' | 'ahora';
+};
+
+export type ProgresoAgenteVivo = {
+  run_id: string;
+  estado: 'pendiente' | 'en_curso' | 'completado' | 'no_encontrado';
+  fase_actual: string;
+  detalle_actual?: string;
+  pasos: PasoProgresoVivo[];
+  porcentaje: number;
+  actualizado_en?: string;
 };
 
 export type BloqueOrquestacion = {
@@ -188,6 +244,7 @@ export type BloqueUi =
   | BloqueResumenKpis
   | BloqueVehiculoResuelto
   | BloqueCotizacionDesglose
+  | BloquePreguntasAclaratorias
   | BloqueOrquestacion
   | ComprobanteAccion;
 
@@ -241,6 +298,9 @@ export type Respuesta = {
   orquestacion?: BloqueOrquestacion;
   /** Lo que el agente consultó o comprobó, según informa el servidor. */
   pasos?: string[];
+  pasosRazonamiento?: PasoProgresoVivo[];
+  cotizacion?: BloqueCotizacionDesglose;
+  preguntasAclaratorias?: PreguntaAclaratoria[];
   siguiente?: string;
   opciones?: Array<{ etiqueta: string; envia: string }>;
   /** Tarjeta estructurada de permiso antes de ejecutar acciones con efecto. */
@@ -254,4 +314,4 @@ export type Respuesta = {
   enlace?: { etiqueta: string; ruta: string };
 };
 
-export type Turno = { id: string; pedido: string; respuesta?: Respuesta };
+export type Turno = { id: string; pedido: string; progresoVivo?: ProgresoAgenteVivo; respuesta?: Respuesta };

@@ -1,7 +1,7 @@
-import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Check, CheckCircle2, ExternalLink, FileText, ShieldAlert } from 'lucide-react-native';
+import { Check, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText, ShieldAlert, Sparkles } from 'lucide-react-native';
 import { AnimatedPressable } from '@/design-system/motion/AnimatedPressable';
 import { Transicion } from '@/design-system/motion/Transicion';
 import { AGENTE } from '@/design-system/tokens/agente';
@@ -9,7 +9,7 @@ import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
 import { abrirUrlExterna, abrirWhatsapp } from '@/utils/agenteTaller/abrirExterno';
 import { BloquesUiAgente } from '@/components/agente-taller/BloquesUiAgente';
 import { TextoEnriquecido } from '@/components/agente-taller/TextoEnriquecido';
-import type { Turno } from '@/utils/agenteTaller/tipos';
+import type { PasoProgresoVivo, ProgresoAgenteVivo, Turno } from '@/utils/agenteTaller/tipos';
 
 type Props = {
   turno: Turno;
@@ -19,6 +19,85 @@ type Props = {
 };
 
 const FF = TYPOGRAPHY.fontFamily;
+
+function PanelRazonamientoVivo({ progreso }: { progreso?: ProgresoAgenteVivo }) {
+  const fase = progreso?.fase_actual || 'Razonando y consultando el taller';
+  const porcentaje = Math.max(10, Math.min(98, progreso?.porcentaje ?? 18));
+  const pasos: PasoProgresoVivo[] = progreso?.pasos?.length
+    ? progreso.pasos
+    : [{ id: 'inicio', texto: fase, estado: 'ahora' }];
+
+  return (
+    <View
+      style={s.vivoCard}
+      accessibilityLiveRegion="polite"
+      accessibilityLabel={`Agente trabajando: ${fase}`}
+      testID="agente-razonamiento-vivo"
+    >
+      <View style={s.vivoHeader}>
+        <View style={s.vivoTituloRow}>
+          <ActivityIndicator size="small" color={AGENTE.marca} />
+          <Sparkles size={14} color={AGENTE.marca} />
+          <Text style={s.vivoTitulo} numberOfLines={2}>
+            {fase}
+          </Text>
+        </View>
+        <Text style={s.vivoPct}>{porcentaje}%</Text>
+      </View>
+      <View style={s.vivoTrack}>
+        <View style={[s.vivoFill, { width: `${porcentaje}%` }]} />
+      </View>
+      <View style={s.vivoPasos}>
+        {pasos.slice(-5).map((p, idx) => (
+          <View key={p.id || `vp-${idx}`} style={s.paso}>
+            {p.estado === 'hecho' ? (
+              <Check size={12} color="#34D399" />
+            ) : (
+              <View style={s.vivoDot} />
+            )}
+            <Text style={[s.pasoTexto, p.estado === 'ahora' && s.vivoPasoActivo]} numberOfLines={2}>
+              {p.texto}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function PasosResumenColapsable({ pasos }: { pasos: string[] }) {
+  const [abierto, setAbierto] = useState(true);
+  if (!pasos.length) return null;
+  return (
+    <View style={s.pasosResumenBox}>
+      <Pressable
+        onPress={() => setAbierto((v) => !v)}
+        style={s.pasosResumenHeader}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: abierto }}
+        accessibilityLabel={`Qué hizo el agente: ${pasos.length} pasos`}
+      >
+        <View style={s.pasosResumenLeft}>
+          <Sparkles size={13} color={AGENTE.marca} />
+          <Text style={s.pasosResumenTitulo}>
+            Qué hizo el agente ({pasos.length} {pasos.length === 1 ? 'paso' : 'pasos'})
+          </Text>
+        </View>
+        {abierto ? <ChevronUp size={15} color={AGENTE.tenue} /> : <ChevronDown size={15} color={AGENTE.tenue} />}
+      </Pressable>
+      {abierto ? (
+        <View style={s.pasosBloque} accessibilityLabel="Pasos ejecutados por el agente">
+          {pasos.map((paso, idx) => (
+            <View key={`${paso}-${idx}`} style={s.paso}>
+              <Check size={12} color="#34D399" />
+              <Text style={s.pasoTexto}>{paso}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onElegir }: Props) {
   const r = turno.respuesta;
@@ -36,24 +115,28 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
         <Text style={s.texto}>{turno.pedido}</Text>
       </View>
       {!r ? (
-        <View style={s.paso} accessibilityLiveRegion="polite">
-          <ActivityIndicator size="small" color={AGENTE.marca} />
-          <Text style={s.tenue}>Razonando y consultando el taller…</Text>
-        </View>
+        <PanelRazonamientoVivo progreso={turno.progresoVivo} />
       ) : (
         <Transicion style={s.respuesta}>
-          {r.pasos?.length ? (
-            <View style={s.pasosBloque} accessibilityLabel="Pasos ejecutados por el agente">
-              {r.pasos.map((paso, idx) => (
-                <View key={`${paso}-${idx}`} style={s.paso}>
-                  <Check size={12} color={AGENTE.tenue} />
-                  <Text style={s.pasoTexto}>{paso}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
+          {(() => {
+            const listaPasos = Array.from(
+              new Set([
+                ...(r.pasosRazonamiento ?? []).map((p) => p.texto),
+                ...(r.pasos ?? []),
+              ].filter(Boolean)),
+            );
+            return listaPasos.length ? <PasosResumenColapsable pasos={listaPasos} /> : null;
+          })()}
 
           {permiso ? (
+            <>
+              <BloquesUiAgente
+                bloques={r.bloquesUi}
+                comprobante={r.comprobante}
+                orquestacion={r.orquestacion}
+                oscuro
+                onElegir={activo ? onElegir : undefined}
+              />
             <View style={s.permisoCard} accessibilityLabel="Permiso requerido">
               <View style={s.permisoHeader}>
                 <View style={s.permisoBadge}>
@@ -116,6 +199,7 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
                 </View>
               ) : null}
             </View>
+            </>
           ) : (
             <>
               {r.titulo ? (
@@ -125,7 +209,13 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
                 </View>
               ) : null}
               <TextoEnriquecido texto={r.texto} oscuro />
-              <BloquesUiAgente bloques={r.bloquesUi} comprobante={r.comprobante} orquestacion={r.orquestacion} oscuro />
+              <BloquesUiAgente
+                bloques={r.bloquesUi}
+                comprobante={r.comprobante}
+                orquestacion={r.orquestacion}
+                oscuro
+                onElegir={activo ? onElegir : undefined}
+              />
               {r.filas?.length ? (
                 <View style={s.tarjeta}>
                   {r.filas.map((fila, i) => (
@@ -343,4 +433,53 @@ const s = StyleSheet.create({
   },
   docChipTexto: { fontFamily: FF.sansMedium, fontSize: 12, color: AGENTE.marca },
   docBtnFila: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  vivoCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(253, 43, 123, 0.35)',
+    backgroundColor: AGENTE.elevado,
+    padding: 14,
+    gap: 10,
+  },
+  vivoHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  vivoTituloRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 },
+  vivoTitulo: { fontFamily: FF.sansSemiBold, fontSize: 14, color: AGENTE.tinta, flexShrink: 1 },
+  vivoPct: { fontFamily: FF.sansSemiBold, fontSize: 12, color: AGENTE.marca },
+  vivoTrack: {
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: AGENTE.borde,
+    overflow: 'hidden',
+  },
+  vivoFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: AGENTE.marca,
+  },
+  vivoPasos: { gap: 6 },
+  vivoDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: AGENTE.marca, marginHorizontal: 2 },
+  vivoPasoActivo: { color: AGENTE.tinta, fontFamily: FF.sansMedium },
+  pasosResumenBox: {
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: AGENTE.borde,
+    backgroundColor: AGENTE.elevado,
+    overflow: 'hidden',
+  },
+  pasosResumenHeader: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  pasosResumenLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 },
+  pasosResumenTitulo: { fontFamily: FF.sansMedium, fontSize: 12, color: AGENTE.tenue },
 });
