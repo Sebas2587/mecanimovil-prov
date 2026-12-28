@@ -6,12 +6,17 @@ import { AgentePanel } from '@/components/agente-taller/AgentePanel';
 import { useConversacionAgente } from '@/hooks/useConversacionAgente';
 import { puedeUsarAgente } from '@/utils/permisosTaller';
 import { haptics } from '@/utils/haptics';
+import agenteIaService, { type AlertaProactivaItem } from '@/services/agenteIaService';
 
 type Valor = {
   disponible: boolean;
   abierto: boolean;
   abrir: () => void;
   cerrar: () => void;
+  alertasProactivas: AlertaProactivaItem[];
+  alertasCount: number;
+  refrescarAlertas: () => Promise<void>;
+  descartarAlerta: (alertaId: string) => Promise<void>;
 };
 
 const Contexto = createContext<Valor>({
@@ -19,6 +24,10 @@ const Contexto = createContext<Valor>({
   abierto: false,
   abrir: () => router.push('/agente-taller' as never),
   cerrar: () => {},
+  alertasProactivas: [],
+  alertasCount: 0,
+  refrescarAlertas: async () => {},
+  descartarAlerta: async () => {},
 });
 
 export const useAgenteTaller = () => useContext(Contexto);
@@ -39,16 +48,51 @@ export function AgenteTallerProvider({ children }: { children: React.ReactNode }
   const { isAuthenticated, rolTaller, usuario } = useAuth();
   const disponible = isAuthenticated && puedeUsarAgente(rolTaller);
   const [abierto, setAbierto] = useState(false);
+  const [alertasProactivas, setAlertasProactivas] = useState<AlertaProactivaItem[]>([]);
   const ruta = usePathname();
   const conversacion = useConversacionAgente();
   const { reiniciar } = conversacion;
+
+  const refrescarAlertas = useCallback(async () => {
+    if (!disponible) {
+      setAlertasProactivas([]);
+      return;
+    }
+    try {
+      const res = await agenteIaService.listarAlertasDueno();
+      setAlertasProactivas(Array.isArray(res?.alertas) ? res.alertas : []);
+    } catch {
+      // Fallo silencioso de red no interrumpe la operación del taller.
+    }
+  }, [disponible]);
+
+  const descartarAlerta = useCallback(async (alertaId: string) => {
+    if (!alertaId) return;
+    haptics.medio();
+    setAlertasProactivas((prev) => prev.filter((a) => a.id !== alertaId));
+    try {
+      await agenteIaService.descartarAlertaDueno(alertaId);
+    } catch {
+      void refrescarAlertas();
+    }
+  }, [refrescarAlertas]);
 
   const abrir = useCallback(() => {
     if (!disponible) return;
     haptics.ligero();
     setAbierto(true);
-  }, [disponible]);
+    void refrescarAlertas();
+  }, [disponible, refrescarAlertas]);
   const cerrar = useCallback(() => setAbierto(false), []);
+
+  // Cargar alertas proactivas al iniciar sesión o cambiar de cuenta.
+  useEffect(() => {
+    if (!disponible) {
+      setAlertasProactivas([]);
+      return;
+    }
+    void refrescarAlertas();
+  }, [disponible, usuario?.id, rolTaller, refrescarAlertas]);
 
   // Seguir un enlace del agente (o cualquier navegación) deja ver el destino.
   useEffect(() => {
@@ -77,7 +121,19 @@ export function AgenteTallerProvider({ children }: { children: React.ReactNode }
     return () => atras.remove();
   }, [abierto, cerrar]);
 
-  const valor = useMemo(() => ({ disponible, abierto, abrir, cerrar }), [disponible, abierto, abrir, cerrar]);
+  const valor = useMemo(
+    () => ({
+      disponible,
+      abierto,
+      abrir,
+      cerrar,
+      alertasProactivas,
+      alertasCount: alertasProactivas.length,
+      refrescarAlertas,
+      descartarAlerta,
+    }),
+    [disponible, abierto, abrir, cerrar, alertasProactivas, refrescarAlertas, descartarAlerta],
+  );
 
   return (
     <Contexto.Provider value={valor}>

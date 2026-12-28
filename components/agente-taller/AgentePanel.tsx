@@ -4,11 +4,12 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { History, Settings2, Sparkles, SquarePen, X } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
-import { useConversacionCompartida } from '@/context/AgenteTallerContext';
+import { useAgenteTaller, useConversacionCompartida } from '@/context/AgenteTallerContext';
 import { ComposerAsistente } from '@/components/asistente-taller/ComposerAsistente';
 import { AgenteSheet } from '@/components/agente-taller/AgenteSheet';
 import { TurnoVista } from '@/components/agente-taller/TurnoVista';
 import { HistorialAgenteModal } from '@/components/agente-taller/HistorialAgenteModal';
+import { AlertasProactivasBar } from '@/components/agente-taller/AlertasProactivasBar';
 import { AGENTE } from '@/design-system/tokens/agente';
 import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
 
@@ -33,12 +34,14 @@ export function AgentePanel({ onCerrar, fondoSolido = false }: Props) {
   // En teléfonos angostos el título necesita el espacio del ícono.
   const angosto = useWindowDimensions().width < 360;
   const { turnos, hiloId, ocupado, enviar, abrirHilo, avisar, reiniciar } = useConversacionCompartida();
+  const { alertasProactivas, descartarAlerta } = useAgenteTaller();
   const [verHistorial, setVerHistorial] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const [cerrando, setCerrando] = useState(false);
   const cerrar = useCallback(() => setCerrando(true), []);
 
   useEffect(() => {
+    if (turnos.length === 0) return undefined;
     const frame = requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
     return () => cancelAnimationFrame(frame);
   }, [turnos]);
@@ -52,7 +55,7 @@ export function AgentePanel({ onCerrar, fondoSolido = false }: Props) {
         <Pressable style={s.velo} onPress={cerrar} accessibilityLabel="Cerrar al tocar fuera" />
       )}
       <View style={[s.cuerpo, { paddingTop: insets.top }]} pointerEvents="box-none">
-        <AgenteSheet onCerrar={onCerrar} cerrando={cerrando} punto={turnos.length ? 2 : 1}>
+        <AgenteSheet onCerrar={onCerrar} cerrando={cerrando} punto={turnos.length || alertasProactivas.length ? 2 : 1}>
           <View style={s.barra}>
             {angosto ? null : <View style={s.halo}><Sparkles size={18} color={AGENTE.marca} /></View>}
             <Text style={s.titulo} numberOfLines={1} accessibilityRole="header">Agente del taller</Text>
@@ -89,6 +92,13 @@ export function AgentePanel({ onCerrar, fondoSolido = false }: Props) {
             contentContainerStyle={s.listaContenido}
             keyboardShouldPersistTaps="handled"
           >
+            <AlertasProactivasBar
+              alertas={alertasProactivas}
+              oscuro
+              compactoInicial={turnos.length > 0}
+              onAccion={(prompt) => void enviar(prompt)}
+              onDescartar={(id) => void descartarAlerta(id)}
+            />
             {turnos.length === 0 ? (
               <View style={s.vacio}>
                 <Text style={s.pregunta}>¿En qué te ayudo?</Text>

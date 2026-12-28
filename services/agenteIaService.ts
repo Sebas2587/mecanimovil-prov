@@ -358,6 +358,44 @@ const agenteIaService = {
   async eliminarAprendizajeDueno(id: number): Promise<void> {
     await api.delete(`/agente-ia/dueno/aprendizajes/${id}/`);
   },
+
+  async listarAlertasDueno(enfoque?: string): Promise<{
+    total: number;
+    alertas: AlertaProactivaItem[];
+    generada_en: string;
+  }> {
+    const { data } = await api.get('/agente-ia/dueno/alertas/', {
+      params: enfoque ? { enfoque } : undefined,
+    });
+    return data;
+  },
+
+  async descartarAlertaDueno(alertaId: string): Promise<{
+    ok: boolean;
+    alerta_id: string;
+    descartada_en: string;
+  }> {
+    const { data } = await api.post('/agente-ia/dueno/alertas/descartar/', {
+      alerta_id: alertaId,
+    });
+    return data;
+  },
 };
+
+export interface AlertaProactivaItem {
+  id: string;
+  categoria: 'especializacion' | 'repuestos_compartidos' | 'precios' | 'seguimiento' | 'operacion';
+  prioridad: 'alta' | 'media' | 'baja';
+  titulo: string;
+  resumen: string;
+  fundamento: string;
+  datos_evidencia?: Record<string, unknown>;
+  modelos_compatibles?: string[];
+  sistemas_compartidos?: string[];
+  accion_sugerida: {
+    etiqueta: string;
+    prompt: string;
+  };
+}
 
 export default agenteIaService;

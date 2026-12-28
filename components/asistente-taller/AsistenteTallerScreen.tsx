@@ -17,6 +17,8 @@ import { HostAvatar, InstitutionalButton, InstitutionalText } from '@/app/design
 import { COLORS, SHADOWS, SPACING } from '@/app/design-system/tokens';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { useAlerts } from '@/context/AlertsContext';
+import { useAgenteTaller } from '@/context/AgenteTallerContext';
+import { AlertasProactivasBar } from '@/components/agente-taller/AlertasProactivasBar';
 import { useAuth } from '@/context/AuthContext';
 import { useAgendaCalendarioQuery } from '@/hooks/useAgendaCalendarioQuery';
 import { usePipelineComercialQuery } from '@/hooks/usePipelineComercialQuery';
@@ -99,6 +101,7 @@ export function AsistenteTallerScreen({ enabled, alertas }: Props) {
   const queryClient = useQueryClient();
   const { usuario, obtenerNombreProveedor } = useAuth();
   const { saludSuscripcion } = useAlerts();
+  const { alertasProactivas, descartarAlerta } = useAgenteTaller();
   const hiloRef = useRef<ScrollView>(null);
   const [mes, setMes] = useState(() => new Date());
   const [anclaId, setAnclaId] = useState<string | null>(null);
@@ -609,6 +612,16 @@ export function AsistenteTallerScreen({ enabled, alertas }: Props) {
             <ActivityIndicator color={I.muted} />
           ) : null}
           {!diaAbierto && frase ? <FraseDia frase={frase} onPress={onAbrirHoy} /> : null}
+          <AlertasProactivasBar
+            alertas={alertasProactivas}
+            oscuro={false}
+            compactoInicial
+            onAccion={(prompt) => {
+              onAbrirChat();
+              void onSubmit(prompt);
+            }}
+            onDescartar={(id) => void descartarAlerta(id)}
+          />
           <InstitutionalButton
             label="Nueva cotización"
             onPress={() => router.push('/cotizar-ia')}
