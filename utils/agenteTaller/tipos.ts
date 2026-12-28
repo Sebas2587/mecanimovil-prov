@@ -94,12 +94,101 @@ export type BloqueResumenKpis = {
   }>;
 };
 
+
+export type BloqueVehiculoResuelto = {
+  tipo: 'vehiculo_resuelto';
+  titulo: string;
+  patente: string;
+  marca: string;
+  modelo: string;
+  anio?: string;
+  cilindraje?: string;
+  tipo_motor?: string;
+  vin?: string;
+  fuente?: string;
+  historial?: string[];
+};
+
+export type RepuestoCotizacionItem = {
+  nombre: string;
+  cantidad: number;
+  precio_unitario_clp: number;
+  precio_fmt: string;
+  tienda?: string;
+  url?: string;
+  fuente?: string;
+};
+
+export type BloqueCotizacionDesglose = {
+  tipo: 'cotizacion_desglose';
+  titulo: string;
+  cliente?: string;
+  telefono?: string;
+  vehiculo?: string;
+  patente?: string;
+  servicio: string;
+  mano_obra_clp: number;
+  mano_obra_fmt: string;
+  fuente_mano_obra?: string;
+  repuestos: RepuestoCotizacionItem[];
+  costo_repuestos_clp: number;
+  costo_repuestos_fmt: string;
+  subtotal_neto_clp: number;
+  subtotal_neto_fmt: string;
+  iva_clp: number;
+  iva_fmt: string;
+  total_clp: number;
+  total_fmt: string;
+  advertencias?: string[];
+};
+
+export type BloqueOrquestacion = {
+  tipo: 'orquestacion';
+  titulo: string;
+  intencion: string;
+  fases_completadas: string[];
+  agentes: Array<{
+    id: string;
+    nombre: string;
+    estado: string;
+    resumen: string;
+  }>;
+  evaluador: {
+    aprobado: boolean;
+    ciclos: number;
+    observaciones: string[];
+  };
+  aprendizaje?: {
+    guardado: boolean;
+    id?: number;
+    nombre: string;
+    veces_usado?: number;
+  } | null;
+};
+
+export type AprendizajeAgenteItem = {
+  id: number;
+  nombre: string;
+  intencion_clave: string;
+  descripcion?: string;
+  agentes_usados: string[];
+  herramientas_usadas: string[];
+  pasos_resumen?: string[];
+  veces_usado: number;
+  exitoso: boolean;
+  creado_en?: string;
+  actualizado_en: string;
+};
+
 export type BloqueUi =
   | BloqueServiciosAgrupados
   | BloqueCotizaciones
   | BloqueClientes
   | BloqueAgenda
   | BloqueResumenKpis
+  | BloqueVehiculoResuelto
+  | BloqueCotizacionDesglose
+  | BloqueOrquestacion
   | ComprobanteAccion;
 
 export type HiloResumenItem = {
@@ -148,6 +237,8 @@ export type Respuesta = {
   bloquesUi?: BloqueUi[];
   /** Comprobante verificado en BD tras ejecutar una mutación. */
   comprobante?: ComprobanteAccion;
+  /** Traza compacta de orquestación multi-agente (6 fases y especialistas). */
+  orquestacion?: BloqueOrquestacion;
   /** Lo que el agente consultó o comprobó, según informa el servidor. */
   pasos?: string[];
   siguiente?: string;

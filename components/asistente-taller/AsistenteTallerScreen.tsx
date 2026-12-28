@@ -259,6 +259,7 @@ export function AsistenteTallerScreen({ enabled, alertas }: Props) {
               siguiente: vista.siguiente || '',
               bloquesUi: Array.isArray(vista.bloques_ui) ? vista.bloques_ui : undefined,
               comprobante: vista.comprobante || undefined,
+            orquestacion: vista.orquestacion || undefined,
             }
             : {
               titulo: 'Agente del taller',
@@ -354,6 +355,7 @@ export function AsistenteTallerScreen({ enabled, alertas }: Props) {
                 pasos: remoto.pasos || [],
                 bloquesUi: Array.isArray(remoto.bloques_ui) ? remoto.bloques_ui : undefined,
                 comprobante: remoto.comprobante || undefined,
+          orquestacion: remoto.orquestacion || undefined,
                 siguiente: remoto.siguiente || '',
               },
             }

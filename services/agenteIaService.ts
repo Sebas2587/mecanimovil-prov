@@ -1,4 +1,4 @@
-import type { AccionLogItem, BloqueUi, ComprobanteAccion, HiloResumenItem } from '@/utils/agenteTaller/tipos';
+import type { AccionLogItem, AprendizajeAgenteItem, BloqueOrquestacion, BloqueUi, ComprobanteAccion, HiloResumenItem } from '@/utils/agenteTaller/tipos';
 import { Platform } from 'react-native';
 import type { AxiosProgressEvent } from 'axios';
 import api from './api';
@@ -283,6 +283,7 @@ const agenteIaService = {
     siguiente?: string;
     bloques_ui?: BloqueUi[];
     comprobante?: ComprobanteAccion | null;
+    orquestacion?: BloqueOrquestacion | null;
     error?: string;
   }> {
     // Razonar en varios pasos y buscar precios toma más que una consulta normal.
@@ -321,6 +322,7 @@ const agenteIaService = {
         filas?: Array<{ id: string; titulo: string; detalle: string; meta: string }>;
         bloques_ui?: BloqueUi[];
         comprobante?: ComprobanteAccion | null;
+    orquestacion?: BloqueOrquestacion | null;
         confirmacion?: { etiqueta: string; tipo: 'accion' | 'whatsapp' } | null;
         link_publico?: string | null;
         pdf_url?: string | null;
@@ -346,6 +348,15 @@ const agenteIaService = {
   async listarAccionesDueno(params?: { entidad?: string; hilo_id?: number }): Promise<AccionLogItem[]> {
     const { data } = await api.get('/agente-ia/dueno/acciones/', { params });
     return data;
+  },
+
+  async listarAprendizajesDueno(): Promise<AprendizajeAgenteItem[]> {
+    const { data } = await api.get('/agente-ia/dueno/aprendizajes/');
+    return data;
+  },
+
+  async eliminarAprendizajeDueno(id: number): Promise<void> {
+    await api.delete(`/agente-ia/dueno/aprendizajes/${id}/`);
   },
 };
 

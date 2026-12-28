@@ -82,6 +82,7 @@ export async function preguntar(
       filas: permiso ? [] : filas.map((f) => ({ titulo: f.titulo, detalle: f.detalle, meta: f.meta })),
       bloquesUi: Array.isArray(r.bloques_ui) ? r.bloques_ui : undefined,
       comprobante: r.comprobante || undefined,
+      orquestacion: r.orquestacion || undefined,
       pasos,
       siguiente: r.siguiente || undefined,
       opciones: r.ok === false
@@ -132,6 +133,7 @@ export async function cargarHilo(sesion: Sesion, hiloId: number): Promise<Turno[
         filas: (v.filas ?? []).map((f) => ({ titulo: f.titulo, detalle: f.detalle, meta: f.meta })),
         bloquesUi: Array.isArray(v.bloques_ui) ? v.bloques_ui : undefined,
         comprobante: v.comprobante || undefined,
+        orquestacion: v.orquestacion || undefined,
         pasos: Array.from(new Set((v.pasos ?? []).map((p) => p.texto).filter(Boolean))),
         siguiente: v.siguiente || undefined,
         linkPublico: v.link_publico || undefined,
