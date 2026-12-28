@@ -380,11 +380,58 @@ const agenteIaService = {
     });
     return data;
   },
+
+  async conciliarCotizacionDueno(
+    cotizacionId: number,
+    payload: ConciliarCotizacionPayload,
+  ): Promise<ConciliarCotizacionResponse> {
+    const { data } = await api.post(
+      `/agente-ia/dueno/cotizaciones/${cotizacionId}/conciliar/`,
+      payload,
+    );
+    return data;
+  },
 };
+
+export type AccionConciliacion =
+  | 'realizado_fuera_app'
+  | 'agendado_whatsapp'
+  | 'cancelado_cliente'
+  | 'posponer';
+
+export interface ConciliarCotizacionPayload {
+  accion: AccionConciliacion;
+  monto_real_clp?: number;
+  fecha_cita?: string;
+  hora_cita?: string;
+  motivo?: string;
+  dias_posponer?: number;
+}
+
+export interface ConciliarCotizacionResponse {
+  ok: boolean;
+  cotizacion_id: number;
+  accion: AccionConciliacion;
+  requiere_fecha_hora?: boolean;
+  estado_conciliacion?: string;
+  estado_cotizacion?: string;
+  monto_real_clp?: number;
+  cita_id?: number | null;
+  cobro_caja_id?: string;
+  pospuesto_hasta?: string;
+  evidencia_verificacion?: string;
+  mensaje?: string;
+}
 
 export interface AlertaProactivaItem {
   id: string;
-  categoria: 'especializacion' | 'repuestos_compartidos' | 'precios' | 'seguimiento' | 'operacion';
+  categoria:
+    | 'especializacion'
+    | 'repuestos_compartidos'
+    | 'precios'
+    | 'seguimiento'
+    | 'operacion'
+    | 'conciliacion';
   prioridad: 'alta' | 'media' | 'baja';
   titulo: string;
   resumen: string;

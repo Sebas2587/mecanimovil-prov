@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   PanResponder,
   Pressable,
@@ -10,18 +11,26 @@ import {
 import {
   ArrowRight,
   BellRing,
+  Calendar,
+  Check,
   ChevronDown,
   ChevronUp,
+  Clock,
   Layers,
   Sparkles,
   Tag,
   TrendingUp,
   X,
+  XCircle,
 } from 'lucide-react-native';
 import { AGENTE } from '@/design-system/tokens/agente';
 import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
 import { haptics } from '@/utils/haptics';
-import type { AlertaProactivaItem } from '@/services/agenteIaService';
+import type {
+  AccionConciliacion,
+  AlertaProactivaItem,
+  ConciliarCotizacionResponse,
+} from '@/services/agenteIaService';
 
 const FF = TYPOGRAPHY.fontFamily;
 const SWIPE_THRESHOLD = 72;
@@ -36,6 +45,14 @@ type CategoriaMeta = {
 };
 
 const CATEGORIAS: Record<string, CategoriaMeta> = {
+  conciliacion: {
+    etiqueta: 'Conciliar WhatsApp',
+    colorOscuro: '#FBBF24',
+    colorClaro: '#B45309',
+    bgOscuro: 'rgba(251, 191, 36, 0.16)',
+    bgClaro: 'rgba(217, 119, 6, 0.11)',
+    Icono: Clock,
+  },
   repuestos_compartidos: {
     etiqueta: 'Repuestos compartidos',
     colorOscuro: AGENTE.marca,
@@ -78,16 +95,30 @@ const CATEGORIAS: Record<string, CategoriaMeta> = {
   },
 };
 
+function formatearClp(valor: unknown): string {
+  const num = Number(valor || 0);
+  if (!Number.isFinite(num) || num <= 0) return '';
+  return '$' + Math.round(num).toLocaleString('es-CL');
+}
+
 type CardProps = {
   alerta: AlertaProactivaItem;
   oscuro: boolean;
   onAccion: (prompt: string) => void;
   onDescartar: (id: string) => void;
+  onConciliar?: (
+    cotizacionId: number,
+    alertaId: string,
+    accion: AccionConciliacion,
+  ) => Promise<ConciliarCotizacionResponse | void>;
 };
 
-function AlertaCard({ alerta, oscuro, onAccion, onDescartar }: CardProps) {
+function AlertaCard({ alerta, oscuro, onAccion, onDescartar, onConciliar }: CardProps) {
   const translateX = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(1)).current;
+  const [enviandoAccion, setEnviandoAccion] = useState<AccionConciliacion | null>(null);
+  const [confirmacion, setConfirmacion] = useState<string | null>(null);
+
   const meta = CATEGORIAS[alerta.categoria] || CATEGORIAS.especializacion;
   const Icono = meta.Icono;
   const colorCat = oscuro ? meta.colorOscuro : meta.colorClaro;
@@ -129,6 +160,48 @@ function AlertaCard({ alerta, oscuro, onAccion, onDescartar }: CardProps) {
   );
 
   const modelos = alerta.modelos_compatibles ?? [];
+  const evidencia = alerta.datos_evidencia ?? {};
+  const cotizacionId =
+    alerta.categoria === 'conciliacion' && typeof evidencia.cotizacion_id === 'number'
+      ? evidencia.cotizacion_id
+      : null;
+
+  const clienteEv = typeof evidencia.cliente === 'string' ? evidencia.cliente : '';
+  const patenteEv = typeof evidencia.patente === 'string' ? evidencia.patente : '';
+  const diasEv = typeof evidencia.dias_sin_movimiento === 'number' ? evidencia.dias_sin_movimiento : null;
+  const montoEv = formatearClp(evidencia.monto_clp);
+
+  const ejecutarConciliacion = async (accion: AccionConciliacion) => {
+    if (!cotizacionId || enviandoAccion) return;
+    haptics.ligero();
+
+    if (accion === 'agendado_whatsapp') {
+      const promptAgenda = `La cotización #${cotizacionId} de ${clienteEv || 'este cliente'}${
+        patenteEv ? ` (patente ${patenteEv})` : ''
+      } se agendó por WhatsApp. Pídeme solo el día y la hora para registrarla en la agenda.`;
+      onAccion(promptAgenda);
+      return;
+    }
+
+    if (!onConciliar) {
+      onAccion(alerta.accion_sugerida.prompt);
+      return;
+    }
+
+    setEnviandoAccion(accion);
+    try {
+      const res = await onConciliar(cotizacionId, alerta.id, accion);
+      if (res && typeof res.mensaje === 'string' && res.mensaje) {
+        setConfirmacion(res.mensaje);
+      } else {
+        setConfirmacion('Estado actualizado');
+      }
+    } catch {
+      setConfirmacion('No se pudo actualizar. Intenta de nuevo.');
+    } finally {
+      setEnviandoAccion(null);
+    }
+  };
 
   return (
     <Animated.View
@@ -167,6 +240,32 @@ function AlertaCard({ alerta, oscuro, onAccion, onDescartar }: CardProps) {
         {alerta.fundamento}
       </Text>
 
+      {cotizacionId !== null ? (
+        <View style={s.chipsRow}>
+          {patenteEv ? (
+            <View style={[s.chipModelo, oscuro ? s.chipModeloOscuro : s.chipModeloClaro]}>
+              <Text style={[s.chipModeloTexto, oscuro ? s.textoOscuro : s.textoClaro]}>
+                {patenteEv}
+              </Text>
+            </View>
+          ) : null}
+          {montoEv ? (
+            <View style={[s.chipModelo, oscuro ? s.chipModeloOscuro : s.chipModeloClaro]}>
+              <Text style={[s.chipModeloTexto, oscuro ? s.textoOscuro : s.textoClaro]}>
+                {montoEv}
+              </Text>
+            </View>
+          ) : null}
+          {diasEv !== null ? (
+            <View style={[s.chipModelo, oscuro ? s.chipModeloOscuro : s.chipModeloClaro]}>
+              <Text style={[s.chipModeloTexto, oscuro ? s.textoOscuro : s.textoClaro]}>
+                {diasEv}d sin movimiento
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
       {modelos.length > 0 ? (
         <View style={s.chipsRow}>
           {modelos.map((mod) => (
@@ -182,28 +281,129 @@ function AlertaCard({ alerta, oscuro, onAccion, onDescartar }: CardProps) {
         </View>
       ) : null}
 
-      <View style={s.cardPie}>
-        <Pressable
-          onPress={() => {
-            haptics.ligero();
-            onAccion(alerta.accion_sugerida.prompt);
-          }}
-          style={({ pressed }) => [
-            s.accionBtn,
-            oscuro ? s.accionBtnOscuro : s.accionBtnClaro,
-            pressed && s.pressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={alerta.accion_sugerida.etiqueta}
-          testID={`accion-alerta-${alerta.id}`}
+      {confirmacion ? (
+        <Text
+          style={[s.confirmacionTexto, oscuro ? s.confirmacionOscura : s.confirmacionClara]}
+          testID={`confirmacion-conciliar-${alerta.id}`}
         >
-          <Text style={s.accionTexto}>{alerta.accion_sugerida.etiqueta}</Text>
-          <ArrowRight size={15} color="#FFFFFF" />
-        </Pressable>
-        <Text style={[s.hintSwipe, oscuro ? s.tenueOscuro : s.tenueClaro]}>
-          Desliza para descartar
+          {confirmacion}
         </Text>
-      </View>
+      ) : null}
+
+      {cotizacionId !== null ? (
+        <View style={s.concilGrid} testID={`acciones-conciliacion-${alerta.id}`}>
+          <Pressable
+            onPress={() => void ejecutarConciliacion('realizado_fuera_app')}
+            disabled={enviandoAccion !== null}
+            style={({ pressed }) => [
+              s.concilBtn,
+              oscuro ? s.concilBtnHechoOscuro : s.concilBtnHechoClaro,
+              pressed && s.pressed,
+              enviandoAccion !== null && s.disabled,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Marcar cotización ${cotizacionId} como realizada`}
+            testID={`conciliar-hecho-${cotizacionId}`}
+          >
+            {enviandoAccion === 'realizado_fuera_app' ? (
+              <ActivityIndicator size="small" color={oscuro ? '#34D399' : '#047857'} />
+            ) : (
+              <Check size={15} color={oscuro ? '#34D399' : '#047857'} />
+            )}
+            <Text style={[s.concilBtnTexto, { color: oscuro ? '#6EE7B7' : '#065F46' }]}>
+              Se hizo
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => void ejecutarConciliacion('agendado_whatsapp')}
+            disabled={enviandoAccion !== null}
+            style={({ pressed }) => [
+              s.concilBtn,
+              oscuro ? s.concilBtnAgendadoOscuro : s.concilBtnAgendadoClaro,
+              pressed && s.pressed,
+              enviandoAccion !== null && s.disabled,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Agendar cotización ${cotizacionId} por WhatsApp`}
+            testID={`conciliar-agendado-${cotizacionId}`}
+          >
+            <Calendar size={15} color={oscuro ? '#38BDF8' : '#0369A1'} />
+            <Text style={[s.concilBtnTexto, { color: oscuro ? '#7DD3FC' : '#075985' }]}>
+              Agendado
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => void ejecutarConciliacion('cancelado_cliente')}
+            disabled={enviandoAccion !== null}
+            style={({ pressed }) => [
+              s.concilBtn,
+              oscuro ? s.concilBtnCanceladoOscuro : s.concilBtnCanceladoClaro,
+              pressed && s.pressed,
+              enviandoAccion !== null && s.disabled,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Marcar cotización ${cotizacionId} como no concretada`}
+            testID={`conciliar-cancelado-${cotizacionId}`}
+          >
+            {enviandoAccion === 'cancelado_cliente' ? (
+              <ActivityIndicator size="small" color={oscuro ? '#FB7185' : '#BE123C'} />
+            ) : (
+              <XCircle size={15} color={oscuro ? '#FB7185' : '#BE123C'} />
+            )}
+            <Text style={[s.concilBtnTexto, { color: oscuro ? '#FDA4AF' : '#9F1239' }]}>
+              No concretó
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => void ejecutarConciliacion('posponer')}
+            disabled={enviandoAccion !== null}
+            style={({ pressed }) => [
+              s.concilBtn,
+              oscuro ? s.concilBtnLuegoOscuro : s.concilBtnLuegoClaro,
+              pressed && s.pressed,
+              enviandoAccion !== null && s.disabled,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Posponer alerta de cotización ${cotizacionId}`}
+            testID={`conciliar-posponer-${cotizacionId}`}
+          >
+            {enviandoAccion === 'posponer' ? (
+              <ActivityIndicator size="small" color={oscuro ? '#D4D4D8' : '#475569'} />
+            ) : (
+              <Clock size={15} color={oscuro ? '#D4D4D8' : '#475569'} />
+            )}
+            <Text style={[s.concilBtnTexto, oscuro ? s.textoOscuro : s.textoClaro]}>
+              Luego
+            </Text>
+          </Pressable>
+        </View>
+      ) : (
+        <View style={s.cardPie}>
+          <Pressable
+            onPress={() => {
+              haptics.ligero();
+              onAccion(alerta.accion_sugerida.prompt);
+            }}
+            style={({ pressed }) => [
+              s.accionBtn,
+              oscuro ? s.accionBtnOscuro : s.accionBtnClaro,
+              pressed && s.pressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={alerta.accion_sugerida.etiqueta}
+            testID={`accion-alerta-${alerta.id}`}
+          >
+            <Text style={s.accionTexto}>{alerta.accion_sugerida.etiqueta}</Text>
+            <ArrowRight size={15} color="#FFFFFF" />
+          </Pressable>
+          <Text style={[s.hintSwipe, oscuro ? s.tenueOscuro : s.tenueClaro]}>
+            Desliza para descartar
+          </Text>
+        </View>
+      )}
     </Animated.View>
   );
 }
@@ -214,6 +414,11 @@ type BarProps = {
   compactoInicial?: boolean;
   onAccion: (prompt: string) => void;
   onDescartar: (id: string) => void;
+  onConciliar?: (
+    cotizacionId: number,
+    alertaId: string,
+    accion: AccionConciliacion,
+  ) => Promise<ConciliarCotizacionResponse | void>;
 };
 
 export function AlertasProactivasBar({
@@ -222,6 +427,7 @@ export function AlertasProactivasBar({
   compactoInicial = false,
   onAccion,
   onDescartar,
+  onConciliar,
 }: BarProps) {
   const [expandido, setExpandido] = useState(!compactoInicial);
 
@@ -268,6 +474,7 @@ export function AlertasProactivasBar({
             oscuro={oscuro}
             onAccion={onAccion}
             onDescartar={onDescartar}
+            onConciliar={onConciliar}
           />
         ))}
       </View>
@@ -413,6 +620,71 @@ const s = StyleSheet.create({
     fontFamily: FF.sansMedium,
     fontSize: 12,
   },
+  confirmacionTexto: {
+    fontFamily: FF.sansMedium,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  confirmacionOscura: {
+    color: '#6EE7B7',
+  },
+  confirmacionClara: {
+    color: '#047857',
+  },
+  concilGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 6,
+  },
+  concilBtn: {
+    minHeight: 44,
+    flexGrow: 1,
+    flexBasis: '46%',
+    paddingHorizontal: 10,
+    borderRadius: 11,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  concilBtnTexto: {
+    fontFamily: FF.sansSemiBold,
+    fontSize: 13,
+  },
+  concilBtnHechoOscuro: {
+    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    borderColor: 'rgba(52, 211, 153, 0.35)',
+  },
+  concilBtnHechoClaro: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
+  },
+  concilBtnAgendadoOscuro: {
+    backgroundColor: 'rgba(56, 189, 248, 0.14)',
+    borderColor: 'rgba(56, 189, 248, 0.35)',
+  },
+  concilBtnAgendadoClaro: {
+    backgroundColor: '#F0F9FF',
+    borderColor: '#BAE6FD',
+  },
+  concilBtnCanceladoOscuro: {
+    backgroundColor: 'rgba(251, 113, 133, 0.13)',
+    borderColor: 'rgba(251, 113, 133, 0.32)',
+  },
+  concilBtnCanceladoClaro: {
+    backgroundColor: '#FFF1F2',
+    borderColor: '#FECDD3',
+  },
+  concilBtnLuegoOscuro: {
+    backgroundColor: AGENTE.elevadoAlto,
+    borderColor: AGENTE.borde,
+  },
+  concilBtnLuegoClaro: {
+    backgroundColor: '#F8FAFC',
+    borderColor: '#CBD5E1',
+  },
   cardPie: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -445,6 +717,9 @@ const s = StyleSheet.create({
     fontSize: 11,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.82,
+  },
+  disabled: {
+    opacity: 0.55,
   },
 });

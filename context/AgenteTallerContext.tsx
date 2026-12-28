@@ -6,7 +6,11 @@ import { AgentePanel } from '@/components/agente-taller/AgentePanel';
 import { useConversacionAgente } from '@/hooks/useConversacionAgente';
 import { puedeUsarAgente } from '@/utils/permisosTaller';
 import { haptics } from '@/utils/haptics';
-import agenteIaService, { type AlertaProactivaItem } from '@/services/agenteIaService';
+import agenteIaService, {
+  type AlertaProactivaItem,
+  type ConciliarCotizacionPayload,
+  type ConciliarCotizacionResponse,
+} from '@/services/agenteIaService';
 
 type Valor = {
   disponible: boolean;
@@ -17,6 +21,11 @@ type Valor = {
   alertasCount: number;
   refrescarAlertas: () => Promise<void>;
   descartarAlerta: (alertaId: string) => Promise<void>;
+  conciliarCotizacion: (
+    cotizacionId: number,
+    alertaId: string,
+    payload: ConciliarCotizacionPayload,
+  ) => Promise<ConciliarCotizacionResponse>;
 };
 
 const Contexto = createContext<Valor>({
@@ -28,6 +37,11 @@ const Contexto = createContext<Valor>({
   alertasCount: 0,
   refrescarAlertas: async () => {},
   descartarAlerta: async () => {},
+  conciliarCotizacion: async (cotizacionId, _alertaId, payload) => ({
+    ok: false,
+    cotizacion_id: cotizacionId,
+    accion: payload.accion,
+  }),
 });
 
 export const useAgenteTaller = () => useContext(Contexto);
@@ -76,6 +90,23 @@ export function AgenteTallerProvider({ children }: { children: React.ReactNode }
       void refrescarAlertas();
     }
   }, [refrescarAlertas]);
+
+  const conciliarCotizacion = useCallback(
+    async (
+      cotizacionId: number,
+      alertaId: string,
+      payload: ConciliarCotizacionPayload,
+    ): Promise<ConciliarCotizacionResponse> => {
+      const res = await agenteIaService.conciliarCotizacionDueno(cotizacionId, payload);
+      if (res?.ok && !res.requiere_fecha_hora) {
+        haptics.ligero();
+        setAlertasProactivas((prev) => prev.filter((a) => a.id !== alertaId));
+        void refrescarAlertas();
+      }
+      return res;
+    },
+    [refrescarAlertas],
+  );
 
   const abrir = useCallback(() => {
     if (!disponible) return;
@@ -131,8 +162,9 @@ export function AgenteTallerProvider({ children }: { children: React.ReactNode }
       alertasCount: alertasProactivas.length,
       refrescarAlertas,
       descartarAlerta,
+      conciliarCotizacion,
     }),
-    [disponible, abierto, abrir, cerrar, alertasProactivas, refrescarAlertas, descartarAlerta],
+    [disponible, abierto, abrir, cerrar, alertasProactivas, refrescarAlertas, descartarAlerta, conciliarCotizacion],
   );
 
   return (

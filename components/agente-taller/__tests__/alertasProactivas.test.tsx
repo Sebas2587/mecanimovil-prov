@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AlertasProactivasBar } from '@/components/agente-taller/AlertasProactivasBar';
 import { BotonAgente } from '@/components/agente-taller/BotonAgente';
 import type { AlertaProactivaItem } from '@/services/agenteIaService';
@@ -108,12 +108,12 @@ describe('AlertasProactivasBar', () => {
       />,
     );
 
-    await fireEvent.press(getByTestId('accion-alerta-compat:hyundai_kia_subcompacto:kia_rio'));
+    await await fireEvent.press(getByTestId('accion-alerta-compat:hyundai_kia_subcompacto:kia_rio'));
     expect(onAccion).toHaveBeenCalledWith(
       'Propón publicar mis servicios activos de Kia Rio también para Hyundai Accent.',
     );
 
-    await fireEvent.press(getByTestId('descartar-alerta-compat:hyundai_kia_subcompacto:kia_rio'));
+    await await fireEvent.press(getByTestId('descartar-alerta-compat:hyundai_kia_subcompacto:kia_rio'));
     expect(onDescartar).toHaveBeenCalledWith('compat:hyundai_kia_subcompacto:kia_rio');
   });
 });
@@ -136,5 +136,68 @@ describe('BotonAgente badge proactivo', () => {
     });
     await r.rerender(<BotonAgente />);
     expect(r.queryByTestId('boton-agente-badge')).toBeNull();
+  });
+
+  it('renderiza alerta de conciliación con 4 acciones rápidas en 1 toque', async () => {
+    const onAccion = jest.fn();
+    const onDescartar = jest.fn();
+    const onConciliar = jest.fn().mockResolvedValue({ ok: true, mensaje: 'Conciliada en BD' });
+
+    const alertaConcil: AlertaProactivaItem = {
+      id: 'conciliacion:cotizacion:42',
+      categoria: 'conciliacion',
+      prioridad: 'alta',
+      titulo: '¿Qué pasó con Ana Gómez? (5 días sin movimiento)',
+      resumen: 'Cotización #42 de Cambio de pastillas para Hyundai Accent (FLPJ29) por $95.000 lleva 5 días abierta.',
+      fundamento: 'Basado en cotización #42 abierta hace 5 días (vence automáticamente a los 15 días).',
+      datos_evidencia: {
+        cotizacion_id: 42,
+        cliente: 'Ana Gómez',
+        patente: 'FLPJ29',
+        monto_clp: 95000,
+        dias_sin_movimiento: 5,
+        acciones_conciliacion: ['realizado_fuera_app', 'agendado_whatsapp', 'cancelado_cliente', 'posponer'],
+      },
+      modelos_compatibles: [],
+      sistemas_compartidos: [],
+      accion_sugerida: {
+        etiqueta: 'Conciliar en chat',
+        prompt: 'Conciliemos la cotización #42 de Ana Gómez.',
+      },
+    };
+
+    const { getByTestId, getByText } = await render(
+      <AlertasProactivasBar
+        alertas={[alertaConcil]}
+        oscuro
+        onAccion={onAccion}
+        onDescartar={onDescartar}
+        onConciliar={onConciliar}
+      />,
+    );
+
+    expect(getByText('Conciliar WhatsApp')).toBeTruthy();
+    expect(getByText('FLPJ29')).toBeTruthy();
+    expect(getByText('5d sin movimiento')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('conciliar-hecho-42'));
+    await waitFor(() => {
+      expect(onConciliar).toHaveBeenCalledWith(42, 'conciliacion:cotizacion:42', 'realizado_fuera_app');
+    });
+
+    await fireEvent.press(getByTestId('conciliar-cancelado-42'));
+    await waitFor(() => {
+      expect(onConciliar).toHaveBeenCalledWith(42, 'conciliacion:cotizacion:42', 'cancelado_cliente');
+    });
+
+    await fireEvent.press(getByTestId('conciliar-posponer-42'));
+    await waitFor(() => {
+      expect(onConciliar).toHaveBeenCalledWith(42, 'conciliacion:cotizacion:42', 'posponer');
+    });
+
+    await fireEvent.press(getByTestId('conciliar-agendado-42'));
+    expect(onAccion).toHaveBeenCalledWith(
+      expect.stringContaining('cotización #42 de Ana Gómez (patente FLPJ29) se agendó por WhatsApp'),
+    );
   });
 });
