@@ -1,4 +1,4 @@
-import type { BloqueUi, ComprobanteAccion } from '@/utils/agenteTaller/tipos';
+import type { BloqueOrquestacion, BloqueUi, ComprobanteAccion } from '@/utils/agenteTaller/tipos';
 import type { EventoAgendaUnificado } from '@/services/agendaProveedorService';
 import type { PipelineComercialItem } from '@/services/pipelineComercialService';
 import type { ProveedorKpisResumen } from '@/services/kpisProveedorService';
@@ -42,6 +42,7 @@ export type ResultadoConsulta = {
   siguiente?: string;
   bloquesUi?: BloqueUi[];
   comprobante?: ComprobanteAccion;
+  orquestacion?: BloqueOrquestacion;
 };
 
 export type AccionConsulta =

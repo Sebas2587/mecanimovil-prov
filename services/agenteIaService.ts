@@ -1,4 +1,4 @@
-import type { AccionLogItem, BloqueUi, ComprobanteAccion, HiloResumenItem } from '@/utils/agenteTaller/tipos';
+import type { AccionLogItem, AprendizajeAgenteItem, BloqueOrquestacion, BloqueUi, ComprobanteAccion, HiloResumenItem } from '@/utils/agenteTaller/tipos';
 import { Platform } from 'react-native';
 import type { AxiosProgressEvent } from 'axios';
 import api from './api';
@@ -283,6 +283,7 @@ const agenteIaService = {
     siguiente?: string;
     bloques_ui?: BloqueUi[];
     comprobante?: ComprobanteAccion | null;
+    orquestacion?: BloqueOrquestacion | null;
     error?: string;
   }> {
     // Razonar en varios pasos y buscar precios toma más que una consulta normal.
@@ -321,6 +322,7 @@ const agenteIaService = {
         filas?: Array<{ id: string; titulo: string; detalle: string; meta: string }>;
         bloques_ui?: BloqueUi[];
         comprobante?: ComprobanteAccion | null;
+    orquestacion?: BloqueOrquestacion | null;
         confirmacion?: { etiqueta: string; tipo: 'accion' | 'whatsapp' } | null;
         link_publico?: string | null;
         pdf_url?: string | null;
@@ -347,6 +349,53 @@ const agenteIaService = {
     const { data } = await api.get('/agente-ia/dueno/acciones/', { params });
     return data;
   },
+
+  async listarAprendizajesDueno(): Promise<AprendizajeAgenteItem[]> {
+    const { data } = await api.get('/agente-ia/dueno/aprendizajes/');
+    return data;
+  },
+
+  async eliminarAprendizajeDueno(id: number): Promise<void> {
+    await api.delete(`/agente-ia/dueno/aprendizajes/${id}/`);
+  },
+
+  async listarAlertasDueno(enfoque?: string): Promise<{
+    total: number;
+    alertas: AlertaProactivaItem[];
+    generada_en: string;
+  }> {
+    const { data } = await api.get('/agente-ia/dueno/alertas/', {
+      params: enfoque ? { enfoque } : undefined,
+    });
+    return data;
+  },
+
+  async descartarAlertaDueno(alertaId: string): Promise<{
+    ok: boolean;
+    alerta_id: string;
+    descartada_en: string;
+  }> {
+    const { data } = await api.post('/agente-ia/dueno/alertas/descartar/', {
+      alerta_id: alertaId,
+    });
+    return data;
+  },
 };
+
+export interface AlertaProactivaItem {
+  id: string;
+  categoria: 'especializacion' | 'repuestos_compartidos' | 'precios' | 'seguimiento' | 'operacion';
+  prioridad: 'alta' | 'media' | 'baja';
+  titulo: string;
+  resumen: string;
+  fundamento: string;
+  datos_evidencia?: Record<string, unknown>;
+  modelos_compatibles?: string[];
+  sistemas_compartidos?: string[];
+  accion_sugerida: {
+    etiqueta: string;
+    prompt: string;
+  };
+}
 
 export default agenteIaService;

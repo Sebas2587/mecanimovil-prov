@@ -125,7 +125,7 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
                 </View>
               ) : null}
               <TextoEnriquecido texto={r.texto} oscuro />
-              <BloquesUiAgente bloques={r.bloquesUi} comprobante={r.comprobante} oscuro />
+              <BloquesUiAgente bloques={r.bloquesUi} comprobante={r.comprobante} orquestacion={r.orquestacion} oscuro />
               {r.filas?.length ? (
                 <View style={s.tarjeta}>
                   {r.filas.map((fila, i) => (

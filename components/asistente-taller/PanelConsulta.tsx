@@ -114,7 +114,7 @@ export const PanelConsulta = React.memo(function PanelConsulta({
         ) : null}
       </View>
       <TextoEnriquecido texto={resultado.resumen} oscuro={false} />
-      <BloquesUiAgente bloques={resultado.bloquesUi} comprobante={resultado.comprobante} oscuro={false} />
+      <BloquesUiAgente bloques={resultado.bloquesUi} comprobante={resultado.comprobante} orquestacion={resultado.orquestacion} oscuro={false} />
       {(resultado.pasos || []).map((paso) => (
         <InstitutionalText
           key={`${paso.estado}-${paso.texto}`}

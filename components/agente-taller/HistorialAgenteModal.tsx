@@ -9,12 +9,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Clock, Database, MessageSquare, Plus, ShieldCheck, X } from 'lucide-react-native';
+import { Clock, Database, MessageSquare, Plus, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react-native';
 import agenteIaService from '@/services/agenteIaService';
 import { AGENTE } from '@/design-system/tokens/agente';
 import { COLORS } from '@/app/design-system/tokens';
 import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
-import type { AccionLogItem, HiloResumenItem } from '@/utils/agenteTaller/tipos';
+import type { AccionLogItem, AprendizajeAgenteItem, HiloResumenItem } from '@/utils/agenteTaller/tipos';
 
 const FF = TYPOGRAPHY.fontFamily;
 const I = COLORS.institutional;
@@ -53,26 +53,38 @@ export const HistorialAgenteModal = React.memo(function HistorialAgenteModal({
   onNuevaConversacion,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState<'hilos' | 'acciones'>('hilos');
+  const [tab, setTab] = useState<'hilos' | 'acciones' | 'aprendizajes'>('hilos');
   const [cargando, setCargando] = useState(false);
   const [hilos, setHilos] = useState<HiloResumenItem[]>([]);
   const [acciones, setAcciones] = useState<AccionLogItem[]>([]);
+  const [aprendizajes, setAprendizajes] = useState<AprendizajeAgenteItem[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
     setCargando(true);
     setError(null);
     try {
-      const [h, a] = await Promise.all([
+      const [h, a, ap] = await Promise.all([
         agenteIaService.listarHilosDueno(),
         agenteIaService.listarAccionesDueno(),
+        agenteIaService.listarAprendizajesDueno().catch(() => []),
       ]);
       setHilos(Array.isArray(h) ? h : []);
       setAcciones(Array.isArray(a) ? a : []);
+      setAprendizajes(Array.isArray(ap) ? ap : []);
     } catch {
       setError('No pude cargar los registros del agente. Intenta de nuevo.');
     } finally {
       setCargando(false);
+    }
+  }, []);
+
+  const eliminarAprendizaje = useCallback(async (id: number) => {
+    try {
+      await agenteIaService.eliminarAprendizajeDueno(id);
+      setAprendizajes((prev) => prev.filter((item) => item.id !== id));
+    } catch {
+      setError('No pude eliminar ese aprendizaje.');
     }
   }, []);
 
@@ -115,7 +127,7 @@ export const HistorialAgenteModal = React.memo(function HistorialAgenteModal({
             >
               <MessageSquare size={15} color={tab === 'hilos' ? marca : tenue} />
               <Text style={[s.tabTexto, { color: tab === 'hilos' ? marca : tenue }]}>
-                Conversaciones ({hilos.length})
+                Hilos ({hilos.length})
               </Text>
             </Pressable>
             <Pressable
@@ -123,9 +135,19 @@ export const HistorialAgenteModal = React.memo(function HistorialAgenteModal({
               style={[s.tab, tab === 'acciones' && { borderBottomColor: marca, borderBottomWidth: 2 }]}
               accessibilityRole="tab"
             >
-              <Database size={15} color={tab === 'acciones' ? marca : tenue} />
-              <Text style={[s.tabTexto, { color: tab === 'acciones' ? marca : tenue }]}>
-                Acciones en BD ({acciones.length})
+              <Database size={14} color={tab === 'acciones' ? marca : tenue} />
+              <Text style={[s.tabTexto, { color: tab === 'acciones' ? marca : tenue }]} numberOfLines={1}>
+                Acciones ({acciones.length})
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setTab('aprendizajes')}
+              style={[s.tab, tab === 'aprendizajes' && { borderBottomColor: marca, borderBottomWidth: 2 }]}
+              accessibilityRole="tab"
+            >
+              <Sparkles size={14} color={tab === 'aprendizajes' ? marca : tenue} />
+              <Text style={[s.tabTexto, { color: tab === 'aprendizajes' ? marca : tenue }]} numberOfLines={1}>
+                Aprendizajes ({aprendizajes.length})
               </Text>
             </Pressable>
           </View>
@@ -205,6 +227,48 @@ export const HistorialAgenteModal = React.memo(function HistorialAgenteModal({
                     );
                   })
                 )
+              ) : tab === 'aprendizajes' ? (
+                aprendizajes.length === 0 ? (
+                  <View style={s.centro}>
+                    <Sparkles size={22} color={tenue} />
+                    <Text style={[s.vacioTexto, { color: tenue }]}>
+                      Todavía no hay procedimientos aprendidos para este taller.
+                    </Text>
+                  </View>
+                ) : (
+                  aprendizajes.map((ap) => (
+                    <View key={ap.id} style={[s.itemCard, { backgroundColor: card, borderColor: borde }]}>
+                      <View style={s.filaTop}>
+                        <Text style={[s.itemTitulo, { color: tinta }]}>{ap.nombre}</Text>
+                        <Pressable
+                          onPress={() => {
+                            void eliminarAprendizaje(ap.id);
+                          }}
+                          style={s.borrarBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Eliminar aprendizaje ${ap.nombre}`}
+                        >
+                          <Trash2 size={16} color={tenue} />
+                        </Pressable>
+                      </View>
+                      {ap.descripcion ? (
+                        <Text style={[s.extracto, { color: tenue }]} numberOfLines={2}>
+                          {ap.descripcion}
+                        </Text>
+                      ) : null}
+                      <View style={s.chipsRow}>
+                        {(ap.agentes_usados ?? []).map((ag) => (
+                          <View key={`${ap.id}-${ag}`} style={[s.verifPill, { backgroundColor: verdeBg }]}>
+                            <Text style={[s.verifTexto, { color: verde }]}>{ag}</Text>
+                          </View>
+                        ))}
+                      </View>
+                      <Text style={[s.metaTag, { color: tenue }]}>
+                        Usado {ap.veces_usado} {ap.veces_usado === 1 ? 'vez' : 'veces'} · {(ap.herramientas_usadas ?? []).slice(0, 3).join(', ')}
+                      </Text>
+                    </View>
+                  ))
+                )
               ) : acciones.length === 0 ? (
                 <View style={s.centro}>
                   <Database size={22} color={tenue} />
@@ -265,7 +329,7 @@ const s = StyleSheet.create({
     gap: 6,
     paddingVertical: 10,
   },
-  tabTexto: { fontFamily: FF.sansSemiBold, fontSize: 13 },
+  tabTexto: { fontFamily: FF.sansSemiBold, fontSize: 12, flexShrink: 1 },
   nuevaWrap: { paddingHorizontal: 16, paddingTop: 12 },
   nuevaBtn: {
     minHeight: 44,
@@ -291,4 +355,6 @@ const s = StyleSheet.create({
   metaTag: { fontFamily: FF.sansMedium, fontSize: 11 },
   verifPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   verifTexto: { fontFamily: FF.sansSemiBold, fontSize: 11 },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
+  borrarBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10, marginTop: -8 },
 });
