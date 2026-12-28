@@ -38,6 +38,7 @@ export async function preguntar(
   texto: string,
   historial: Historial,
   confirmar?: string,
+  runId?: string,
 ): Promise<Respuesta> {
   try {
     const r = await agenteIaService.consultarDueno({
@@ -46,6 +47,7 @@ export async function preguntar(
       historial,
       modo: 'razonamiento',
       confirmar,
+      ...(runId ? { run_id: runId } : {}),
     });
     sesion.razona = true;
     if (r.hilo_id) sesion.hiloId = r.hilo_id;
@@ -80,9 +82,22 @@ export async function preguntar(
       titulo: r.titulo && r.titulo !== 'Agente del taller' ? r.titulo : undefined,
       texto: r.resumen || r.error || 'El agente no devolvió respuesta.',
       filas: permiso ? [] : filas.map((f) => ({ titulo: f.titulo, detalle: f.detalle, meta: f.meta })),
-      bloquesUi: Array.isArray(r.bloques_ui) ? r.bloques_ui : undefined,
+      bloquesUi: (() => {
+        const base = Array.isArray(r.bloques_ui) ? [...r.bloques_ui] : [];
+        if (r.cotizacion && !base.some((b) => b.tipo === 'cotizacion_desglose')) {
+          base.unshift(r.cotizacion);
+        }
+        return base.length ? base : undefined;
+      })(),
       comprobante: r.comprobante || undefined,
       orquestacion: r.orquestacion || undefined,
+      cotizacion: r.cotizacion || undefined,
+      preguntasAclaratorias: Array.isArray(r.preguntas_aclaratorias) && r.preguntas_aclaratorias.length
+        ? r.preguntas_aclaratorias
+        : undefined,
+      pasosRazonamiento: Array.isArray(r.pasos_razonamiento) && r.pasos_razonamiento.length
+        ? r.pasos_razonamiento
+        : undefined,
       pasos,
       siguiente: r.siguiente || undefined,
       opciones: r.ok === false

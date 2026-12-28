@@ -1,4 +1,4 @@
-import type { AccionLogItem, AprendizajeAgenteItem, BloqueOrquestacion, BloqueUi, ComprobanteAccion, HiloResumenItem } from '@/utils/agenteTaller/tipos';
+import type { AccionLogItem, AprendizajeAgenteItem, BloqueCotizacionDesglose, BloqueOrquestacion, BloqueUi, ComprobanteAccion, HiloResumenItem, PasoProgresoVivo, PreguntaAclaratoria, ProgresoAgenteVivo } from '@/utils/agenteTaller/tipos';
 import { Platform } from 'react-native';
 import type { AxiosProgressEvent } from 'axios';
 import api from './api';
@@ -244,6 +244,7 @@ const agenteIaService = {
     /** El servidor razona con herramientas y no escribe sin confirmación. */
     modo?: 'razonamiento';
     confirmar?: string;
+    run_id?: string;
   }): Promise<{
     ok: boolean;
     motor?: string;
@@ -284,10 +285,22 @@ const agenteIaService = {
     bloques_ui?: BloqueUi[];
     comprobante?: ComprobanteAccion | null;
     orquestacion?: BloqueOrquestacion | null;
+    cotizacion?: BloqueCotizacionDesglose | null;
+    preguntas_aclaratorias?: PreguntaAclaratoria[];
+    pasos_razonamiento?: PasoProgresoVivo[];
+    traza_fases?: string[];
     error?: string;
   }> {
     // Razonar en varios pasos y buscar precios toma más que una consulta normal.
     const { data } = await api.post('/agente-ia/dueno/', payload, payload.modo ? { timeout: 180_000 } : undefined);
+    return data;
+  },
+
+  async obtenerProgresoDueno(runId: string): Promise<ProgresoAgenteVivo> {
+    const { data } = await api.get('/agente-ia/dueno/progreso/', {
+      params: { run_id: runId },
+      timeout: 8_000,
+    });
     return data;
   },
 

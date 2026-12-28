@@ -12,10 +12,19 @@ export function busquedaWebPendiente(
 }
 
 export function esBorradorGeneradoPorAgente(
-  c?: { metadata?: { origen?: string } } | null,
+  c?: { metadata?: { origen?: string; creada_por_agente_dueno?: boolean; origen_chat_dueno?: boolean } } | null,
 ): boolean {
-  const origen = (c?.metadata?.origen || '').trim();
-  return origen === 'agente_ia' || origen === 'catalogo_taller' || origen === 'plantilla_auto';
+  const meta = c?.metadata;
+  if (meta?.creada_por_agente_dueno === true || meta?.origen_chat_dueno === true) {
+    return true;
+  }
+  const origen = (meta?.origen || '').trim();
+  return (
+    origen === 'agente_ia' ||
+    origen === 'agente_dueno' ||
+    origen === 'catalogo_taller' ||
+    origen === 'plantilla_auto'
+  );
 }
 
 export function precioUnitarioEfectivo(
@@ -106,6 +115,9 @@ export async function esperarPreciosYReintentarSiFaltan(
     shouldStop?: () => boolean;
   },
 ): Promise<CotizacionCanal> {
+  if (esBorradorGeneradoPorAgente(cot)) {
+    return hidratarPreciosCotizacion(cot);
+  }
   const { default: cotizacionCanalService } = await import('@/services/cotizacionCanalService');
   let lista = cot;
   const onTick = opts?.onTick;
