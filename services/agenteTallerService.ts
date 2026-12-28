@@ -2,7 +2,7 @@
 import agenteIaService from '@/services/agenteIaService';
 import cotizacionCanalService from '@/services/cotizacionCanalService';
 import { filasBorrador } from '@/utils/asistenteTaller/agenteConsulta';
-import type { Respuesta } from '@/utils/agenteTaller/tipos';
+import type { Respuesta, Turno } from '@/utils/agenteTaller/tipos';
 
 export type Sesion = {
   hiloId: number | null;
@@ -80,6 +80,8 @@ export async function preguntar(
       titulo: r.titulo && r.titulo !== 'Agente del taller' ? r.titulo : undefined,
       texto: r.resumen || r.error || 'El agente no devolvió respuesta.',
       filas: permiso ? [] : filas.map((f) => ({ titulo: f.titulo, detalle: f.detalle, meta: f.meta })),
+      bloquesUi: Array.isArray(r.bloques_ui) ? r.bloques_ui : undefined,
+      comprobante: r.comprobante || undefined,
       pasos,
       siguiente: r.siguiente || undefined,
       opciones: r.ok === false
@@ -110,4 +112,42 @@ export async function preguntar(
       opciones: confirmar ? undefined : [{ etiqueta: 'Reintentar', envia: texto }],
     };
   }
+}
+
+export async function cargarHilo(sesion: Sesion, hiloId: number): Promise<Turno[]> {
+  const detalle = await agenteIaService.obtenerHiloDueno(hiloId);
+  sesion.hiloId = detalle.id;
+  sesion.razona = true;
+  const turnos: Turno[] = [];
+  let actual: Turno | null = null;
+  for (const m of detalle.mensajes ?? []) {
+    if (m.rol === 'dueno') {
+      actual = { id: `h-${m.id}`, pedido: m.texto };
+      turnos.push(actual);
+    } else {
+      const v = m.vista ?? {};
+      const resp: Respuesta = {
+        titulo: v.titulo && v.titulo !== 'Agente del taller' ? v.titulo : undefined,
+        texto: v.resumen || m.texto,
+        filas: (v.filas ?? []).map((f) => ({ titulo: f.titulo, detalle: f.detalle, meta: f.meta })),
+        bloquesUi: Array.isArray(v.bloques_ui) ? v.bloques_ui : undefined,
+        comprobante: v.comprobante || undefined,
+        pasos: Array.from(new Set((v.pasos ?? []).map((p) => p.texto).filter(Boolean))),
+        siguiente: v.siguiente || undefined,
+        linkPublico: v.link_publico || undefined,
+        pdfUrl: v.pdf_url || undefined,
+        documentoUrl: v.documento_url || undefined,
+        enlace: v.enlace?.cotizacion_id
+          ? { etiqueta: 'Abrir cotización', ruta: `/cotizacion-canal/${v.enlace.cotizacion_id}` }
+          : undefined,
+      };
+      if (actual && !actual.respuesta) {
+        actual.respuesta = resp;
+      } else {
+        turnos.push({ id: `h-${m.id}`, pedido: '', respuesta: resp });
+      }
+      actual = null;
+    }
+  }
+  return turnos;
 }

@@ -6,7 +6,7 @@ import type { Turno } from '@/utils/agenteTaller/tipos';
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('lucide-react-native', () => {
   const { View } = require('react-native');
-  return { Check: View, CheckCircle2: View, ExternalLink: View, FileText: View, ShieldAlert: View };
+  return new Proxy({}, { get: () => View });
 });
 jest.mock('@/design-system/motion/AnimatedPressable', () => {
   const { Pressable } = require('react-native');

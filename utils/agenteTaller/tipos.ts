@@ -1,5 +1,133 @@
 export type Fila = { titulo: string; detalle?: string; meta?: string };
 
+export type ComprobanteCambio = { campo: string; antes: string; despues: string };
+
+export type ComprobanteAccion = {
+  tipo: 'comprobante';
+  id?: number;
+  tipo_accion: string;
+  entidad: string;
+  entidad_id: string;
+  titulo: string;
+  resumen: string;
+  verificado_en_bd: boolean;
+  evidencia?: string;
+  cambios?: ComprobanteCambio[];
+  creado_en?: string;
+};
+
+export type BloqueServiciosAgrupados = {
+  tipo: 'servicios_agrupados';
+  titulo: string;
+  total: number;
+  activos: number;
+  pausados: number;
+  categorias: Array<{
+    nombre: string;
+    cantidad: number;
+    items: Array<{
+      id?: number | string;
+      nombre: string;
+      estado: string;
+      activo: boolean;
+      precio_clp: string;
+      mano_obra_clp?: string;
+      repuestos_clp?: string;
+      marcas_modelos?: string;
+    }>;
+  }>;
+};
+
+export type BloqueCotizaciones = {
+  tipo: 'cotizaciones';
+  titulo: string;
+  total: number;
+  items: Array<{
+    id?: number | string;
+    folio: string;
+    cliente: string;
+    telefono?: string;
+    vehiculo?: string;
+    patente?: string;
+    servicio: string;
+    total_clp: string;
+    estado: string;
+    fecha?: string;
+    url_publica?: string;
+  }>;
+};
+
+export type BloqueClientes = {
+  tipo: 'clientes';
+  titulo: string;
+  total: number;
+  items: Array<{
+    id?: number | string;
+    nombre: string;
+    telefono?: string;
+    correo?: string;
+    patentes?: string[];
+    canal?: string;
+    fuentes?: string[];
+  }>;
+};
+
+export type BloqueAgenda = {
+  tipo: 'agenda';
+  titulo: string;
+  total: number;
+  items: Array<{
+    id: string;
+    titulo: string;
+    detalle?: string;
+    meta?: string;
+  }>;
+};
+
+export type BloqueResumenKpis = {
+  tipo: 'resumen_kpis';
+  titulo: string;
+  kpis: Array<{
+    etiqueta: string;
+    valor: string;
+    tono?: 'positivo' | 'neutro' | 'marca';
+  }>;
+};
+
+export type BloqueUi =
+  | BloqueServiciosAgrupados
+  | BloqueCotizaciones
+  | BloqueClientes
+  | BloqueAgenda
+  | BloqueResumenKpis
+  | ComprobanteAccion;
+
+export type HiloResumenItem = {
+  id: number;
+  titulo: string;
+  creado_en?: string;
+  actualizado_en: string;
+  cantidad_mensajes?: number;
+  cantidad_acciones?: number;
+  ultimo_extracto?: string;
+};
+
+export type AccionLogItem = {
+  id: number;
+  hilo_id?: number | null;
+  hilo_titulo?: string;
+  tipo_accion: string;
+  entidad: string;
+  entidad_id: string;
+  titulo: string;
+  resumen: string;
+  antes?: Record<string, unknown>;
+  despues?: Record<string, unknown>;
+  verificado_en_bd: boolean;
+  evidencia_verificacion?: string;
+  creado_en: string;
+};
+
 export type PermisoPropuesta = {
   tipo: 'servicio' | 'mensaje' | 'caso';
   titulo: string;
@@ -16,6 +144,10 @@ export type Respuesta = {
   texto: string;
   titulo?: string;
   filas?: Fila[];
+  /** Bloques estructurados de UI (cards) generados desde datos reales en BD. */
+  bloquesUi?: BloqueUi[];
+  /** Comprobante verificado en BD tras ejecutar una mutación. */
+  comprobante?: ComprobanteAccion;
   /** Lo que el agente consultó o comprobó, según informa el servidor. */
   pasos?: string[];
   siguiente?: string;

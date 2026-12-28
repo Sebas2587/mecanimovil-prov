@@ -1,3 +1,4 @@
+import type { AccionLogItem, BloqueUi, ComprobanteAccion, HiloResumenItem } from '@/utils/agenteTaller/tipos';
 import { Platform } from 'react-native';
 import type { AxiosProgressEvent } from 'axios';
 import api from './api';
@@ -280,6 +281,8 @@ const agenteIaService = {
     } | null;
     pasos?: Array<{ texto: string; estado: 'hecho' | 'ahora' }>;
     siguiente?: string;
+    bloques_ui?: BloqueUi[];
+    comprobante?: ComprobanteAccion | null;
     error?: string;
   }> {
     // Razonar en varios pasos y buscar precios toma más que una consulta normal.
@@ -292,23 +295,36 @@ const agenteIaService = {
     return data;
   },
 
-  async listarHilosDueno(): Promise<Array<{ id: number; titulo: string; actualizado_en: string }>> {
+  async listarHilosDueno(): Promise<HiloResumenItem[]> {
     const { data } = await api.get('/agente-ia/dueno/hilos/');
+    return data;
+  },
+
+  async crearHiloDueno(titulo?: string): Promise<HiloResumenItem> {
+    const { data } = await api.post('/agente-ia/dueno/hilos/', titulo ? { titulo } : {});
     return data;
   },
 
   async obtenerHiloDueno(hiloId: number): Promise<{
     id: number;
     titulo: string;
+    creado_en?: string;
+    actualizado_en?: string;
     mensajes: Array<{
       id: number;
       rol: 'dueno' | 'agente';
       texto: string;
+      creado_en?: string;
       vista?: {
         titulo?: string;
         resumen?: string;
         filas?: Array<{ id: string; titulo: string; detalle: string; meta: string }>;
+        bloques_ui?: BloqueUi[];
+        comprobante?: ComprobanteAccion | null;
         confirmacion?: { etiqueta: string; tipo: 'accion' | 'whatsapp' } | null;
+        link_publico?: string | null;
+        pdf_url?: string | null;
+        documento_url?: string | null;
         enlace?: {
           url?: string;
           cotizacion_id: number;
@@ -321,8 +337,14 @@ const agenteIaService = {
         siguiente?: string;
       };
     }>;
+    acciones?: AccionLogItem[];
   }> {
     const { data } = await api.get(`/agente-ia/dueno/hilos/${hiloId}/`);
+    return data;
+  },
+
+  async listarAccionesDueno(params?: { entidad?: string; hilo_id?: number }): Promise<AccionLogItem[]> {
+    const { data } = await api.get('/agente-ia/dueno/acciones/', { params });
     return data;
   },
 };

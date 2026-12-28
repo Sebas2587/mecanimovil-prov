@@ -7,6 +7,8 @@ import { Transicion } from '@/design-system/motion/Transicion';
 import { AGENTE } from '@/design-system/tokens/agente';
 import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
 import { abrirUrlExterna, abrirWhatsapp } from '@/utils/agenteTaller/abrirExterno';
+import { BloquesUiAgente } from '@/components/agente-taller/BloquesUiAgente';
+import { TextoEnriquecido } from '@/components/agente-taller/TextoEnriquecido';
 import type { Turno } from '@/utils/agenteTaller/tipos';
 
 type Props = {
@@ -25,7 +27,7 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
     r?.titulo &&
       !permiso &&
       !r?.confirmacion &&
-      /creado|actualizado|en línea|pausado|enviado|agendada|aceptada|anotado/i.test(r.titulo),
+      /creado|actualizado|eliminad|anulad|cancelad|en línea|pausado|enviado|agendada|aceptada|anotado|verificad/i.test(r.titulo),
   );
 
   return (
@@ -71,9 +73,7 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
                   <Text style={s.docChipTexto}>Incluye cotización con link público y PDF</Text>
                 </View>
               ) : null}
-              <Text style={s.texto} accessibilityLiveRegion="polite">
-                {r.texto}
-              </Text>
+              <TextoEnriquecido texto={r.texto} oscuro />
               {permiso.detalles.length ? (
                 <View style={s.permisoDetalles}>
                   {permiso.detalles.map((fila, i) => (
@@ -124,9 +124,8 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
                   <Text style={s.titulo}>{r.titulo}</Text>
                 </View>
               ) : null}
-              <Text style={s.texto} accessibilityLiveRegion="polite">
-                {r.texto}
-              </Text>
+              <TextoEnriquecido texto={r.texto} oscuro />
+              <BloquesUiAgente bloques={r.bloquesUi} comprobante={r.comprobante} oscuro />
               {r.filas?.length ? (
                 <View style={s.tarjeta}>
                   {r.filas.map((fila, i) => (
