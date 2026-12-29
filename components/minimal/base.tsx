@@ -22,6 +22,7 @@ export function TextoMinimal({
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
   accessibilityRole?: 'header' | 'text';
+  testID?: string;
 }) {
   const inter = useContext(FuenteMinimalContext);
   return (
