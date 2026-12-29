@@ -36,6 +36,7 @@ import {
   type VehiculoPatenteState,
   VEHICULO_PATENTE_VACIO,
 } from '@/components/chats/VehiculoPatenteSection';
+import { PatentePasoMinimal } from '@/components/minimal/PatentePasoMinimal';
 import { nombreContactoAgendable } from '@/utils/nombreContactoAgendable';
 import type { ChannelSlug } from '@/utils/channelVisuals';
 import { channelRespondLabel } from '@/components/chats/ChannelBadge';
@@ -126,6 +127,8 @@ type Props = {
   channelDisconnectedReason?: string | null;
   /** Ventana de 24 h cerrada (WhatsApp / IG / Messenger). No bloquea cotizar. */
   channelWindowClosedReason?: string | null;
+  /** Bloque 2 minimalista: abre primero el paso de lectura de patente en estilo oscuro. */
+  pasoPatenteMinimal?: boolean;
 };
 
 export function CotizacionLibreModal({
@@ -138,6 +141,7 @@ export function CotizacionLibreModal({
   contactPhone = null,
   channelDisconnectedReason = null,
   channelWindowClosedReason = null,
+  pasoPatenteMinimal = false,
 }: Props) {
   const insets = useSafeAreaInsets();
   const webViewport = useWebVisualViewport();
@@ -151,6 +155,9 @@ export function CotizacionLibreModal({
   const [clienteNombre, setClienteNombre] = useState('');
   const [clienteTelefono, setClienteTelefono] = useState('');
 
+  const [pasoActual, setPasoActual] = useState<'patente' | 'formulario'>(
+    pasoPatenteMinimal ? 'patente' : 'formulario',
+  );
   const [vehiculo, setVehiculo] = useState<VehiculoPatenteState>(VEHICULO_PATENTE_VACIO);
   const [patenteDesdeChat, setPatenteDesdeChat] = useState<{ patente: string; nonce: number } | null>(null);
   const [servicioNombre, setServicioNombre] = useState('');
@@ -246,6 +253,7 @@ export function CotizacionLibreModal({
   }, [plantillasVehiculo, servicioNombre]);
 
   const resetForm = useCallback(() => {
+    setPasoActual(pasoPatenteMinimal ? 'patente' : 'formulario');
     setClienteModo(conversationIdProp ? 'mensajes' : 'manual');
     setContactoSeleccionado(null);
     setClienteNombre('');
@@ -266,7 +274,7 @@ export function CotizacionLibreModal({
     setCotizacion(null);
     setShareUrl(null);
     setPreviewVisible(false);
-  }, [conversationIdProp]);
+  }, [conversationIdProp, pasoPatenteMinimal]);
 
   useEffect(() => {
     if (!visible) {
@@ -795,6 +803,15 @@ export function CotizacionLibreModal({
       statusBarTranslucent
       onRequestClose={handleClose}
     >
+      {pasoPatenteMinimal && pasoActual === 'patente' && !cotizacion && faseIa === 'idle' ? (
+        <PatentePasoMinimal
+          value={vehiculo}
+          onChange={setVehiculo}
+          onCerrar={handleClose}
+          onContinuar={() => setPasoActual('formulario')}
+          onCuotaError={(mensaje) => setUpsellCuota({ visible: true, mensaje })}
+        />
+      ) : (
       <View style={styles.overlay} pointerEvents="box-none">
         <Pressable
           style={[StyleSheet.absoluteFill, styles.scrimHit]}
@@ -1127,6 +1144,7 @@ export function CotizacionLibreModal({
         </KeyboardAvoidingView>
         </View>
       </View>
+      )}
       <VistaPreviaCotizacionClienteModal
         visible={previewVisible}
         cotizacionId={cotizacion?.id}

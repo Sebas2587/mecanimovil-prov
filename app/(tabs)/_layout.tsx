@@ -275,6 +275,7 @@ export default function TabLayout() {
     {!esMecanicoEquipo ? (
       <CotizacionLibreModal
         visible={nuevaCotizacionAbierta}
+        pasoPatenteMinimal
         onClose={() => setNuevaCotizacionAbierta(false)}
         onEnviada={() => {
           setNuevaCotizacionAbierta(false);
