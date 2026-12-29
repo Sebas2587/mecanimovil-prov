@@ -1,4 +1,6 @@
-import type { AccionLogItem, AprendizajeAgenteItem, BloqueCotizacionDesglose, BloqueOrquestacion, BloqueUi, ComprobanteAccion, HiloResumenItem, PasoProgresoVivo, PreguntaAclaratoria, ProgresoAgenteVivo } from '@/utils/agenteTaller/tipos';
+import type {
+  TareaAgenteDetalle,
+  TareaAgenteResumen, AccionLogItem, AprendizajeAgenteItem, BloqueCotizacionDesglose, BloqueOrquestacion, BloqueUi, ComprobanteAccion, HiloResumenItem, PasoProgresoVivo, PreguntaAclaratoria, ProgresoAgenteVivo } from '@/utils/agenteTaller/tipos';
 import { Platform } from 'react-native';
 import type { AxiosProgressEvent } from 'axios';
 import api from './api';
@@ -289,6 +291,7 @@ const agenteIaService = {
     preguntas_aclaratorias?: PreguntaAclaratoria[];
     pasos_razonamiento?: PasoProgresoVivo[];
     traza_fases?: string[];
+    tarea?: TareaAgenteResumen | null;
     error?: string;
   }> {
     // Razonar en varios pasos y buscar precios toma más que una consulta normal.
@@ -300,6 +303,25 @@ const agenteIaService = {
     const { data } = await api.get('/agente-ia/dueno/progreso/', {
       params: { run_id: runId },
       timeout: 8_000,
+    });
+    return data;
+  },
+
+  async listarTareasDueno(params?: {
+    hilo_id?: number;
+    estado?: string;
+    limit?: number;
+  }): Promise<{ tareas: TareaAgenteResumen[]; activas_count: number; total: number }> {
+    const { data } = await api.get('/agente-ia/dueno/tareas/', {
+      params,
+      timeout: 12_000,
+    });
+    return data;
+  },
+
+  async obtenerTareaDueno(tareaId: number): Promise<TareaAgenteDetalle> {
+    const { data } = await api.get(`/agente-ia/dueno/tareas/${tareaId}/`, {
+      timeout: 12_000,
     });
     return data;
   },
@@ -335,7 +357,10 @@ const agenteIaService = {
         filas?: Array<{ id: string; titulo: string; detalle: string; meta: string }>;
         bloques_ui?: BloqueUi[];
         comprobante?: ComprobanteAccion | null;
-    orquestacion?: BloqueOrquestacion | null;
+        orquestacion?: BloqueOrquestacion | null;
+        tarea?: TareaAgenteResumen | null;
+        preguntas_aclaratorias?: PreguntaAclaratoria[];
+        pasos_razonamiento?: PasoProgresoVivo[];
         confirmacion?: { etiqueta: string; tipo: 'accion' | 'whatsapp' } | null;
         link_publico?: string | null;
         pdf_url?: string | null;

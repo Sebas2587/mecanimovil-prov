@@ -44,6 +44,8 @@ describe('TurnoVista — tarjeta de permiso v2 y pasos reales', () => {
 
     const vista = await render(<TurnoVista turno={turno} activo onElegir={onElegir} />);
 
+    expect(vista.queryByText('Consulté y clasifiqué los servicios del taller')).toBeNull();
+    await fireEvent.press(vista.getByLabelText('2 pasos'));
     expect(vista.getByText('Consulté y clasifiqué los servicios del taller')).toBeTruthy();
     expect(vista.getByText('Permiso requerido')).toBeTruthy();
     expect(vista.getByText('Catálogo del taller')).toBeTruthy();

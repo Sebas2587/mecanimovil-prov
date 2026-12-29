@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Check, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText, ShieldAlert, Sparkles } from 'lucide-react-native';
+import { Check, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText, RefreshCw, ShieldAlert, XCircle } from 'lucide-react-native';
 import { AnimatedPressable } from '@/design-system/motion/AnimatedPressable';
 import { Transicion } from '@/design-system/motion/Transicion';
 import { AGENTE } from '@/design-system/tokens/agente';
@@ -9,7 +9,8 @@ import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
 import { abrirUrlExterna, abrirWhatsapp } from '@/utils/agenteTaller/abrirExterno';
 import { BloquesUiAgente } from '@/components/agente-taller/BloquesUiAgente';
 import { TextoEnriquecido } from '@/components/agente-taller/TextoEnriquecido';
-import type { PasoProgresoVivo, ProgresoAgenteVivo, Turno } from '@/utils/agenteTaller/tipos';
+import { duracionRespuesta, etapaNatural, etapasRealizadas, formatoDuracion, textoCorto } from '@/utils/agenteTaller/progresoNatural';
+import type { ProgresoAgenteVivo, Respuesta, TareaAgenteResumen, Turno } from '@/utils/agenteTaller/tipos';
 
 type Props = {
   turno: Turno;
@@ -20,77 +21,69 @@ type Props = {
 
 const FF = TYPOGRAPHY.fontFamily;
 
-function PanelRazonamientoVivo({ progreso }: { progreso?: ProgresoAgenteVivo }) {
-  const fase = progreso?.fase_actual || 'Razonando y consultando el taller';
-  const porcentaje = Math.max(10, Math.min(98, progreso?.porcentaje ?? 18));
-  const pasos: PasoProgresoVivo[] = progreso?.pasos?.length
-    ? progreso.pasos
-    : [{ id: 'inicio', texto: fase, estado: 'ahora' }];
+function LineaProgreso({ progreso }: { progreso?: ProgresoAgenteVivo }) {
+  const fase = `${etapaNatural(progreso?.fase_actual)}…`;
+  const brillo = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const nativo = Platform.OS !== 'web';
+    const animacion = Animated.loop(
+      Animated.sequence([
+        Animated.timing(brillo, { toValue: 0.5, duration: 900, useNativeDriver: nativo }),
+        Animated.timing(brillo, { toValue: 1, duration: 900, useNativeDriver: nativo }),
+      ]),
+    );
+    animacion.start();
+    return () => animacion.stop();
+  }, [brillo]);
 
   return (
     <View
-      style={s.vivoCard}
+      style={s.progresoLinea}
       accessibilityLiveRegion="polite"
       accessibilityLabel={`Agente trabajando: ${fase}`}
       testID="agente-razonamiento-vivo"
     >
-      <View style={s.vivoHeader}>
-        <View style={s.vivoTituloRow}>
-          <ActivityIndicator size="small" color={AGENTE.marca} />
-          <Sparkles size={14} color={AGENTE.marca} />
-          <Text style={s.vivoTitulo} numberOfLines={2}>
-            {fase}
-          </Text>
-        </View>
-        <Text style={s.vivoPct}>{porcentaje}%</Text>
-      </View>
-      <View style={s.vivoTrack}>
-        <View style={[s.vivoFill, { width: `${porcentaje}%` }]} />
-      </View>
-      <View style={s.vivoPasos}>
-        {pasos.slice(-5).map((p, idx) => (
-          <View key={p.id || `vp-${idx}`} style={s.paso}>
-            {p.estado === 'hecho' ? (
-              <Check size={12} color="#34D399" />
-            ) : (
-              <View style={s.vivoDot} />
-            )}
-            <Text style={[s.pasoTexto, p.estado === 'ahora' && s.vivoPasoActivo]} numberOfLines={2}>
-              {p.texto}
-            </Text>
-          </View>
-        ))}
-      </View>
+      <ActivityIndicator size="small" color={AGENTE.marca} style={s.progresoSpinner} />
+      <Animated.Text style={[s.progresoTexto, { opacity: brillo }]} numberOfLines={1} ellipsizeMode="tail">
+        {fase}
+      </Animated.Text>
     </View>
   );
 }
 
-function PasosResumenColapsable({ pasos }: { pasos: string[] }) {
-  const [abierto, setAbierto] = useState(true);
-  if (!pasos.length) return null;
+function ResumenTrabajo({ respuesta }: { respuesta: Respuesta }) {
+  const [abierto, setAbierto] = useState(false);
+  const etapas = etapasRealizadas(respuesta);
+  const duracion = duracionRespuesta(respuesta);
+  if (!etapas.length && duracion === null) return null;
+
+  const partes: string[] = [];
+  if (duracion !== null) partes.push(`Trabajó ${formatoDuracion(duracion)}`);
+  if (etapas.length) partes.push(`${etapas.length} ${etapas.length === 1 ? 'paso' : 'pasos'}`);
+  const etiqueta = partes.join(' · ');
+
   return (
-    <View style={s.pasosResumenBox}>
+    <View style={s.resumenTrabajo} testID="agente-resumen-trabajo">
       <Pressable
         onPress={() => setAbierto((v) => !v)}
-        style={s.pasosResumenHeader}
+        disabled={!etapas.length}
+        style={s.resumenTrabajoBoton}
         accessibilityRole="button"
         accessibilityState={{ expanded: abierto }}
-        accessibilityLabel={`Qué hizo el agente: ${pasos.length} pasos`}
+        accessibilityLabel={etiqueta}
       >
-        <View style={s.pasosResumenLeft}>
-          <Sparkles size={13} color={AGENTE.marca} />
-          <Text style={s.pasosResumenTitulo}>
-            Qué hizo el agente ({pasos.length} {pasos.length === 1 ? 'paso' : 'pasos'})
-          </Text>
-        </View>
-        {abierto ? <ChevronUp size={15} color={AGENTE.tenue} /> : <ChevronDown size={15} color={AGENTE.tenue} />}
+        <Text style={s.resumenTrabajoTexto} numberOfLines={1}>{etiqueta}</Text>
+        {etapas.length ? (
+          abierto ? <ChevronUp size={14} color={AGENTE.tenue} /> : <ChevronDown size={14} color={AGENTE.tenue} />
+        ) : null}
       </Pressable>
-      {abierto ? (
-        <View style={s.pasosBloque} accessibilityLabel="Pasos ejecutados por el agente">
-          {pasos.map((paso, idx) => (
-            <View key={`${paso}-${idx}`} style={s.paso}>
-              <Check size={12} color="#34D399" />
-              <Text style={s.pasoTexto}>{paso}</Text>
+      {abierto && etapas.length ? (
+        <View style={s.etapasLista} accessibilityLabel="Pasos ejecutados por el agente" testID="agente-etapas-realizadas">
+          {etapas.map((e, idx) => (
+            <View key={`${e.texto}-${idx}`} style={s.paso}>
+              {e.error ? <XCircle size={13} color="#d93049" /> : <Check size={13} color="#0d9f6e" />}
+              <Text style={s.pasoTexto} numberOfLines={1} ellipsizeMode="tail">{e.texto}</Text>
             </View>
           ))}
         </View>
@@ -99,9 +92,71 @@ function PasosResumenColapsable({ pasos }: { pasos: string[] }) {
   );
 }
 
+function AvisoCierre({
+  tarea,
+  pedido,
+  activo,
+  onReintentar,
+}: {
+  tarea: TareaAgenteResumen;
+  pedido: string;
+  activo: boolean;
+  onReintentar: (texto: string) => void;
+}) {
+  const motivo = textoCorto(tarea.motivo_cierre || '');
+  if (tarea.estado === 'fallida') {
+    const puedeReintentar = activo && Boolean(pedido) && tarea.titulo !== 'Confirmación sin respuesta';
+    return (
+      <View style={s.avisoCierre} testID="agente-estado-tarea-fallida">
+        <Text style={[s.avisoTexto, { color: '#d93049' }]}>
+          {motivo ? `Falló: ${motivo}` : 'No pude completar la tarea.'}
+        </Text>
+        {puedeReintentar ? (
+          <Pressable
+            onPress={() => onReintentar(pedido)}
+            style={s.reintentarBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Reintentar"
+          >
+            <RefreshCw size={14} color="#d93049" />
+            <Text style={s.reintentarBtnTexto}>Reintentar</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  }
+  if (tarea.estado === 'parcial') {
+    const texto = motivo && !/^Se completó parcialmente/i.test(motivo)
+      ? `Completada parcialmente: ${motivo}`
+      : motivo || 'Completada parcialmente.';
+    return (
+      <Text style={[s.avisoTexto, { color: '#e6a817' }]} numberOfLines={2} testID="agente-estado-tarea-parcial">
+        {texto}
+      </Text>
+    );
+  }
+  return null;
+}
+
+function resultadoYaVerificado(r: Respuesta): boolean {
+  return Boolean(
+    r.comprobante?.verificado_en_bd ||
+    r.bloquesUi?.some((b) =>
+      (b.tipo === 'cotizacion_desglose' && b.verificado_en_bd) ||
+      (b.tipo === 'comprobante' && b.verificado_en_bd)),
+  );
+}
+
 export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onElegir }: Props) {
   const r = turno.respuesta;
   const permiso = r?.permiso;
+  const tituloPreguntas = (r?.bloquesUi ?? []).some(
+    (bl) => bl.tipo === 'preguntas_aclaratorias' && r?.titulo && bl.titulo === r.titulo,
+  );
+  const fallo = r?.tarea?.estado === 'fallida';
+  const ocultarFalloDuplicado = Boolean(
+    fallo && (r?.texto === r?.tarea?.motivo_cierre || /^No pude completar el razonamiento ahora/.test(r?.texto || '')),
+  );
   const esConfirmado = Boolean(
     r?.titulo &&
       !permiso &&
@@ -115,25 +170,25 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
         <Text style={s.texto}>{turno.pedido}</Text>
       </View>
       {!r ? (
-        <PanelRazonamientoVivo progreso={turno.progresoVivo} />
+        <LineaProgreso progreso={turno.progresoVivo} />
       ) : (
         <Transicion style={s.respuesta}>
-          {(() => {
-            const listaPasos = Array.from(
-              new Set([
-                ...(r.pasosRazonamiento ?? []).map((p) => p.texto),
-                ...(r.pasos ?? []),
-              ].filter(Boolean)),
-            );
-            return listaPasos.length ? <PasosResumenColapsable pasos={listaPasos} /> : null;
-          })()}
+          <ResumenTrabajo respuesta={r} />
+          {r.tarea ? (
+            <AvisoCierre
+              tarea={r.tarea}
+              pedido={turno.pedido}
+              activo={activo}
+              onReintentar={(txt) => onElegir(txt)}
+            />
+          ) : null}
 
           {permiso ? (
             <>
               <BloquesUiAgente
-                bloques={r.bloquesUi}
+                bloques={r.tarea ? r.bloquesUi?.filter((bl) => bl.tipo !== 'orquestacion') : r.bloquesUi}
                 comprobante={r.comprobante}
-                orquestacion={r.orquestacion}
+                orquestacion={r.tarea ? undefined : r.orquestacion}
                 oscuro
                 onElegir={activo ? onElegir : undefined}
               />
@@ -202,17 +257,17 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
             </>
           ) : (
             <>
-              {r.titulo ? (
+              {r.titulo && !ocultarFalloDuplicado && !(r.tarea?.estado === 'esperando_respuesta' && tituloPreguntas) ? (
                 <View style={s.tituloFila}>
                   {esConfirmado ? <CheckCircle2 size={16} color="#34D399" /> : null}
                   <Text style={s.titulo}>{r.titulo}</Text>
                 </View>
               ) : null}
-              <TextoEnriquecido texto={r.texto} oscuro />
+              {ocultarFalloDuplicado ? null : <TextoEnriquecido texto={r.texto} oscuro />}
               <BloquesUiAgente
-                bloques={r.bloquesUi}
+                bloques={r.tarea ? r.bloquesUi?.filter((bl) => bl.tipo !== 'orquestacion') : r.bloquesUi}
                 comprobante={r.comprobante}
-                orquestacion={r.orquestacion}
+                orquestacion={r.tarea ? undefined : r.orquestacion}
                 oscuro
                 onElegir={activo ? onElegir : undefined}
               />
@@ -256,6 +311,13 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
               ) : null}
             </>
           )}
+
+          {r.tarea?.verificado_en_bd && !resultadoYaVerificado(r) ? (
+            <View style={s.verificadoPill} testID="agente-verificado-bd">
+              <Check size={11} color="#0d9f6e" />
+              <Text style={s.verificadoPillTexto}>Verificado en BD</Text>
+            </View>
+          ) : null}
 
           {r.siguiente ? <Text style={s.tenue}>{r.siguiente}</Text> : null}
 
@@ -311,7 +373,7 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
           ) : null}
           {activo && r.opciones?.length ? (
             <View style={s.opciones}>
-              {r.opciones.map((o) => (
+              {r.opciones.filter((o) => !(fallo && turno.pedido && /^reintentar$/i.test(o.etiqueta))).map((o) => (
                 <AnimatedPressable
                   key={`${o.etiqueta}-${o.envia}`}
                   style={s.opcion}
@@ -346,15 +408,6 @@ const s = StyleSheet.create({
   tenue: { flexShrink: 1, fontFamily: FF.sansRegular, fontSize: 13, lineHeight: 19, color: AGENTE.tenue },
   tituloFila: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   titulo: { fontFamily: FF.sansSemiBold, fontSize: 17, color: AGENTE.tinta },
-  pasosBloque: {
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: AGENTE.borde,
-  },
   paso: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   pasoTexto: { flexShrink: 1, fontFamily: FF.sansRegular, fontSize: 12, lineHeight: 17, color: AGENTE.tenue },
   permisoCard: {
@@ -433,53 +486,58 @@ const s = StyleSheet.create({
   },
   docChipTexto: { fontFamily: FF.sansMedium, fontSize: 12, color: AGENTE.marca },
   docBtnFila: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  vivoCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(253, 43, 123, 0.35)',
-    backgroundColor: AGENTE.elevado,
-    padding: 14,
-    gap: 10,
-  },
-  vivoHeader: {
+  progresoLinea: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+    gap: 6,
+    minHeight: 28,
+    minWidth: 0,
+    maxWidth: '100%',
   },
-  vivoTituloRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 },
-  vivoTitulo: { fontFamily: FF.sansSemiBold, fontSize: 14, color: AGENTE.tinta, flexShrink: 1 },
-  vivoPct: { fontFamily: FF.sansSemiBold, fontSize: 12, color: AGENTE.marca },
-  vivoTrack: {
-    height: 4,
-    borderRadius: 999,
-    backgroundColor: AGENTE.borde,
-    overflow: 'hidden',
-  },
-  vivoFill: {
-    height: '100%',
-    borderRadius: 999,
-    backgroundColor: AGENTE.marca,
-  },
-  vivoPasos: { gap: 6 },
-  vivoDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: AGENTE.marca, marginHorizontal: 2 },
-  vivoPasoActivo: { color: AGENTE.tinta, fontFamily: FF.sansMedium },
-  pasosResumenBox: {
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: AGENTE.borde,
-    backgroundColor: AGENTE.elevado,
-    overflow: 'hidden',
-  },
-  pasosResumenHeader: {
+  progresoSpinner: { width: 16, height: 16, transform: [{ scale: 0.7 }] },
+  progresoTexto: { flexShrink: 1, minWidth: 0, fontFamily: FF.sansRegular, fontSize: 14, lineHeight: 20, color: AGENTE.tenue },
+  resumenTrabajo: { alignSelf: 'stretch', minWidth: 0 },
+  resumenTrabajoBoton: {
+    alignSelf: 'flex-start',
     minHeight: 44,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    minWidth: 44,
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+    gap: 5,
   },
-  pasosResumenLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 },
-  pasosResumenTitulo: { fontFamily: FF.sansMedium, fontSize: 12, color: AGENTE.tenue },
+  resumenTrabajoTexto: { flexShrink: 1, fontFamily: FF.sansRegular, fontSize: 13, color: AGENTE.tenue },
+  etapasLista: {
+    gap: 6,
+    marginLeft: 4,
+    paddingLeft: 10,
+    paddingBottom: 4,
+    borderLeftWidth: 1,
+    borderLeftColor: AGENTE.borde,
+  },
+  verificadoPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: 'rgba(13, 159, 110, 0.16)',
+  },
+  verificadoPillTexto: { fontFamily: FF.sansMedium, fontSize: 11, color: '#0d9f6e' },
+  avisoCierre: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 10, minWidth: 0 },
+  avisoTexto: { flexShrink: 1, minWidth: 0, fontFamily: FF.sansRegular, fontSize: 13, lineHeight: 19 },
+  reintentarBtn: {
+    minHeight: 44,
+    minWidth: 44,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+  },
+  reintentarBtnTexto: { fontFamily: FF.sansSemiBold, fontSize: 13, color: '#d93049' },
 });

@@ -33,7 +33,7 @@ jest.mock('expo-clipboard', () => ({
 }));
 
 describe('UX viva de cotizaciones del Agente del taller (5 requisitos)', () => {
-  it('1) muestra aviso vivo de razonamiento con fase actual, porcentaje y pasos mientras espera', async () => {
+  it('1) muestra una línea compacta con la fase actual mientras espera', async () => {
     const turnoCargando: Turno = {
       id: 't-vivo',
       pedido: 'Cotiza cambio de pastillas delanteras con repuestos para ABCD12',
@@ -52,9 +52,9 @@ describe('UX viva de cotizaciones del Agente del taller (5 requisitos)', () => {
     const vista = await render(<TurnoVista turno={turnoCargando} activo onElegir={jest.fn()} />);
 
     expect(vista.getByTestId('agente-razonamiento-vivo')).toBeTruthy();
-    expect(vista.getByText('64%')).toBeTruthy();
-    expect(vista.getByText('Consultando patente y ficha del vehículo')).toBeTruthy();
-    expect(vista.getAllByText('Cotizando mano de obra y repuestos reales').length).toBeGreaterThanOrEqual(1);
+    expect(vista.getByText('Calculando la cotización…')).toBeTruthy();
+    expect(vista.queryByText('64%')).toBeNull();
+    expect(vista.queryByText(/Consultando/)).toBeNull();
   });
 
   it('2 y 3) muestra automáticamente la cotización creada en el mismo turno y permite desplegar/colapsar y afinar dentro del agente', async () => {

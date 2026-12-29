@@ -98,6 +98,7 @@ export async function preguntar(
       pasosRazonamiento: Array.isArray(r.pasos_razonamiento) && r.pasos_razonamiento.length
         ? r.pasos_razonamiento
         : undefined,
+      tarea: r.tarea || undefined,
       pasos,
       siguiente: r.siguiente || undefined,
       opciones: r.ok === false
@@ -120,10 +121,18 @@ export async function preguntar(
       enlace: cotizacionId ? { etiqueta: 'Abrir cotización', ruta: `/cotizacion-canal/${cotizacionId}` } : undefined,
     };
   } catch (error) {
+    const detalleErr = confirmar
+      ? 'No recibí respuesta al confirmar. Revisa Mis servicios o tu agenda antes de repetirlo, para no duplicar.'
+      : extraerDetalleError(error);
     return {
-      texto: confirmar
-        ? 'No recibí respuesta al confirmar. Revisa Mis servicios o tu agenda antes de repetirlo, para no duplicar.'
-        : extraerDetalleError(error),
+      texto: detalleErr,
+      tarea: {
+        run_id: runId || `err-${Date.now()}`,
+        estado: 'fallida',
+        estado_etiqueta: 'Falló',
+        titulo: confirmar ? 'Confirmación sin respuesta' : 'Tarea interrumpida',
+        motivo_cierre: detalleErr,
+      },
       enlace: confirmar ? { etiqueta: 'Abrir Mis servicios', ruta: '/mis-servicios' } : undefined,
       opciones: confirmar ? undefined : [{ etiqueta: 'Reintentar', envia: texto }],
     };
@@ -149,6 +158,13 @@ export async function cargarHilo(sesion: Sesion, hiloId: number): Promise<Turno[
         bloquesUi: Array.isArray(v.bloques_ui) ? v.bloques_ui : undefined,
         comprobante: v.comprobante || undefined,
         orquestacion: v.orquestacion || undefined,
+        tarea: v.tarea || undefined,
+        preguntasAclaratorias: Array.isArray(v.preguntas_aclaratorias) && v.preguntas_aclaratorias.length
+          ? v.preguntas_aclaratorias
+          : undefined,
+        pasosRazonamiento: Array.isArray(v.pasos_razonamiento) && v.pasos_razonamiento.length
+          ? v.pasos_razonamiento
+          : undefined,
         pasos: Array.from(new Set((v.pasos ?? []).map((p) => p.texto).filter(Boolean))),
         siguiente: v.siguiente || undefined,
         linkPublico: v.link_publico || undefined,

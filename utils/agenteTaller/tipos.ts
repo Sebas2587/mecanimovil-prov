@@ -181,20 +181,79 @@ export type BloquePreguntasAclaratorias = {
   preguntas: PreguntaAclaratoria[];
 };
 
+export type EstadoTareaAgente =
+  | 'en_curso'
+  | 'esperando_respuesta'
+  | 'completada'
+  | 'parcial'
+  | 'fallida'
+  | 'cancelada';
+
 export type PasoProgresoVivo = {
   id?: string;
   texto: string;
   detalle?: string;
-  estado: 'hecho' | 'ahora';
+  agente?: string;
+  herramienta?: string;
+  iteracion?: number;
+  estado: 'hecho' | 'ahora' | 'error';
+};
+
+export type TareaAgenteResumen = {
+  id?: number;
+  run_id: string;
+  hilo_id?: number | null;
+  estado: EstadoTareaAgente;
+  estado_etiqueta: string;
+  intencion?: string;
+  titulo: string;
+  pedido_original?: string;
+  pasos?: PasoProgresoVivo[];
+  agente_activo?: string;
+  herramienta_activa?: string;
+  fase_actual?: string;
+  detalle_actual?: string;
+  porcentaje?: number;
+  iteracion_actual?: number;
+  max_iteraciones?: number;
+  reintentos?: number;
+  verificado_en_bd?: boolean;
+  evidencia_verificacion?: string;
+  motivo_cierre?: string;
+  resultado_resumen?: string;
+  preguntas_pendientes?: PreguntaAclaratoria[];
+  en_segundo_plano?: boolean;
+  duracion_segundos?: number;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+  finalizado_en?: string | null;
+};
+
+export type TareaAgenteDetalle = TareaAgenteResumen & {
+  respuesta?: Record<string, unknown> | null;
 };
 
 export type ProgresoAgenteVivo = {
+  tarea_id?: number | null;
   run_id: string;
-  estado: 'pendiente' | 'en_curso' | 'completado' | 'no_encontrado';
+  hilo_id?: number | null;
+  estado: 'pendiente' | 'en_curso' | 'completado' | 'completada' | 'parcial' | 'fallida' | 'esperando_respuesta' | 'cancelada' | 'no_encontrado';
+  estado_tarea?: EstadoTareaAgente;
+  estado_etiqueta?: string;
+  titulo?: string;
   fase_actual: string;
   detalle_actual?: string;
+  agente_activo?: string;
+  herramienta_activa?: string;
   pasos: PasoProgresoVivo[];
   porcentaje: number;
+  iteracion_actual?: number;
+  max_iteraciones?: number;
+  reintentos?: number;
+  verificado_en_bd?: boolean;
+  evidencia_verificacion?: string;
+  motivo_cierre?: string;
+  resultado_resumen?: string;
   actualizado_en?: string;
 };
 
@@ -299,6 +358,10 @@ export type Respuesta = {
   /** Lo que el agente consultó o comprobó, según informa el servidor. */
   pasos?: string[];
   pasosRazonamiento?: PasoProgresoVivo[];
+  /** Estado explícito y persistido de la tarea ejecutada por el agente. */
+  tarea?: TareaAgenteResumen;
+  /** Tiempo medido en el cliente para este turno. */
+  duracionMs?: number;
   cotizacion?: BloqueCotizacionDesglose;
   preguntasAclaratorias?: PreguntaAclaratoria[];
   siguiente?: string;
