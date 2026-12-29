@@ -1,4 +1,4 @@
-import { Tabs } from 'expo-router';
+import { Tabs, usePathname } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { Home, ClipboardList, ArrowRight, FileText, Users } from 'lucide-react-native';
@@ -26,6 +26,7 @@ import { pasoDeCaso } from '@/utils/pasoComercial';
 import { CotizacionLibreModal } from '@/components/chats/CotizacionLibreModal';
 import { useInvalidateCotizacionesCanalTaller } from '@/hooks/useCotizacionesCanalTallerQuery';
 import logger from '@/utils/logger';
+import { MINIMAL } from '@/components/minimal/tokens';
 
 const C = COLORS;
 
@@ -38,6 +39,9 @@ const C = COLORS;
 export default function TabLayout() {
   const { isAuthenticated, isLoading, esMecanicoEquipo, estadoProveedor, obtenerNombreProveedor } = useAuth();
   const { width } = useWindowDimensions();
+  const rutaActual = usePathname();
+  /** Bloque 1 minimalista: barra inferior oscura solo en la lista de cotizaciones. */
+  const barraOscura = rutaActual === '/cotizaciones';
   const escritorio = Platform.OS === 'web' && width >= 1024 && !esMecanicoEquipo;
   const cuentaAprobada = estadoProveedor?.estado_verificacion === 'aprobado';
   const { needsConsent, clearNeedsConsent } = useLegalConsentGate(isAuthenticated);
@@ -150,10 +154,10 @@ export default function TabLayout() {
       screenLayout={guardarPantalla}
       tabBar={escritorio ? () => null : undefined}
       screenOptions={{
-        tabBarActiveTintColor: activeTint,
-        tabBarInactiveTintColor: inactiveTint,
+        tabBarActiveTintColor: barraOscura ? MINIMAL.tinta : activeTint,
+        tabBarInactiveTintColor: barraOscura ? MINIMAL.apagado : inactiveTint,
         headerShown: false,
-        tabBarBackground: () => <FondoBarraInferior />,
+        tabBarBackground: () => (barraOscura ? <View style={[StyleSheet.absoluteFill, { backgroundColor: MINIMAL.fondo }]} /> : <FondoBarraInferior />),
         // Las pestañas con `href: null` reemplazan este botón por el suyo.
         tabBarButton: Platform.OS === 'web' ? undefined : (props) => <HapticTab {...props} />,
         tabBarStyle: escritorio
@@ -161,7 +165,7 @@ export default function TabLayout() {
           : {
             backgroundColor: 'transparent',
             borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: C.border.light,
+            borderTopColor: barraOscura ? MINIMAL.borde : C.border.light,
             height: tabH + insets.bottom,
             paddingBottom: insets.bottom,
             paddingTop: 4,

@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import TabScreenWrapper from '@/components/TabScreenWrapper';
 import { CotizacionesVista } from '@/components/taller/CotizacionesVista';
 import { useMarcoListaStyle } from '@/components/navigation/marcoLista';
+import { MINIMAL } from '@/components/minimal/tokens';
 
 export default function CotizacionesScreen() {
   const params = useLocalSearchParams<{ estado?: string | string[] }>();
@@ -10,7 +11,7 @@ export default function CotizacionesScreen() {
   const marcoLista = useMarcoListaStyle();
 
   return (
-    <TabScreenWrapper style={marcoLista}>
+    <TabScreenWrapper style={[marcoLista, { backgroundColor: MINIMAL.fondo }]}>
       <CotizacionesVista estadoInicial={estado ?? null} />
     </TabScreenWrapper>
   );
