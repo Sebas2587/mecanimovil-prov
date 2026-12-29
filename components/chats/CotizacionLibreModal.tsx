@@ -24,7 +24,7 @@ import ChileAddressField from '@/components/forms/ChileAddressField';
 import type { ChileFormattedAddress } from '@/utils/chileAddressSearch';
 import { CotizacionIaEditor, type CotizacionIaEditorHandle } from '@/components/chats/CotizacionIaEditor';
 import { CotizacionBorradorAcciones } from '@/components/cotizacion/CotizacionBorradorAcciones';
-import { COPY_PRECIO_TALLER, lineaPendientePrecio } from '@/components/cotizacion/repuestoCerteza';
+import { COPY_PRECIO_TALLER, pendientesPrecioCotizacion } from '@/components/cotizacion/repuestoCerteza';
 import { VistaPreviaCotizacionClienteModal } from '@/components/chats/VistaPreviaCotizacionClienteModal';
 import {
   ClienteCanalPickerSection,
@@ -758,12 +758,6 @@ export function CotizacionLibreModal({
           [
             { text: 'Ahora no', style: 'cancel' },
             {
-              text: 'Enviar estimación',
-              onPress: () => {
-                void handleEnviar('estimacion');
-              },
-            },
-            {
               text: 'Confirmar precios',
               onPress: () => editorRef.current?.abrirConfirmarPrecios(),
             },
@@ -789,10 +783,9 @@ export function CotizacionLibreModal({
   );
 
   const pendientesPrecio = cotizacion
-    ? (cotizacion.lineas_pendientes_precio?.length
-      ?? (cotizacion.repuestos ?? []).filter(lineaPendientePrecio).length)
+    ? pendientesPrecioCotizacion(cotizacion).length
     : 0;
-  const puedeEnviarFirme = cotizacion?.puede_enviar_firme ?? pendientesPrecio === 0;
+  const puedeEnviarFirme = pendientesPrecio === 0;
 
   return (
     <Modal

@@ -6,6 +6,7 @@ import {
   Pressable,
   View,
   StyleSheet,
+  useWindowDimensions,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -29,8 +30,8 @@ export type BottomSheetProps = {
 };
 
 /**
- * Móvil: sheet inferior — tap en el scrim o swipe down cierra.
- * Web: diálogo centrado — click / tap fuera del paper cierra; swipe down también.
+ * Móvil (nativo y web <768px): hoja inferior arrastrable — tap en el scrim o swipe down cierra.
+ * Escritorio web (>=768px): diálogo centrado — click fuera o swipe down cierra.
  */
 export function BottomSheet({
   visible,
@@ -40,12 +41,14 @@ export function BottomSheet({
   stickyFooter = false,
 }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isDesktopDialog = IS_WEB && width >= 768;
   const { translateY, panHandlers, reset } = useSheetDismissGesture(onClose);
-  const bottomPad = IS_WEB
+  const bottomPad = isDesktopDialog
     ? SPACING.fixed.lg
     : stickyFooter
-      ? Math.max(insets.bottom, SPACING.fixed.xxs)
-      : Math.max(insets.bottom, SPACING.fixed.md);
+      ? Math.max(insets.bottom, SPACING.fixed.md)
+      : Math.max(insets.bottom, SPACING.fixed.lg);
 
   useEffect(() => {
     if (visible) reset();
@@ -57,7 +60,7 @@ export function BottomSheet({
     <Modal
       visible={visible}
       transparent
-      animationType={IS_WEB ? 'fade' : 'slide'}
+      animationType={isDesktopDialog ? 'fade' : 'slide'}
       onRequestClose={onClose}
       statusBarTranslucent
       presentationStyle="overFullScreen"
@@ -68,7 +71,7 @@ export function BottomSheet({
       */}
       <View
         pointerEvents="box-none"
-        style={[styles.overlay, IS_WEB && styles.overlayWeb]}
+        style={[styles.overlay, isDesktopDialog && styles.overlayWeb]}
       >
         <Pressable
           onPress={onClose}
@@ -80,19 +83,19 @@ export function BottomSheet({
           collapsable={false}
           style={[
             styles.sheet,
-            stickyFooter && !IS_WEB && styles.sheetSticky,
+            stickyFooter && !isDesktopDialog && styles.sheetSticky,
             { paddingBottom: bottomPad, transform: [{ translateY }] },
             style,
-            IS_WEB && styles.sheetWeb,
-            stickyFooter && IS_WEB && styles.sheetWebSticky,
+            isDesktopDialog && styles.sheetWeb,
+            stickyFooter && isDesktopDialog && styles.sheetWebSticky,
           ]}
           {...panHandlers}
         >
-          {IS_WEB ? (
+          {isDesktopDialog ? (
             <View style={styles.dialogBar}>
               <Pressable
                 onPress={onClose}
-                hitSlop={8}
+                hitSlop={4}
                 style={styles.closeBtn}
                 accessibilityRole="button"
                 accessibilityLabel="Cerrar"
@@ -101,12 +104,24 @@ export function BottomSheet({
               </Pressable>
             </View>
           ) : (
-            <View
-              style={styles.handleHit}
-              accessibilityRole="adjustable"
-              accessibilityLabel="Arrastra hacia abajo para cerrar"
-            >
-              <View style={styles.handle} />
+            <View style={styles.mobileHeaderBar}>
+              <View style={styles.mobileHeaderSpacer} />
+              <View
+                style={styles.handleHit}
+                accessibilityRole="adjustable"
+                accessibilityLabel="Arrastra hacia abajo para cerrar"
+              >
+                <View style={styles.handle} />
+              </View>
+              <Pressable
+                onPress={onClose}
+                hitSlop={4}
+                style={styles.closeBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
+              >
+                <X size={18} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
+              </Pressable>
             </View>
           )}
           {stickyFooter ? (
@@ -145,14 +160,15 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.fixed.sm,
     maxHeight: '92%',
     width: '100%',
+    ...SHADOWS.editorial,
   },
   sheetWeb: {
     borderRadius: BORDERS.radius.modal.md,
     borderTopLeftRadius: BORDERS.radius.modal.md,
     borderTopRightRadius: BORDERS.radius.modal.md,
-    maxWidth: 440,
+    maxWidth: 480,
     width: '92%',
-    maxHeight: '85%',
+    maxHeight: '86%',
     paddingTop: SPACING.fixed.xs,
     ...SHADOWS.editorial,
   },
@@ -163,7 +179,7 @@ const styles = StyleSheet.create({
     minHeight: 0,
   },
   sheetSticky: {
-    flexGrow: 1,
+    flexGrow: 0,
     flexShrink: 1,
     minHeight: 0,
   },
@@ -174,13 +190,24 @@ const styles = StyleSheet.create({
     width: '100%',
     flexDirection: 'column',
   },
-  handleHit: {
+  mobileHeaderBar: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: SPACING.fixed.xxs,
-    paddingBottom: SPACING.fixed.md,
+    justifyContent: 'space-between',
+    marginBottom: SPACING.fixed.xs,
+    minHeight: 44,
+  },
+  mobileHeaderSpacer: {
+    width: 44,
+  },
+  handleHit: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: SPACING.fixed.sm,
   },
   handle: {
-    width: 36,
+    width: 40,
     height: 4,
     borderRadius: 2,
     backgroundColor: C.border.main,
@@ -190,12 +217,12 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     alignItems: 'center',
     marginBottom: SPACING.fixed.xs,
-    minHeight: 32,
+    minHeight: 44,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: BORDERS.radius.sm,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: I.surfaceSoft,
