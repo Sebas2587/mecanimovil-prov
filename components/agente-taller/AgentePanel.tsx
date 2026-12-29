@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { History, Settings2, Sparkles, SquarePen, X } from 'lucide-react-native';
+import { History, ListChecks, Settings2, Sparkles, SquarePen, X } from 'lucide-react-native';
+import agenteIaService from '@/services/agenteIaService';
+import type { TareaAgenteResumen } from '@/utils/agenteTaller/tipos';
 import { useAuth } from '@/context/AuthContext';
 import { useAgenteTaller, useConversacionCompartida } from '@/context/AgenteTallerContext';
 import { ComposerAsistente } from '@/components/asistente-taller/ComposerAsistente';
@@ -36,6 +38,26 @@ export function AgentePanel({ onCerrar, fondoSolido = false }: Props) {
   const { turnos, hiloId, ocupado, enviar, abrirHilo, avisar, reiniciar } = useConversacionCompartida();
   const { alertasProactivas, descartarAlerta, conciliarCotizacion } = useAgenteTaller();
   const [verHistorial, setVerHistorial] = useState(false);
+  const [tabHistorial, setTabHistorial] = useState<'tareas' | 'hilos' | 'acciones' | 'aprendizajes'>('tareas');
+  const [tareasActivas, setTareasActivas] = useState<TareaAgenteResumen[]>([]);
+
+  useEffect(() => {
+    let cancelado = false;
+    if (typeof agenteIaService.listarTareasDueno !== 'function') return undefined;
+    void agenteIaService
+      .listarTareasDueno({ estado: 'en_curso,esperando_respuesta', limit: 3 })
+      .then((res) => {
+        if (!cancelado && Array.isArray(res?.tareas)) {
+          setTareasActivas(res.tareas);
+        }
+      })
+      .catch(() => {
+        /* Silencioso si el rol no tiene acceso o no hay conexión. */
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [turnos.length]);
   const scroll = useRef<ScrollView>(null);
   const [cerrando, setCerrando] = useState(false);
   const cerrar = useCallback(() => setCerrando(true), []);
@@ -61,7 +83,10 @@ export function AgentePanel({ onCerrar, fondoSolido = false }: Props) {
             <Text style={s.titulo} numberOfLines={1} accessibilityRole="header">Agente del taller</Text>
             <Pressable
               style={s.boton}
-              onPress={() => setVerHistorial(true)}
+              onPress={() => {
+                setTabHistorial('hilos');
+                setVerHistorial(true);
+              }}
               accessibilityRole="button"
               accessibilityLabel="Historial y registros del agente"
             >
@@ -86,6 +111,31 @@ export function AgentePanel({ onCerrar, fondoSolido = false }: Props) {
               <X size={21} color={AGENTE.tinta} />
             </Pressable>
           </View>
+          {tareasActivas.length > 0 ? (
+            <Pressable
+              style={s.bannerTareas}
+              onPress={() => {
+                const primera = tareasActivas[0];
+                if (primera?.hilo_id && primera.hilo_id !== hiloId) {
+                  void abrirHilo(primera.hilo_id);
+                } else {
+                  setTabHistorial('tareas');
+                  setVerHistorial(true);
+                }
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Ver tareas activas del agente"
+              testID="agente-banner-tareas-activas"
+            >
+              <ListChecks size={15} color={AGENTE.marca} />
+              <Text style={s.bannerTareasTexto} numberOfLines={1}>
+                {tareasActivas.length === 1
+                  ? `${tareasActivas[0].estado_etiqueta}: ${tareasActivas[0].titulo}`
+                  : `${tareasActivas.length} tareas activas o esperando respuesta`}
+              </Text>
+              <Text style={s.bannerTareasAccion}>Ver</Text>
+            </Pressable>
+          ) : null}
           <ScrollView
             ref={scroll}
             style={s.lista}
@@ -136,6 +186,7 @@ export function AgentePanel({ onCerrar, fondoSolido = false }: Props) {
         visible={verHistorial}
         oscuro
         hiloActualId={hiloId}
+        tabInicial={tabHistorial}
         onCerrar={() => setVerHistorial(false)}
         onAbrirHilo={(id) => void abrirHilo(id)}
         onNuevaConversacion={reiniciar}
@@ -166,4 +217,20 @@ const s = StyleSheet.create({
   },
   sugerenciaTexto: { fontFamily: FF.sansMedium, fontSize: 15, color: AGENTE.tinta },
   pie: { paddingHorizontal: 12, paddingTop: 8 },
+  bannerTareas: {
+    minHeight: 44,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: AGENTE.marcaSuave,
+    borderWidth: 1,
+    borderColor: 'rgba(253, 43, 123, 0.35)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  bannerTareasTexto: { flex: 1, minWidth: 0, fontFamily: FF.sansMedium, fontSize: 13, color: AGENTE.tinta },
+  bannerTareasAccion: { fontFamily: FF.sansSemiBold, fontSize: 12, color: AGENTE.marca },
 });

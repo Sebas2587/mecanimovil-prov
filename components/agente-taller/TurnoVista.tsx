@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Check, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText, ShieldAlert, Sparkles } from 'lucide-react-native';
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, ExternalLink, FileText, HelpCircle, RefreshCw, ShieldAlert, Sparkles, XCircle } from 'lucide-react-native';
 import { AnimatedPressable } from '@/design-system/motion/AnimatedPressable';
 import { Transicion } from '@/design-system/motion/Transicion';
 import { AGENTE } from '@/design-system/tokens/agente';
@@ -9,7 +9,7 @@ import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
 import { abrirUrlExterna, abrirWhatsapp } from '@/utils/agenteTaller/abrirExterno';
 import { BloquesUiAgente } from '@/components/agente-taller/BloquesUiAgente';
 import { TextoEnriquecido } from '@/components/agente-taller/TextoEnriquecido';
-import type { PasoProgresoVivo, ProgresoAgenteVivo, Turno } from '@/utils/agenteTaller/tipos';
+import type { EstadoTareaAgente, PasoPlanAgente, PasoProgresoVivo, ProgresoAgenteVivo, TareaAgenteResumen, Turno } from '@/utils/agenteTaller/tipos';
 
 type Props = {
   turno: Turno;
@@ -20,12 +20,33 @@ type Props = {
 
 const FF = TYPOGRAPHY.fontFamily;
 
+function estiloEstadoTarea(estado: EstadoTareaAgente) {
+  switch (estado) {
+    case 'completada':
+      return { color: '#0d9f6e', bg: 'rgba(13, 159, 110, 0.14)', border: 'rgba(13, 159, 110, 0.35)', etiqueta: 'Completada con éxito' };
+    case 'parcial':
+      return { color: '#e6a817', bg: 'rgba(230, 168, 23, 0.15)', border: 'rgba(230, 168, 23, 0.38)', etiqueta: 'Completada parcialmente' };
+    case 'fallida':
+      return { color: '#d93049', bg: 'rgba(217, 48, 73, 0.15)', border: 'rgba(217, 48, 73, 0.38)', etiqueta: 'Falló' };
+    case 'esperando_respuesta':
+      return { color: '#FD2B7B', bg: 'rgba(253, 43, 123, 0.14)', border: 'rgba(253, 43, 123, 0.38)', etiqueta: 'Esperando tu respuesta' };
+    case 'cancelada':
+      return { color: '#A1A1AA', bg: 'rgba(161, 161, 170, 0.14)', border: 'rgba(161, 161, 170, 0.28)', etiqueta: 'Cancelada' };
+    default:
+      return { color: '#FD2B7B', bg: 'rgba(253, 43, 123, 0.14)', border: 'rgba(253, 43, 123, 0.35)', etiqueta: 'Trabajando' };
+  }
+}
+
 function PanelRazonamientoVivo({ progreso }: { progreso?: ProgresoAgenteVivo }) {
-  const fase = progreso?.fase_actual || 'Razonando y consultando el taller';
+  const fase = progreso?.fase_actual || 'Analizando tu solicitud y armando plan';
   const porcentaje = Math.max(10, Math.min(98, progreso?.porcentaje ?? 18));
   const pasos: PasoProgresoVivo[] = progreso?.pasos?.length
     ? progreso.pasos
     : [{ id: 'inicio', texto: fase, estado: 'ahora' }];
+  const plan: PasoPlanAgente[] = Array.isArray(progreso?.plan) ? progreso.plan : [];
+  const iter = progreso?.iteracion_actual || 0;
+  const maxIter = progreso?.max_iteraciones || 6;
+  const reintentos = progreso?.reintentos || 0;
 
   return (
     <View
@@ -44,14 +65,70 @@ function PanelRazonamientoVivo({ progreso }: { progreso?: ProgresoAgenteVivo }) 
         </View>
         <Text style={s.vivoPct}>{porcentaje}%</Text>
       </View>
+
+      {(progreso?.agente_activo || iter > 0 || reintentos > 0) ? (
+        <View style={s.vivoMetaRow}>
+          {progreso?.agente_activo ? (
+            <View style={s.metaPill}>
+              <Text style={s.metaPillTexto} numberOfLines={1}>{progreso.agente_activo}</Text>
+            </View>
+          ) : null}
+          {iter > 0 ? (
+            <View style={s.metaPill}>
+              <Text style={s.metaPillTexto}>Iteración {iter}/{maxIter}</Text>
+            </View>
+          ) : null}
+          {reintentos > 0 ? (
+            <View style={[s.metaPill, s.metaPillAviso]}>
+              <Text style={[s.metaPillTexto, { color: '#e6a817' }]}>
+                Reintentos: {reintentos}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
       <View style={s.vivoTrack}>
         <View style={[s.vivoFill, { width: `${porcentaje}%` }]} />
       </View>
+
+      {plan.length > 0 ? (
+        <View style={s.planBloque} testID="agente-plan-pasos">
+          <Text style={s.planCabecera}>Plan de ejecución</Text>
+          {plan.map((item, idx) => (
+            <View key={item.id || `pl-${idx}`} style={s.paso}>
+              {item.estado === 'hecho' ? (
+                <Check size={12} color="#0d9f6e" />
+              ) : item.estado === 'error' ? (
+                <XCircle size={12} color="#d93049" />
+              ) : item.estado === 'en_curso' ? (
+                <View style={s.vivoDot} />
+              ) : (
+                <View style={s.planDotPendiente} />
+              )}
+              <Text
+                style={[
+                  s.pasoTexto,
+                  item.estado === 'en_curso' && s.vivoPasoActivo,
+                  item.estado === 'error' && { color: '#d93049' },
+                ]}
+                numberOfLines={2}
+              >
+                {item.titulo}
+                {item.agente_nombre ? ` · ${item.agente_nombre}` : ''}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
       <View style={s.vivoPasos}>
         {pasos.slice(-5).map((p, idx) => (
           <View key={p.id || `vp-${idx}`} style={s.paso}>
             {p.estado === 'hecho' ? (
-              <Check size={12} color="#34D399" />
+              <Check size={12} color="#0d9f6e" />
+            ) : p.estado === 'error' ? (
+              <XCircle size={12} color="#d93049" />
             ) : (
               <View style={s.vivoDot} />
             )}
@@ -61,6 +138,114 @@ function PanelRazonamientoVivo({ progreso }: { progreso?: ProgresoAgenteVivo }) 
           </View>
         ))}
       </View>
+    </View>
+  );
+}
+
+function TareaEstadoCard({
+  tarea,
+  pedido,
+  activo,
+  onReintentar,
+}: {
+  tarea: TareaAgenteResumen;
+  pedido: string;
+  activo: boolean;
+  onReintentar?: (texto: string) => void;
+}) {
+  const [verPlan, setVerPlan] = useState(false);
+  const meta = estiloEstadoTarea(tarea.estado);
+  const etiqueta = tarea.estado_etiqueta || meta.etiqueta;
+  const plan = Array.isArray(tarea.plan) ? tarea.plan : [];
+
+  const Icono =
+    tarea.estado === 'completada'
+      ? CheckCircle2
+      : tarea.estado === 'parcial'
+        ? AlertTriangle
+        : tarea.estado === 'fallida'
+          ? XCircle
+          : tarea.estado === 'esperando_respuesta'
+            ? HelpCircle
+            : Clock;
+
+  return (
+    <View
+      style={[s.tareaCard, { borderColor: meta.border, backgroundColor: meta.bg }]}
+      testID={`agente-estado-tarea-${tarea.estado}`}
+      accessibilityLabel={`Estado de tarea: ${etiqueta}`}
+    >
+      <View style={s.tareaHeader}>
+        <View style={s.tareaTituloWrap}>
+          <Icono size={15} color={meta.color} />
+          <Text style={[s.tareaEstadoTexto, { color: meta.color }]} numberOfLines={1}>
+            {etiqueta}
+          </Text>
+        </View>
+        {tarea.verificado_en_bd ? (
+          <View style={s.verificadoPill}>
+            <Check size={11} color="#0d9f6e" />
+            <Text style={s.verificadoPillTexto}>Verificado en BD</Text>
+          </View>
+        ) : null}
+      </View>
+
+      {tarea.motivo_cierre && tarea.estado !== 'completada' ? (
+        <Text style={s.tareaMotivo}>{tarea.motivo_cierre}</Text>
+      ) : null}
+
+      {tarea.estado === 'esperando_respuesta' ? (
+        <Text style={s.tareaHint}>
+          Tarea pausada en este hilo: responde abajo o toca una opción rápida para retomarla.
+        </Text>
+      ) : null}
+
+      {(plan.length > 0 || (tarea.reintentos ?? 0) > 0) ? (
+        <Pressable
+          onPress={() => setVerPlan((v) => !v)}
+          style={s.tareaPlanToggle}
+          accessibilityRole="button"
+          accessibilityLabel={verPlan ? 'Ocultar plan ejecutado' : 'Ver plan ejecutado'}
+        >
+          <Text style={s.tareaPlanToggleTexto}>
+            {plan.length > 0 ? `Plan (${plan.length} pasos)` : 'Detalle de ejecución'}
+            {(tarea.reintentos ?? 0) > 0 ? ` · ${tarea.reintentos} reintento(s)` : ''}
+          </Text>
+          {verPlan ? <ChevronUp size={14} color={AGENTE.tenue} /> : <ChevronDown size={14} color={AGENTE.tenue} />}
+        </Pressable>
+      ) : null}
+
+      {verPlan && plan.length > 0 ? (
+        <View style={s.planBloque}>
+          {plan.map((item, idx) => (
+            <View key={item.id || `tp-${idx}`} style={s.paso}>
+              {item.estado === 'hecho' ? (
+                <Check size={12} color="#0d9f6e" />
+              ) : item.estado === 'error' ? (
+                <XCircle size={12} color="#d93049" />
+              ) : (
+                <View style={s.planDotPendiente} />
+              )}
+              <Text style={s.pasoTexto} numberOfLines={2}>
+                {item.titulo}
+                {item.agente_nombre ? ` · ${item.agente_nombre}` : ''}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {activo && tarea.estado === 'fallida' && onReintentar && pedido ? (
+        <Pressable
+          onPress={() => onReintentar(pedido)}
+          style={s.reintentarBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Reintentar tarea"
+        >
+          <RefreshCw size={14} color="#FFFFFF" />
+          <Text style={s.reintentarBtnTexto}>Reintentar tarea</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -118,6 +303,14 @@ export const TurnoVista = React.memo(function TurnoVista({ turno, activo, onEleg
         <PanelRazonamientoVivo progreso={turno.progresoVivo} />
       ) : (
         <Transicion style={s.respuesta}>
+          {r.tarea ? (
+            <TareaEstadoCard
+              tarea={r.tarea}
+              pedido={turno.pedido}
+              activo={activo}
+              onReintentar={(txt) => onElegir(txt)}
+            />
+          ) : null}
           {(() => {
             const listaPasos = Array.from(
               new Set([
@@ -482,4 +675,68 @@ const s = StyleSheet.create({
   },
   pasosResumenLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 },
   pasosResumenTitulo: { fontFamily: FF.sansMedium, fontSize: 12, color: AGENTE.tenue },
+  vivoMetaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  metaPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: AGENTE.borde,
+  },
+  metaPillAviso: {
+    backgroundColor: 'rgba(230, 168, 23, 0.14)',
+    borderColor: 'rgba(230, 168, 23, 0.35)',
+  },
+  metaPillTexto: { fontFamily: FF.sansMedium, fontSize: 11, color: AGENTE.tinta },
+  planBloque: {
+    gap: 5,
+    paddingTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: AGENTE.borde,
+  },
+  planCabecera: { fontFamily: FF.sansSemiBold, fontSize: 11, color: AGENTE.tenue, textTransform: 'uppercase', letterSpacing: 0.4 },
+  planDotPendiente: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(161, 161, 170, 0.45)', marginHorizontal: 2 },
+  tareaCard: {
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  tareaHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  tareaTituloWrap: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  tareaEstadoTexto: { fontFamily: FF.sansSemiBold, fontSize: 13 },
+  verificadoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: 'rgba(13, 159, 110, 0.16)',
+  },
+  verificadoPillTexto: { fontFamily: FF.sansSemiBold, fontSize: 11, color: '#0d9f6e' },
+  tareaMotivo: { fontFamily: FF.sansRegular, fontSize: 12, lineHeight: 17, color: AGENTE.tinta },
+  tareaHint: { fontFamily: FF.sansRegular, fontSize: 12, lineHeight: 17, color: AGENTE.tenue },
+  tareaPlanToggle: {
+    minHeight: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  tareaPlanToggleTexto: { fontFamily: FF.sansMedium, fontSize: 12, color: AGENTE.tenue },
+  reintentarBtn: {
+    minHeight: 44,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#d93049',
+  },
+  reintentarBtnTexto: { fontFamily: FF.sansSemiBold, fontSize: 13, color: '#FFFFFF' },
 });

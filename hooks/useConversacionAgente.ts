@@ -6,11 +6,11 @@ import type { ProgresoAgenteVivo, Turno } from '@/utils/agenteTaller/tipos';
 import { haptics } from '@/utils/haptics';
 import { abrirWhatsapp } from '@/utils/agenteTaller/abrirExterno';
 
-const FASES_FALLBACK_COTIZACION = [
-  'Analizando solicitud y datos del vehículo',
-  'Revisando ofertas e historial del taller',
-  'Cotizando repuestos y verificando totales',
-  'Armando respuesta estructurada',
+const FASES_FALLBACK_TAREA = [
+  'Analizando tu solicitud y armando plan',
+  'Consultando datos reales del taller',
+  'Ejecutando pasos y verificando en BD',
+  'Validando y cerrando la tarea',
 ];
 
 function crearProgresoInicial(runId: string, confirmar?: string): ProgresoAgenteVivo {
@@ -76,9 +76,9 @@ export function useConversacionAgente() {
               prev.map((t) => (t.id === id && !t.respuesta ? { ...t, progresoVivo: remoto } : t)),
             );
           } else if (!recibioServidor && !confirmar) {
-            const idx = Math.min(Math.floor(ticks / 3), FASES_FALLBACK_COTIZACION.length - 1);
-            const fase = FASES_FALLBACK_COTIZACION[idx];
-            const pasos = FASES_FALLBACK_COTIZACION.slice(0, idx + 1).map((f, i) => ({
+            const idx = Math.min(Math.floor(ticks / 3), FASES_FALLBACK_TAREA.length - 1);
+            const fase = FASES_FALLBACK_TAREA[idx];
+            const pasos = FASES_FALLBACK_TAREA.slice(0, idx + 1).map((f, i) => ({
               id: `fb-${i}`,
               texto: f,
               estado: (i < idx ? 'hecho' : 'ahora') as 'hecho' | 'ahora',
