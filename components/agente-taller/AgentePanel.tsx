@@ -127,7 +127,7 @@ export function AgentePanel({ onCerrar, fondoSolido = false }: Props) {
               accessibilityLabel="Ver tareas activas del agente"
               testID="agente-banner-tareas-activas"
             >
-              <ListChecks size={15} color={AGENTE.marca} />
+              <ListChecks size={13} color={AGENTE.marca} />
               <Text style={s.bannerTareasTexto} numberOfLines={1}>
                 {tareasActivas.length === 1
                   ? `${tareasActivas[0].estado_etiqueta}: ${tareasActivas[0].titulo}`
@@ -220,17 +220,11 @@ const s = StyleSheet.create({
   bannerTareas: {
     minHeight: 44,
     marginHorizontal: 16,
-    marginBottom: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: AGENTE.marcaSuave,
-    borderWidth: 1,
-    borderColor: 'rgba(253, 43, 123, 0.35)',
+    paddingVertical: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
-  bannerTareasTexto: { flex: 1, minWidth: 0, fontFamily: FF.sansMedium, fontSize: 13, color: AGENTE.tinta },
-  bannerTareasAccion: { fontFamily: FF.sansSemiBold, fontSize: 12, color: AGENTE.marca },
+  bannerTareasTexto: { flex: 1, minWidth: 0, fontFamily: FF.sansRegular, fontSize: 12, color: AGENTE.tenue },
+  bannerTareasAccion: { fontFamily: FF.sansMedium, fontSize: 12, color: '#FD2B7B' },
 });

@@ -6,13 +6,6 @@ import type { ProgresoAgenteVivo, Turno } from '@/utils/agenteTaller/tipos';
 import { haptics } from '@/utils/haptics';
 import { abrirWhatsapp } from '@/utils/agenteTaller/abrirExterno';
 
-const FASES_FALLBACK_TAREA = [
-  'Analizando tu solicitud y armando plan',
-  'Consultando datos reales del taller',
-  'Ejecutando pasos y verificando en BD',
-  'Validando y cerrando la tarea',
-];
-
 function crearProgresoInicial(runId: string, confirmar?: string): ProgresoAgenteVivo {
   const primera = confirmar
     ? 'Guardando y verificando cambios en base de datos'
@@ -61,11 +54,9 @@ export function useConversacionAgente() {
     const progresoInicial = crearProgresoInicial(runId, confirmar);
     setTurnos((prev) => [...prev, { id, pedido: texto, progresoVivo: progresoInicial }]);
 
-    let ticks = 0;
     let recibioServidor = false;
     detenerPolling();
     pollTimer.current = setInterval(() => {
-      ticks += 1;
       void agenteIaService
         .obtenerProgresoDueno(runId)
         .then((remoto) => {
@@ -75,30 +66,6 @@ export function useConversacionAgente() {
             setTurnos((prev) =>
               prev.map((t) => (t.id === id && !t.respuesta ? { ...t, progresoVivo: remoto } : t)),
             );
-          } else if (!recibioServidor && !confirmar) {
-            const idx = Math.min(Math.floor(ticks / 3), FASES_FALLBACK_TAREA.length - 1);
-            const fase = FASES_FALLBACK_TAREA[idx];
-            const pasos = FASES_FALLBACK_TAREA.slice(0, idx + 1).map((f, i) => ({
-              id: `fb-${i}`,
-              texto: f,
-              estado: (i < idx ? 'hecho' : 'ahora') as 'hecho' | 'ahora',
-            }));
-            setTurnos((prev) =>
-              prev.map((t) =>
-                t.id === id && !t.respuesta
-                  ? {
-                      ...t,
-                      progresoVivo: {
-                        run_id: runId,
-                        estado: 'en_curso',
-                        fase_actual: fase,
-                        pasos,
-                        porcentaje: Math.min(88, 18 + idx * 22),
-                      },
-                    }
-                  : t,
-              ),
-            );
           }
         })
         .catch(() => {
@@ -106,9 +73,13 @@ export function useConversacionAgente() {
         });
     }, 900);
 
+    const inicioTurno = Date.now();
     try {
-      const respuesta = await preguntar(sesion.current, texto, historial, confirmar, runId);
+      const recibida = await preguntar(sesion.current, texto, historial, confirmar, runId);
       if (propia !== vigente.current) return;
+      const respuesta = typeof recibida.tarea?.duracion_segundos === 'number'
+        ? recibida
+        : { ...recibida, duracionMs: Date.now() - inicioTurno };
       if (sesion.current.hiloId !== hiloId) {
         setHiloId(sesion.current.hiloId);
       }

@@ -189,15 +189,6 @@ export type EstadoTareaAgente =
   | 'fallida'
   | 'cancelada';
 
-export type PasoPlanAgente = {
-  id: string;
-  titulo: string;
-  agente?: string;
-  agente_nombre?: string;
-  estado: 'pendiente' | 'en_curso' | 'hecho' | 'error';
-  detalle?: string;
-};
-
 export type PasoProgresoVivo = {
   id?: string;
   texto: string;
@@ -217,7 +208,6 @@ export type TareaAgenteResumen = {
   intencion?: string;
   titulo: string;
   pedido_original?: string;
-  plan?: PasoPlanAgente[];
   pasos?: PasoProgresoVivo[];
   agente_activo?: string;
   herramienta_activa?: string;
@@ -233,6 +223,7 @@ export type TareaAgenteResumen = {
   resultado_resumen?: string;
   preguntas_pendientes?: PreguntaAclaratoria[];
   en_segundo_plano?: boolean;
+  duracion_segundos?: number;
   creado_en?: string | null;
   actualizado_en?: string | null;
   finalizado_en?: string | null;
@@ -254,7 +245,6 @@ export type ProgresoAgenteVivo = {
   detalle_actual?: string;
   agente_activo?: string;
   herramienta_activa?: string;
-  plan?: PasoPlanAgente[];
   pasos: PasoProgresoVivo[];
   porcentaje: number;
   iteracion_actual?: number;
@@ -370,6 +360,8 @@ export type Respuesta = {
   pasosRazonamiento?: PasoProgresoVivo[];
   /** Estado explícito y persistido de la tarea ejecutada por el agente. */
   tarea?: TareaAgenteResumen;
+  /** Tiempo medido en el cliente para este turno. */
+  duracionMs?: number;
   cotizacion?: BloqueCotizacionDesglose;
   preguntasAclaratorias?: PreguntaAclaratoria[];
   siguiente?: string;
