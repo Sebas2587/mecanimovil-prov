@@ -559,6 +559,9 @@ const CotizacionTarjeta = memo(function CotizacionTarjeta({
   const totalTexto = textoTotalCobradoAlCliente(cotizacion);
   const sinPrecio = totalTexto === 'Incompleto' || !totalTexto || totalTexto === '$0';
 
+  const [deslizada, setDeslizada] = useState(false);
+  const { width: anchoPantalla } = useWindowDimensions();
+
   const puedeBorrar = estadoVista === 'borrador' && puedeEliminarCotizacion(cotizacion);
   const puedeQuitar = estadoVista === 'rechazada' || estadoVista === 'entregada';
 
@@ -569,15 +572,15 @@ const CotizacionTarjeta = memo(function CotizacionTarjeta({
         haptics.medio();
         onAbrirDetalle(cotizacion.id);
       }}
-      style={({ pressed }) => [styles.cardInner, pressed && styles.cardPressed]}
+      style={({ pressed }) => [styles.cardInner, deslizada && { paddingLeft: ANCHO_ACCION_MINIMAL * 2 + 16 }, pressed && styles.cardPressed]}
       accessibilityRole="button"
       accessibilityLabel={`Cotización ${vehiculo}, patente ${patente}, ${cliente}, ${estado.etiqueta}, ${totalTexto}`}
       accessibilityHint="Mantén presionado para ver más acciones"
       testID={`cotizacion-card-${cotizacion.id}`}
     >
-      <View style={styles.cardTop}>
+      <View style={[styles.cardTop, deslizada && anchoPantalla < 360 && styles.soloInicio]}>
         <PlacaPatente texto={patente} />
-        <EstadoPildora etiqueta={estado.etiqueta} tono={estado.tono} />
+        {deslizada && anchoPantalla < 360 ? null : <EstadoPildora etiqueta={estado.etiqueta} tono={estado.tono} />}
       {mostrarMas ? (
         <Pressable
           onPress={() => onAbrirDetalle(cotizacion.id)}
@@ -593,10 +596,12 @@ const CotizacionTarjeta = memo(function CotizacionTarjeta({
       <TextoMinimal peso="semi" size={18} style={styles.vehiculo} numberOfLines={1}>
         {vehiculo}
       </TextoMinimal>
-      <View style={styles.cardBot}>
-        <TextoMinimal size={15} color={MINIMAL.servicio} style={styles.detalle} numberOfLines={1}>
-          {detalle}
-        </TextoMinimal>
+      <View style={[styles.cardBot, deslizada && anchoPantalla < 360 && styles.soloInicio]}>
+        {deslizada && anchoPantalla < 360 ? null : (
+          <TextoMinimal size={15} color={MINIMAL.servicio} style={styles.detalle} numberOfLines={1}>
+            {detalle}
+          </TextoMinimal>
+        )}
         <TextoMinimal
           peso="semi"
           size={16}
@@ -617,6 +622,7 @@ const CotizacionTarjeta = memo(function CotizacionTarjeta({
   return (
     <FilaDeslizableMinimal
       anchoAcciones={anchoSwipe}
+      onCambioAbierto={setDeslizada}
       acciones={(cerrar) => (
         <>
           <Pressable
@@ -688,7 +694,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
     paddingTop: 10,
     gap: 12,
   },
@@ -700,7 +705,6 @@ const styles = StyleSheet.create({
   buscador: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 20,
     marginTop: 14,
     backgroundColor: MINIMAL.chip,
     borderRadius: 22,
@@ -733,7 +737,6 @@ const styles = StyleSheet.create({
   resumenFila: {
     flexDirection: 'row',
     gap: 10,
-    marginHorizontal: 20,
     marginTop: 18,
   },
   resumenPrincipal: {
@@ -780,12 +783,9 @@ const styles = StyleSheet.create({
   filtros: {
     flexDirection: 'row',
     gap: 6,
-    paddingLeft: 20,
-    paddingRight: 20,
     paddingBottom: 6,
   },
   avisoError: {
-    marginHorizontal: 20,
     marginTop: 8,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -799,7 +799,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    paddingHorizontal: 24,
   },
   auxLink: {
     minHeight: 44,
@@ -840,6 +839,9 @@ const styles = StyleSheet.create({
   },
   cardInnerConMas: {
     paddingRight: 44,
+  },
+  soloInicio: {
+    justifyContent: 'flex-start',
   },
   cardPressed: {
     backgroundColor: MINIMAL.tarjetaActiva,

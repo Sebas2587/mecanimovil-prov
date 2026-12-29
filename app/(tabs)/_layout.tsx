@@ -140,7 +140,7 @@ export default function TabLayout() {
 
   return (
     <TallerShellContext.Provider value={shell}>
-    <View style={[shellStyles.frame, escritorio && shellStyles.fila]}>
+    <View style={[shellStyles.frame, escritorio && shellStyles.fila, barraOscura && { backgroundColor: MINIMAL.fondo }]}>
     {!esMecanicoEquipo ? (
       <TallerChrome
         nombre={obtenerNombreProveedor()}
@@ -149,7 +149,7 @@ export default function TabLayout() {
         porRevisar={borradores.data?.count ?? 0}
       />
     ) : null}
-    <View style={shellStyles.escena}>
+    <View style={[shellStyles.escena, barraOscura && { backgroundColor: MINIMAL.fondo }]}>
     <Tabs
       screenLayout={guardarPantalla}
       tabBar={escritorio ? () => null : undefined}

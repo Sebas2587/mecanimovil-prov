@@ -43,10 +43,11 @@ function useSinClicAlArrastrar(marco: React.RefObject<View | null>) {
 }
 
 /** Versión oscura de la fila deslizable: deslizar a la izquierda muestra las acciones. */
-export function FilaDeslizableMinimal({ acciones, anchoAcciones, children }: {
+export function FilaDeslizableMinimal({ acciones, anchoAcciones, children, onCambioAbierto }: {
   acciones: (cerrar: () => void) => React.ReactNode;
   anchoAcciones: number;
   children: React.ReactNode;
+  onCambioAbierto?: (abierto: boolean) => void;
 }) {
   const ref = useRef<SwipeableMethods>(null);
   const reducir = useReducedMotion();
@@ -75,9 +76,12 @@ export function FilaDeslizableMinimal({ acciones, anchoAcciones, children }: {
         onSwipeableWillOpen={() => {
           if (filaAbierta && filaAbierta !== ref) filaAbierta.current?.close();
           filaAbierta = ref;
+          onCambioAbierto?.(true);
           haptics.medio();
         }}
+        onSwipeableWillClose={() => onCambioAbierto?.(false)}
         onSwipeableClose={() => {
+          onCambioAbierto?.(false);
           if (filaAbierta === ref) filaAbierta = null;
         }}
         renderRightActions={() => (

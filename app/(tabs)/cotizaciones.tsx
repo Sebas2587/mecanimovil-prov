@@ -1,4 +1,5 @@
 import React from 'react';
+import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import TabScreenWrapper from '@/components/TabScreenWrapper';
 import { CotizacionesVista } from '@/components/taller/CotizacionesVista';
@@ -11,8 +12,10 @@ export default function CotizacionesScreen() {
   const marcoLista = useMarcoListaStyle();
 
   return (
-    <TabScreenWrapper style={[marcoLista, { backgroundColor: MINIMAL.fondo }]}>
-      <CotizacionesVista estadoInicial={estado ?? null} />
-    </TabScreenWrapper>
+    <View style={{ flex: 1, backgroundColor: MINIMAL.fondo }}>
+      <TabScreenWrapper style={[marcoLista, { backgroundColor: MINIMAL.fondo }]}>
+        <CotizacionesVista estadoInicial={estado ?? null} />
+      </TabScreenWrapper>
+    </View>
   );
 }

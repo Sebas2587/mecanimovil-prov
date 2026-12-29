@@ -5,10 +5,11 @@ import { Sparkles } from 'lucide-react-native';
 import { AnimatedPressable } from '@/design-system/motion/AnimatedPressable';
 import { useAgenteTaller } from '@/context/AgenteTallerContext';
 import { AGENTE } from '@/design-system/tokens/agente';
+import { MINIMAL } from '@/components/minimal/tokens';
 import { TYPOGRAPHY } from '@/app/design-system/tokens/typography';
 
 /** Acceso permanente al agente: pastilla oscura junto a la acción principal, con badge proactivo. */
-export function BotonAgente({ etiqueta = 'Agente', ancho }: { etiqueta?: string; ancho?: boolean }) {
+export function BotonAgente({ etiqueta = 'Agente', ancho, minimal = false, compacto = false }: { etiqueta?: string; ancho?: boolean; minimal?: boolean; compacto?: boolean }) {
   const { disponible, abrir, alertasCount } = useAgenteTaller();
   const reducir = useReducedMotion();
   const escala = useSharedValue(reducir ? 1 : 0.85);
@@ -26,7 +27,7 @@ export function BotonAgente({ etiqueta = 'Agente', ancho }: { etiqueta?: string;
     <Animated.View style={[estilo, ancho && s.ancho]}>
       <AnimatedPressable
         onPress={abrir}
-        style={[s.pastilla, ancho && s.pastillaAncha]}
+        style={[s.pastilla, ancho && s.pastillaAncha, minimal && s.minimal, compacto && { paddingHorizontal: 8 }]}
         accessibilityRole="button"
         accessibilityLabel={
           alertasCount > 0
@@ -35,11 +36,11 @@ export function BotonAgente({ etiqueta = 'Agente', ancho }: { etiqueta?: string;
         }
         testID="boton-agente"
       >
-        <Sparkles size={17} color={AGENTE.marca} />
+        <Sparkles size={17} color={minimal ? MINIMAL.tinta : AGENTE.marca} />
         <Text style={s.texto}>{etiqueta}</Text>
         {alertasCount > 0 ? (
-          <View style={s.badge} testID="boton-agente-badge">
-            <Text style={s.badgeTexto}>{badgeTexto}</Text>
+          <View style={[s.badge, minimal && s.badgeMinimal]} testID="boton-agente-badge">
+            <Text style={[s.badgeTexto, minimal && { color: MINIMAL.tinta }]}>{badgeTexto}</Text>
           </View>
         ) : null}
       </AnimatedPressable>
@@ -49,6 +50,8 @@ export function BotonAgente({ etiqueta = 'Agente', ancho }: { etiqueta?: string;
 
 const s = StyleSheet.create({
   ancho: { alignSelf: 'stretch' },
+  minimal: { backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.bordeChip },
+  badgeMinimal: { backgroundColor: MINIMAL.accionSecundaria },
   pastilla: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
     minHeight: 48, paddingHorizontal: 12, borderRadius: 24,

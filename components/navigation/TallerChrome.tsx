@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type ColorValue } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
 import { Image } from 'expo-image';
 import { router, usePathname, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -164,8 +164,8 @@ export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: P
                   {seccion.etiqueta}
                 </InstitutionalText>
                 {conteo > 0 ? (
-                  <View style={styles.navBadge}>
-                    <InstitutionalText role="captionBold" color="onPrimary">
+                  <View style={[styles.navBadge, oscuro && styles.contadorOscuro]}>
+                    <InstitutionalText role="captionBold" color="onPrimary" style={oscuro ? { color: MINIMAL.tinta } : undefined}>
                       {conteo > 9 ? '9+' : String(conteo)}
                     </InstitutionalText>
                   </View>
@@ -190,11 +190,11 @@ export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: P
           >
             <Icono size={18} color={oscuro ? MINIMAL.tenue : I.ink} strokeWidth={ICON_STROKE_WIDTH} />
             <InstitutionalText role="body" style={[styles.navTexto, oscuro && { color: MINIMAL.tenue }]}>{etiqueta}</InstitutionalText>
-            {conteo > 0 ? <InstitutionalText role="captionBold" color="primary">{String(conteo)}</InstitutionalText> : null}
+            {conteo > 0 ? <InstitutionalText role="captionBold" color="primary" style={oscuro ? { color: MINIMAL.tenue } : undefined}>{String(conteo)}</InstitutionalText> : null}
           </Pressable>
         ))}
       </ScrollView>
-      <BotonAgente etiqueta="Agente del taller" ancho />
+      <BotonAgente etiqueta="Agente del taller" ancho minimal={oscuro} />
       <Pressable
         onPress={abrirNuevaCotizacion}
         style={[styles.cta, oscuro && styles.ctaOscuro]}
@@ -211,6 +211,8 @@ export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: P
 
 export function NuevaCotizacionFlotante({ bottom }: { bottom: number }) {
   const oscuro = usePathname() === '/cotizaciones';
+  const { width } = useWindowDimensions();
+  const estrecho = oscuro && width < 360;
   const { abrirNuevaCotizacion, fijarReservaLista } = useTallerShell();
   useEffect(() => () => fijarReservaLista(0), [fijarReservaLista]);
   return (
@@ -222,7 +224,7 @@ export function NuevaCotizacionFlotante({ bottom }: { bottom: number }) {
       <View style={styles.flotanteFila} pointerEvents="box-none">
         <Pressable
           onPress={abrirNuevaCotizacion}
-          style={[styles.flotante, oscuro && styles.flotanteOscuro]}
+          style={[styles.flotante, oscuro && styles.flotanteOscuro, estrecho && { paddingHorizontal: 10 }]}
           accessibilityRole="button"
           accessibilityLabel="Nueva cotización"
           {...webKeyboardProps(false, abrirNuevaCotizacion)}
@@ -230,7 +232,7 @@ export function NuevaCotizacionFlotante({ bottom }: { bottom: number }) {
           <Plus size={16} color={oscuro ? MINIMAL.sobreBlanco : I.onDark} strokeWidth={2.25} />
           <InstitutionalText role="bodyBold" color={I.onDark} style={oscuro ? { color: MINIMAL.sobreBlanco } : undefined}>Nueva cotización</InstitutionalText>
         </Pressable>
-        <BotonAgente />
+        <BotonAgente minimal={oscuro} compacto={estrecho} />
       </View>
     </View>
   );
@@ -245,12 +247,13 @@ export function AgendaTabIcon({
   focused: boolean;
   conteo: number;
 }) {
+  const oscuro = usePathname() === '/cotizaciones';
   return (
     <View>
       <CalendarDays size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
       {conteo > 0 ? (
-        <View style={styles.tabBadge}>
-          <InstitutionalText role="captionBold" color="onPrimary" style={styles.tabBadgeText}>
+        <View style={[styles.tabBadge, oscuro && styles.contadorOscuro]}>
+          <InstitutionalText role="captionBold" color="onPrimary" style={[styles.tabBadgeText, oscuro && { color: MINIMAL.tinta }]}>
             {conteo > 9 ? '9+' : String(conteo)}
           </InstitutionalText>
         </View>
@@ -270,10 +273,11 @@ function IconoNav({
   onPress: () => void;
   conteo?: number;
 }) {
+  const oscuro = usePathname() === '/cotizaciones';
   return (
     <Pressable onPress={onPress} style={styles.icono} accessibilityRole="button" accessibilityLabel={label}>
       {children}
-      {conteo > 0 ? <View style={styles.punto} /> : null}
+      {conteo > 0 ? <View style={[styles.punto, oscuro && { backgroundColor: MINIMAL.tintaSuave }]} /> : null}
     </Pressable>
   );
 }
@@ -310,6 +314,9 @@ const styles = StyleSheet.create({
   lateralOscuro: {
     backgroundColor: MINIMAL.fondo,
     borderRightColor: MINIMAL.borde,
+  },
+  contadorOscuro: {
+    backgroundColor: MINIMAL.accionSecundaria,
   },
   navItemOnOscuro: {
     backgroundColor: MINIMAL.elevado,
