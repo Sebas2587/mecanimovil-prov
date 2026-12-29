@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import {
   VehiculoPatenteSection,
   VEHICULO_PATENTE_VACIO,
@@ -12,6 +12,26 @@ const mockConsultarPatente = jest.fn();
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
+
+jest.mock('react-native-reanimated', () => {
+  const { View } = require('react-native');
+  return {
+    __esModule: true,
+    default: { View, createAnimatedComponent: (c: unknown) => c },
+    Easing: { out: (v: unknown) => v, cubic: (v: number) => v },
+    interpolate: (v: number) => v,
+    useAnimatedStyle: (fn: () => object) => fn(),
+    useReducedMotion: () => false,
+    useSharedValue: (value: number) =>
+      require('react').useRef({
+        value,
+        set(next: number) {
+          this.value = next;
+        },
+      }).current,
+    withTiming: (v: unknown) => v,
+  };
+});
 
 jest.mock('lucide-react-native', () => {
   const React = require('react');
@@ -157,5 +177,37 @@ describe('Consulta de patente sin duplicar', () => {
 
     await fireEvent.press(getByTestId('patente-minimal-manual'));
     expect(await findByTestId('patente-minimal-marca')).toBeTruthy();
+  });
+
+  it('PatentePasoMinimal busca una patente de 5 caracteres con enviar y descarta respuestas tardías', async () => {
+    let resolverPrimera: (v: unknown) => void = () => {};
+    let resolverSegunda: (v: unknown) => void = () => {};
+    mockConsultarPatente
+      .mockImplementationOnce(() => new Promise((resolve) => { resolverPrimera = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolverSegunda = resolve; }));
+
+    const ui = await render(<WrapperMinimal />);
+    const input = ui.getByTestId('patente-minimal-input');
+    await fireEvent.changeText(input, 'AB123');
+    expect(mockConsultarPatente).not.toHaveBeenCalled();
+    await fireEvent(input, 'submitEditing');
+    expect(mockConsultarPatente).toHaveBeenCalledWith('AB123');
+
+    await fireEvent.changeText(input, 'CD4567');
+    await act(async () => {
+      resolverSegunda({ patente: 'CD4567', marca_nombre: 'Mazda', modelo_nombre: 'CX-5' });
+    });
+    expect(await ui.findByTestId('patente-minimal-ficha')).toBeTruthy();
+    await act(async () => {
+      resolverPrimera({ patente: 'AB123', marca_nombre: 'Toyota', modelo_nombre: 'Yaris' });
+    });
+    expect(ui.queryByText('Toyota')).toBeNull();
+    expect(ui.queryByText('Mazda')).toBeTruthy();
+    expect(ui.getByTestId('patente-minimal-input').props.value).toBe('CD45 67');
+
+    await fireEvent.changeText(input, 'AB123');
+    await fireEvent(input, 'submitEditing');
+    expect(await ui.findByText('Toyota')).toBeTruthy();
+    expect(mockConsultarPatente).toHaveBeenCalledTimes(2);
   });
 });

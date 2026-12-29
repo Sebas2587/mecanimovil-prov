@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,6 +11,14 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Animated, {
+  Easing,
+  interpolate,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, RotateCw } from 'lucide-react-native';
 import {
@@ -21,6 +30,7 @@ import {
 import { useFuenteMinimal } from '@/components/minimal/fuente';
 import { MINIMAL } from '@/components/minimal/tokens';
 import { compactarPatente, consultarPatente } from '@/services/vehiculoService';
+import type { ConsultaPatenteResponse } from '@/services/vehiculoService';
 import type { VehiculoPatenteState } from '@/components/chats/VehiculoPatenteSection';
 import { VEHICULO_PATENTE_VACIO } from '@/components/chats/VehiculoPatenteSection';
 import {
@@ -31,7 +41,12 @@ import {
 } from '@/utils/consultaPatente';
 import { haptics } from '@/utils/haptics';
 
-type SubPaso = 'ingreso' | 'ficha' | 'manual';
+const CampoAnimado = Animated.createAnimatedComponent(TextInput);
+
+type Estado = 'vacio' | 'buscando' | 'ficha' | 'error' | 'manual';
+type Resultado =
+  | { ok: true; datos: ConsultaPatenteResponse }
+  | { ok: false; error: unknown };
 
 type Props = {
   value: VehiculoPatenteState;
@@ -40,6 +55,50 @@ type Props = {
   onContinuar: () => void;
   onCuotaError?: (mensaje: string) => void;
 };
+
+/** Expande el contenedor a la altura de su contenido, con fade y un desplazamiento corto. */
+function Aparicion({ children, reducir }: { children: React.ReactNode; reducir: boolean }) {
+  const progreso = useSharedValue(reducir ? 1 : 0);
+  const altura = useSharedValue(0);
+  const [altoMedido, setAltoMedido] = useState(0);
+  const [terminado, setTerminado] = useState(reducir);
+  const medido = altoMedido > 0;
+
+  useEffect(() => {
+    altura.set(altoMedido);
+  }, [altoMedido, altura]);
+
+  useEffect(() => {
+    if (!medido || reducir) return;
+    progreso.set(withTiming(1, { duration: 340, easing: Easing.out(Easing.cubic) }));
+    const t = setTimeout(() => setTerminado(true), 360);
+    return () => clearTimeout(t);
+  }, [medido, progreso, reducir]);
+
+  const animando = medido && !terminado && !reducir;
+  const contenedor = useAnimatedStyle(() => ({
+    height: animando ? altura.value * progreso.value : ('auto' as const),
+    opacity: progreso.value,
+    overflow: 'hidden',
+  }));
+  const contenido = useAnimatedStyle(() => ({
+    transform: [{ translateY: (1 - progreso.value) * 12 }],
+  }));
+
+  return (
+    <Animated.View style={contenedor}>
+      <Animated.View
+        style={[styles.medida, animando ? styles.medidaAbsoluta : null, contenido]}
+        onLayout={(e) => {
+          const h = e.nativeEvent.layout.height;
+          if (h > 0) setAltoMedido(h);
+        }}
+      >
+        {children}
+      </Animated.View>
+    </Animated.View>
+  );
+}
 
 export function PatentePasoMinimal({
   value,
@@ -51,63 +110,63 @@ export function PatentePasoMinimal({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const interCargada = useFuenteMinimal();
+  const reducir = useReducedMotion();
   const estrecha = width < 360;
   const ancha = width >= 768;
 
-  const [subPaso, setSubPaso] = useState<SubPaso>(() => (value.desdePatente ? 'ficha' : 'ingreso'));
+  const [estado, setEstado] = useState<Estado>(() => (value.desdePatente ? 'ficha' : 'vacio'));
   const [textoPatente, setTextoPatente] = useState(() => formatearPatenteIngreso(value.patente));
   const [enfocado, setEnfocado] = useState(false);
-  const [buscando, setBuscando] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const inputRef = useRef<TextInput>(null);
+  const patenteActualRef = useRef(compactarPatente(value.patente));
+  const secuenciaRef = useRef(0);
+  const consultasRef = useRef(new Map<string, Promise<Resultado>>());
+  const [haBuscado, setHaBuscado] = useState(Boolean(value.desdePatente));
 
-  const ultimaConsultadaRef = useRef<string>(value.desdePatente ? compactarPatente(value.patente) : '');
-  const enCursoRef = useRef<string>('');
-  const valueRef = useRef(value);
-  valueRef.current = value;
+  useEffect(() => () => {
+    secuenciaRef.current += 1;
+  }, []);
 
-  useEffect(() => {
-    if (value.desdePatente && subPaso === 'ingreso' && !buscando) {
-      setTextoPatente(formatearPatenteIngreso(value.patente));
-    }
-  }, [value.desdePatente, value.patente, subPaso, buscando]);
+  const cerrarTeclado = useCallback(() => {
+    inputRef.current?.blur();
+    Keyboard.dismiss();
+  }, []);
 
   const ejecutarConsulta = useCallback(
     async (raw: string, opts?: { forzar?: boolean }) => {
       const compacta = compactarPatente(raw);
       if (compacta.length < 5) return;
-      if (enCursoRef.current === compacta) return;
-      if (!opts?.forzar && ultimaConsultadaRef.current === compacta) return;
-
-      enCursoRef.current = compacta;
-      ultimaConsultadaRef.current = compacta;
-      setBuscando(true);
+      cerrarTeclado();
+      setHaBuscado(true);
+      const secuencia = ++secuenciaRef.current;
+      setEstado('buscando');
       setErrorMsg(null);
-      try {
-        const data = await consultarPatente(compacta);
-        const mapeado = mapearConsultaPatente(data, compacta);
-        onChange(mapeado);
-        setTextoPatente(formatearPatenteIngreso(mapeado.patente));
-        setSubPaso('ficha');
+
+      let consulta = consultasRef.current.get(compacta);
+      if (!consulta || opts?.forzar) {
+        consulta = consultarPatente(compacta).then(
+          (datos): Resultado => ({ ok: true, datos }),
+          (error): Resultado => ({ ok: false, error }),
+        );
+        consultasRef.current.set(compacta, consulta);
+      }
+      const resultado = await consulta;
+      if (secuencia !== secuenciaRef.current || patenteActualRef.current !== compacta) return;
+
+      if (resultado.ok) {
+        onChange(mapearConsultaPatente(resultado.datos, compacta));
+        setEstado('ficha');
         haptics.exito();
-      } catch (err) {
-        const { esCuota, mensaje } = clasificarErrorPatente(err);
-        onChange({
-          ...valueRef.current,
-          patente: compacta,
-          desdePatente: false,
-        });
+      } else {
+        const { esCuota, mensaje } = clasificarErrorPatente(resultado.error);
+        onChange({ ...VEHICULO_PATENTE_VACIO, patente: compacta });
         setErrorMsg(mensaje);
-        if (esCuota) {
-          onCuotaError?.(mensaje);
-        }
-      } finally {
-        if (enCursoRef.current === compacta) {
-          enCursoRef.current = '';
-        }
-        setBuscando(false);
+        setEstado('error');
+        if (esCuota) onCuotaError?.(mensaje);
       }
     },
-    [onChange, onCuotaError],
+    [cerrarTeclado, onChange, onCuotaError],
   );
 
   const handlePatenteChange = useCallback(
@@ -115,19 +174,14 @@ export function PatentePasoMinimal({
       const formateada = formatearPatenteIngreso(text);
       const compacta = compactarPatente(formateada);
       setTextoPatente(formateada);
+      if (compacta === patenteActualRef.current) return;
+      patenteActualRef.current = compacta;
+      secuenciaRef.current += 1;
+      setEstado('vacio');
       setErrorMsg(null);
+      onChange({ ...VEHICULO_PATENTE_VACIO, patente: compacta });
 
-      if (compacta.length < 5) {
-        ultimaConsultadaRef.current = '';
-      }
-
-      if (valueRef.current.desdePatente) {
-        onChange({ ...VEHICULO_PATENTE_VACIO, patente: compacta });
-      } else {
-        onChange({ ...valueRef.current, patente: compacta });
-      }
-
-      if (compacta.length === 6 && compacta !== ultimaConsultadaRef.current) {
+      if (compacta.length === 6) {
         void ejecutarConsulta(compacta);
       }
     },
@@ -135,39 +189,39 @@ export function PatentePasoMinimal({
   );
 
   const compactaActual = compactarPatente(textoPatente);
-  const puedeBuscar = compactaActual.length >= 5 && !buscando;
 
-  const handleBuscarPress = useCallback(() => {
-    if (!puedeBuscar) return;
-    haptics.ligero();
-    void ejecutarConsulta(compactaActual, { forzar: true });
-  }, [puedeBuscar, ejecutarConsulta, compactaActual]);
-
-  const handleVolver = useCallback(() => {
-    haptics.seleccion();
-    if (subPaso === 'ficha' || subPaso === 'manual') {
-      setSubPaso('ingreso');
-      return;
+  const handleEnviar = useCallback(() => {
+    const compacta = patenteActualRef.current;
+    if (compacta.length >= 5 && estado === 'vacio') {
+      void ejecutarConsulta(compacta);
+    } else {
+      cerrarTeclado();
     }
-    onCerrar();
-  }, [subPaso, onCerrar]);
+  }, [cerrarTeclado, ejecutarConsulta, estado]);
+
+  const handleReintentar = useCallback(() => {
+    haptics.ligero();
+    void ejecutarConsulta(patenteActualRef.current, { forzar: true });
+  }, [ejecutarConsulta]);
 
   const handleSinPatente = useCallback(() => {
     haptics.seleccion();
+    secuenciaRef.current += 1;
+    cerrarTeclado();
     onChange({ ...VEHICULO_PATENTE_VACIO });
     onContinuar();
-  }, [onChange, onContinuar]);
+  }, [cerrarTeclado, onChange, onContinuar]);
 
   const handleCompletarManual = useCallback(() => {
     haptics.seleccion();
-    setErrorMsg(null);
-    setSubPaso('manual');
+    setEstado('manual');
   }, []);
 
-  const handleContinuarConfirmado = useCallback(() => {
+  const handleContinuar = useCallback(() => {
     haptics.medio();
+    cerrarTeclado();
     onContinuar();
-  }, [onContinuar]);
+  }, [cerrarTeclado, onContinuar]);
 
   const campos = useMemo(() => camposFichaVehiculo(value), [value]);
   const filasFicha = useMemo(() => {
@@ -179,6 +233,39 @@ export function PatentePasoMinimal({
   }, [campos]);
 
   const puedeContinuarManual = Boolean(value.marca.trim() && value.modelo.trim());
+  const mostrarContinuar = estado === 'ficha' || (estado === 'manual' && puedeContinuarManual);
+
+  const compacto = useSharedValue(estado !== 'vacio' ? 1 : 0);
+  useEffect(() => {
+    const destino = estado !== 'vacio' || (haBuscado && compactaActual.length > 0) ? 1 : 0;
+    compacto.value = reducir
+      ? destino
+      : withTiming(destino, { duration: 320, easing: Easing.out(Easing.cubic) });
+  }, [compacto, compactaActual, estado, haBuscado, reducir]);
+
+  const altoInicial = estrecha ? 110 : 128;
+  const fuenteInicial = estrecha ? 32 : 42;
+  const cajaAnimada = useAnimatedStyle(() => ({
+    height: interpolate(compacto.value, [0, 1], [altoInicial, 76]),
+    borderRadius: interpolate(compacto.value, [0, 1], [26, 20]),
+  }));
+  const textoAnimado = useAnimatedStyle(() => ({
+    fontSize: interpolate(compacto.value, [0, 1], [fuenteInicial, estrecha ? 26 : 30]),
+    letterSpacing: interpolate(compacto.value, [0, 1], [estrecha ? 4 : 6, 3]),
+  }));
+
+  const cta = useSharedValue(0);
+  useEffect(() => {
+    if (!mostrarContinuar) {
+      cta.value = 0;
+      return;
+    }
+    cta.value = reducir ? 1 : withTiming(1, { duration: 300, easing: Easing.out(Easing.cubic) });
+  }, [cta, mostrarContinuar, reducir]);
+  const ctaAnimado = useAnimatedStyle(() => ({
+    opacity: cta.value,
+    transform: [{ translateY: (1 - cta.value) * 16 }],
+  }));
 
   return (
     <FuenteMinimalContext.Provider value={interCargada}>
@@ -192,21 +279,12 @@ export function PatentePasoMinimal({
         ]}
         testID="patente-paso-minimal"
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.flex}
-        >
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
           <View style={[styles.columna, ancha && styles.columnaAncha]}>
-            {/* Barra superior: volver + indicador de pasos */}
             <View style={styles.topBar}>
-              <BotonIconoMinimal
-                onPress={handleVolver}
-                label={subPaso === 'ingreso' ? 'Cerrar' : 'Volver'}
-                testID="patente-minimal-volver"
-              >
+              <BotonIconoMinimal onPress={onCerrar} label="Cerrar" testID="patente-minimal-volver">
                 <ChevronLeft size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
               </BotonIconoMinimal>
-
               <View style={styles.steps} accessibilityLabel="Paso 1 de 3">
                 <View style={[styles.stepBar, styles.stepBarOn]} />
                 <View style={styles.stepBar} />
@@ -215,7 +293,6 @@ export function PatentePasoMinimal({
                   Paso 1 de 3
                 </TextoMinimal>
               </View>
-
               <View style={styles.topSpacer} />
             </View>
 
@@ -225,86 +302,78 @@ export function PatentePasoMinimal({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              {subPaso === 'ingreso' ? (
-                <>
-                  <TextoMinimal
-                    peso="semi"
-                    size={estrecha ? 30 : 34}
-                    style={styles.h1}
-                    accessibilityRole="header"
-                  >
-                    Ingresa la patente
-                  </TextoMinimal>
-                  <TextoMinimal size={16} color={MINIMAL.tenue} style={styles.sub}>
-                    Escribe las letras y los números del auto.
-                  </TextoMinimal>
+              <TextoMinimal peso="semi" size={estrecha ? 30 : 34} style={styles.h1} accessibilityRole="header">
+                {estado === 'ficha' ? 'Confirma el auto' : 'Ingresa la patente'}
+              </TextoMinimal>
+              <TextoMinimal size={estrecha ? 15 : 16} color={MINIMAL.tenue} style={styles.sub}>
+                {estado === 'ficha'
+                  ? 'Revisa que los datos sean correctos.'
+                  : estrecha ? 'Escribe la patente de tu auto.' : 'Escribe las letras y los números del auto.'}
+              </TextoMinimal>
 
-                  <TextoMinimal peso="medio" size={15} color={MINIMAL.secundario} style={styles.fieldLabel}>
-                    Patente
-                  </TextoMinimal>
+              <TextoMinimal peso="medio" size={15} color={MINIMAL.secundario} style={styles.fieldLabel}>
+                Patente
+              </TextoMinimal>
 
-                  <View
-                    style={[
-                      styles.manualBox,
-                      estrecha && styles.manualBoxEstrecha,
-                      enfocado && styles.manualBoxEnfocado,
-                      errorMsg && styles.manualBoxError,
-                    ]}
-                  >
-                    <TextInput
-                      value={textoPatente}
-                      onChangeText={handlePatenteChange}
-                      onFocus={() => setEnfocado(true)}
-                      onBlur={() => setEnfocado(false)}
-                      onSubmitEditing={handleBuscarPress}
-                      placeholder="ABCD 12"
-                      placeholderTextColor="#3A3A40"
-                      autoCapitalize="characters"
-                      autoCorrect={false}
-                      maxLength={7}
-                      editable={!buscando}
-                      returnKeyType="search"
-                      accessibilityLabel="Patente"
-                      testID="patente-minimal-input"
-                      style={[
-                        styles.plateInput,
-                        estrecha && styles.plateInputEstrecha,
-                        interCargada ? styles.plateInputInter : null,
-                      ]}
-                    />
+              <Animated.View
+                style={[
+                  styles.manualBox,
+                  cajaAnimada,
+                  enfocado && styles.manualBoxEnfocado,
+                  estado === 'error' && styles.manualBoxError,
+                ]}
+              >
+                <CampoAnimado
+                  ref={inputRef}
+                  value={textoPatente}
+                  onChangeText={handlePatenteChange}
+                  onFocus={() => setEnfocado(true)}
+                  onBlur={() => setEnfocado(false)}
+                  onSubmitEditing={handleEnviar}
+                  placeholder="ABCD 12"
+                  placeholderTextColor="#3A3A40"
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  maxLength={7}
+                  returnKeyType="search"
+                  accessibilityLabel="Patente"
+                  testID="patente-minimal-input"
+                  style={[
+                    styles.plateInput,
+                    estrecha && styles.plateInputEstrecha,
+                    interCargada ? styles.plateInputInter : null,
+                    textoAnimado,
+                  ]}
+                />
+              </Animated.View>
+
+              {estado === 'buscando' ? (
+                <Aparicion key={'carga-' + compactaActual} reducir={reducir}>
+                  <View style={styles.estadoCarga} testID="patente-minimal-cargando" accessibilityLiveRegion="polite">
+                    <ActivityIndicator size="small" color={MINIMAL.tenue} />
+                    <TextoMinimal size={14} color={MINIMAL.tenue}>Consultando patente…</TextoMinimal>
                   </View>
+                </Aparicion>
+              ) : null}
 
-                  <TextoMinimal size={14} color={MINIMAL.tenue} style={styles.manualHint}>
-                    Mayúsculas y separación automáticas
-                  </TextoMinimal>
-
-                  {buscando ? (
-                    <View style={styles.estadoCarga} testID="patente-minimal-cargando">
-                      <ActivityIndicator size="small" color={MINIMAL.tinta} />
-                      <TextoMinimal size={15} color={MINIMAL.secundario}>
-                        Consultando patente…
-                      </TextoMinimal>
-                    </View>
-                  ) : null}
-
-                  {errorMsg && !buscando ? (
-                    <View style={styles.errorCard} testID="patente-minimal-error">
+              {estado === 'error' && errorMsg ? (
+                <Aparicion key={'error-' + compactaActual} reducir={reducir}>
+                  <View style={styles.resultado}>
+                    <View style={styles.errorCard} testID="patente-minimal-error" accessibilityLiveRegion="polite">
                       <EstadoPildora etiqueta="No encontrada" tono="rechazada" />
                       <TextoMinimal size={14} color={MINIMAL.secundario} style={styles.errorTexto}>
                         {errorMsg}
                       </TextoMinimal>
                       <View style={styles.errorAcciones}>
                         <Pressable
-                          onPress={handleBuscarPress}
+                          onPress={handleReintentar}
                           style={styles.errorBtnSec}
                           accessibilityRole="button"
                           accessibilityLabel="Reintentar"
                           testID="patente-minimal-reintentar"
                         >
                           <RotateCw size={15} color={MINIMAL.tinta} strokeWidth={1.8} />
-                          <TextoMinimal peso="medio" size={14} color={MINIMAL.tinta}>
-                            Reintentar
-                          </TextoMinimal>
+                          <TextoMinimal peso="medio" size={14} color={MINIMAL.tinta}>Reintentar</TextoMinimal>
                         </Pressable>
                         <Pressable
                           onPress={handleCompletarManual}
@@ -313,37 +382,25 @@ export function PatentePasoMinimal({
                           accessibilityLabel="Completar a mano"
                           testID="patente-minimal-manual"
                         >
-                          <TextoMinimal peso="medio" size={14} color={MINIMAL.tinta}>
-                            Completar a mano
-                          </TextoMinimal>
+                          <TextoMinimal peso="medio" size={14} color={MINIMAL.tinta}>Completar a mano</TextoMinimal>
                         </Pressable>
                       </View>
                     </View>
-                  ) : null}
-                </>
-              ) : subPaso === 'ficha' ? (
-                <>
-                  <TextoMinimal
-                    peso="semi"
-                    size={estrecha ? 30 : 34}
-                    style={styles.h1}
-                    accessibilityRole="header"
-                  >
-                    Confirma el auto
-                  </TextoMinimal>
-                  <TextoMinimal size={16} color={MINIMAL.tenue} style={styles.sub}>
-                    Revisa que los datos sean correctos.
-                  </TextoMinimal>
+                  </View>
+                </Aparicion>
+              ) : null}
 
-                  <View style={styles.vcard} testID="patente-minimal-ficha">
-                    <View style={styles.vtop}>
-                      <TextoMinimal peso="semi" size={estrecha ? 22 : 25} style={styles.vplate}>
-                        {formatearPatenteIngreso(value.patente)}
-                      </TextoMinimal>
-                      <EstadoPildora etiqueta="Identificado" tono="ok" />
-                    </View>
-
-                    {filasFicha.length > 0 ? (
+              {estado === 'ficha' ? (
+                <Aparicion key={'ficha-' + compactaActual} reducir={reducir}>
+                  <View style={styles.resultado}>
+                    <View style={styles.vcard} testID="patente-minimal-ficha">
+                      <View style={styles.vtop}>
+                        <TextoMinimal peso="semi" size={17} style={styles.flex} numberOfLines={1}>
+                          {[value.marca, value.modelo].filter(Boolean).join(' ') || 'Vehículo'}
+                        </TextoMinimal>
+                        <EstadoPildora etiqueta="Identificado" tono="ok" />
+                      </View>
+                                          {filasFicha.length > 0 ? (
                       <View style={styles.grid}>
                         {filasFicha.map(([izq, der]) => (
                           <View key={izq.key} style={styles.gridRow}>
@@ -399,35 +456,19 @@ export function PatentePasoMinimal({
                         </View>
                       </View>
                     ) : null}
+
+                    </View>
                   </View>
+                </Aparicion>
+              ) : null}
 
-                  <Pressable
-                    onPress={handleVolver}
-                    style={styles.linkSecundario}
-                    accessibilityRole="button"
-                    accessibilityLabel="Cambiar patente"
-                  >
-                    <TextoMinimal peso="medio" size={15} color={MINIMAL.tenue}>
-                      Cambiar patente
+              {estado === 'manual' ? (
+                <Aparicion key={'manual-' + compactaActual} reducir={reducir}>
+                  <View style={[styles.manualForm, styles.resultado]} testID="patente-minimal-formulario-manual">
+                    <TextoMinimal peso="semi" size={17} style={styles.manualTitulo}>
+                      Completa los datos del vehículo
                     </TextoMinimal>
-                  </Pressable>
-                </>
-              ) : (
-                <>
-                  <TextoMinimal
-                    peso="semi"
-                    size={estrecha ? 30 : 34}
-                    style={styles.h1}
-                    accessibilityRole="header"
-                  >
-                    Datos del vehículo
-                  </TextoMinimal>
-                  <TextoMinimal size={16} color={MINIMAL.tenue} style={styles.sub}>
-                    Completa marca y modelo para continuar.
-                  </TextoMinimal>
-
-                  <View style={styles.manualForm}>
-                    <View style={styles.manualField}>
+                                        <View style={styles.manualField}>
                       <TextoMinimal peso="medio" size={14} color={MINIMAL.secundario}>
                         Marca *
                       </TextoMinimal>
@@ -489,65 +530,34 @@ export function PatentePasoMinimal({
                         />
                       </View>
                     </View>
+
                   </View>
-                </>
-              )}
+                </Aparicion>
+              ) : null}
             </ScrollView>
 
-            {/* Pie fijo: un solo CTA blanco */}
             <View style={styles.footer}>
-              {subPaso === 'ingreso' ? (
-                <>
+              {mostrarContinuar ? (
+                <Animated.View style={ctaAnimado}>
                   <Pressable
-                    onPress={handleSinPatente}
-                    style={styles.linkSecundario}
+                    onPress={handleContinuar}
+                    style={styles.ctaBlanco}
                     accessibilityRole="button"
-                    accessibilityLabel="Continuar sin patente"
-                    testID="patente-minimal-sin-patente"
+                    accessibilityLabel="Continuar"
+                    testID={estado === 'manual' ? 'patente-minimal-continuar-manual' : 'patente-minimal-continuar'}
                   >
-                    <TextoMinimal peso="medio" size={15} color={MINIMAL.tenue}>
-                      Continuar sin patente
-                    </TextoMinimal>
+                    <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>Continuar</TextoMinimal>
                   </Pressable>
-                  <Pressable
-                    onPress={handleBuscarPress}
-                    disabled={!puedeBuscar}
-                    style={[styles.ctaBlanco, !puedeBuscar && styles.ctaDeshabilitado]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Buscar vehículo"
-                    accessibilityState={{ disabled: !puedeBuscar }}
-                    testID="patente-minimal-buscar"
-                  >
-                    <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
-                      {buscando ? 'Buscando…' : 'Buscar vehículo'}
-                    </TextoMinimal>
-                  </Pressable>
-                </>
-              ) : subPaso === 'ficha' ? (
-                <Pressable
-                  onPress={handleContinuarConfirmado}
-                  style={styles.ctaBlanco}
-                  accessibilityRole="button"
-                  accessibilityLabel="Continuar"
-                  testID="patente-minimal-continuar"
-                >
-                  <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
-                    Continuar
-                  </TextoMinimal>
-                </Pressable>
+                </Animated.View>
               ) : (
                 <Pressable
-                  onPress={handleContinuarConfirmado}
-                  disabled={!puedeContinuarManual}
-                  style={[styles.ctaBlanco, !puedeContinuarManual && styles.ctaDeshabilitado]}
+                  onPress={handleSinPatente}
+                  style={styles.linkSecundario}
                   accessibilityRole="button"
-                  accessibilityLabel="Continuar"
-                  accessibilityState={{ disabled: !puedeContinuarManual }}
-                  testID="patente-minimal-continuar-manual"
+                  accessibilityLabel="Continuar sin patente"
+                  testID="patente-minimal-sin-patente"
                 >
-                  <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
-                    Continuar
-                  </TextoMinimal>
+                  <TextoMinimal peso="medio" size={15} color={MINIMAL.tenue}>Continuar sin patente</TextoMinimal>
                 </Pressable>
               )}
             </View>
@@ -557,7 +567,6 @@ export function PatentePasoMinimal({
     </FuenteMinimalContext.Provider>
   );
 }
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -617,8 +626,8 @@ const styles = StyleSheet.create({
     lineHeight: 23,
   },
   fieldLabel: {
-    marginTop: 28,
-    marginBottom: 12,
+    marginTop: 22,
+    marginBottom: 10,
   },
   manualBox: {
     height: 128,
@@ -646,7 +655,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 6,
     color: MINIMAL.tinta,
-    paddingVertical: 12,
+    paddingVertical: 0,
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as Record<string, string>) : {}),
   },
   plateInputEstrecha: {
@@ -661,15 +670,15 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   estadoCarga: {
-    marginTop: 20,
+    marginTop: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     gap: 10,
-    paddingVertical: 12,
+    paddingVertical: 4,
   },
   errorCard: {
-    marginTop: 20,
+    marginTop: 0,
     backgroundColor: MINIMAL.tarjeta,
     borderWidth: 1,
     borderColor: 'rgba(229,138,138,0.28)',
@@ -701,13 +710,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
+  medida: {
+    width: '100%',
+  },
+  medidaAbsoluta: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+  resultado: {
+    paddingTop: 16,
+  },
+  manualTitulo: {
+    marginBottom: 2,
+  },
   vcard: {
-    marginTop: 24,
+    marginTop: 0,
     backgroundColor: MINIMAL.tarjeta,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
     borderRadius: 28,
-    padding: 22,
+    padding: 20,
   },
   vtop: {
     flexDirection: 'row',
@@ -760,7 +784,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   manualForm: {
-    marginTop: 24,
+    marginTop: 0,
     gap: 16,
   },
   manualField: {
@@ -786,7 +810,9 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
   },
   footer: {
+    minHeight: 70,
     paddingTop: 10,
+    justifyContent: 'flex-end',
     gap: 10,
   },
   ctaBlanco: {
