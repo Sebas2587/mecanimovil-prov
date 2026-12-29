@@ -2,15 +2,14 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { InstitutionalTag } from '@/app/design-system/components/InstitutionalTag';
 import { InstitutionalText } from '@/app/design-system/components/InstitutionalText';
-import { BORDERS, COLORS, SPACING, withOpacity } from '@/app/design-system/tokens';
+import { BORDERS, COLORS, SPACING, SURFACE } from '@/app/design-system/tokens';
 import { TallerPildora } from '@/components/taller/TallerPildora';
 import {
   dudaEstaPendiente,
   dudaTexto,
   type DudaCotizador,
 } from '@/utils/decisionCotizador';
-
-const I = COLORS.institutional;
+import { haptics } from '@/utils/haptics';
 
 type Props = {
   dudas: DudaCotizador[];
@@ -35,7 +34,7 @@ function DudaFila({
       accessibilityLabel={`Duda del cotizador: ${dudaTexto(duda)}`}
     >
       <InstitutionalTag
-        label={pendiente ? 'Pendiente' : 'Confirmada'}
+        label={pendiente ? 'Por confirmar' : 'Confirmada'}
         variant={pendiente ? 'warning' : 'success'}
         size="sm"
         uppercase={false}
@@ -45,7 +44,10 @@ function DudaFila({
         <TallerPildora
           label="Confirmar"
           tono="coral"
-          onPress={() => onConfirmar?.(String(duda.id))}
+          onPress={() => {
+            haptics.exito();
+            onConfirmar?.(String(duda.id));
+          }}
         />
       ) : null}
     </View>
@@ -62,12 +64,12 @@ export function DudasCotizador({
   return (
     <View style={styles.bloque} testID="dudas-cotizador" accessibilityLabel="Dudas del cotizador">
       <InstitutionalText role="bodyBold">
-        {pendientes > 0 ? 'El cotizador necesita tu opinión' : 'Dudas del cotizador'}
+        {pendientes > 0 ? 'El cotizador necesita tu confirmación' : 'Avisos confirmados'}
       </InstitutionalText>
       <InstitutionalText role="caption" color="muted">
         {pendientes > 0
-          ? 'Confirma cada aviso antes de enviar al cliente.'
-          : 'Ya no quedan dudas pendientes.'}
+          ? 'Confirma cada aviso una sola vez para habilitar el envío.'
+          : 'Todos los avisos quedaron confirmados y no se volverán a pedir.'}
       </InstitutionalText>
       {dudas.map((duda) => (
         <DudaFila
@@ -87,11 +89,14 @@ const styles = StyleSheet.create({
   },
   fila: {
     gap: SPACING.fixed.xs,
-    borderRadius: BORDERS.radius.md,
-    backgroundColor: I.surfaceSoft,
-    padding: SPACING.fixed.sm,
+    borderRadius: BORDERS.radius.lg,
+    backgroundColor: SURFACE.canvas,
+    borderWidth: 1,
+    borderColor: SURFACE.border,
+    padding: SPACING.fixed.md,
   },
   filaPendiente: {
-    backgroundColor: withOpacity(I.accentYellow, 0.12),
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
   },
 });

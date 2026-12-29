@@ -19,7 +19,7 @@ import { RegistrarCompraCard } from '@/components/cotizacion/RegistrarCompraCard
 import { CotizacionBorradorAcciones } from '@/components/cotizacion/CotizacionBorradorAcciones';
 import { CotizacionEditorFab, type CotizacionFabAction } from '@/components/cotizacion/CotizacionEditorFab';
 import { cotizacionFabLayout } from '@/components/cotizacion/cotizacionEditorFabLayout';
-import { COPY_PRECIO_TALLER, lineaPendientePrecio } from '@/components/cotizacion/repuestoCerteza';
+import { COPY_PRECIO_TALLER, pendientesPrecioCotizacion } from '@/components/cotizacion/repuestoCerteza';
 import { TallerPildora } from '@/components/taller/TallerPildora';
 import { InstitutionalTag } from '@/app/design-system/components/InstitutionalTag';
 import { InstitutionalText } from '@/app/design-system/components/InstitutionalText';
@@ -372,12 +372,6 @@ export default function CotizacionCanalDetalleScreen() {
           [
             { text: 'Ahora no', style: 'cancel' },
             {
-              text: 'Enviar estimación',
-              onPress: () => {
-                void enviar('estimacion');
-              },
-            },
-            {
               text: 'Confirmar precios',
               onPress: () => editorRef.current?.abrirConfirmarPrecios(),
             },
@@ -571,9 +565,8 @@ export default function CotizacionCanalDetalleScreen() {
   const titulo =
     folioCotizacionLabel(draft.numero_publico)
     || (draft.es_cotizacion_adicional ? 'Trabajo adicional' : 'Cotización');
-  const pendientesPrecio = draft.lineas_pendientes_precio?.length
-    ?? (draft.repuestos ?? []).filter(lineaPendientePrecio).length;
-  const puedeEnviarFirme = draft.puede_enviar_firme ?? pendientesPrecio === 0;
+  const pendientesPrecio = pendientesPrecioCotizacion(draft).length;
+  const puedeEnviarFirme = pendientesPrecio === 0;
   const shareUrl = draft.share_url || draft.url_publica || '';
   const fabActions: CotizacionFabAction[] = [];
   if (draft.estado !== 'borrador' && !editando) {

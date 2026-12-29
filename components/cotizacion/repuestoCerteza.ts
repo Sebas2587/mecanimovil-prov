@@ -6,6 +6,7 @@ import type {
   RepuestoCotizacion,
 } from '@/services/cotizacionCanalService';
 import { tiendaPrecioLinea, urlPrecioLinea } from '@/utils/referenciaTienda';
+import { cobraAlCliente } from '@/utils/decisionCotizador';
 
 export const FAMILIAS_SENSIBLES_UI: Record<string, { label: string; opciones: string[] }> = {
   bujia: { label: 'Tipo de bujía', opciones: ['Cobre', 'Platino', 'Iridio'] },
@@ -38,8 +39,19 @@ export function certezaDe(rep: RepuestoCotizacion): CertezaPrecio {
 }
 
 export function lineaPendientePrecio(rep: RepuestoCotizacion): boolean {
+  if (!cobraAlCliente(rep)) return false;
   const c = certezaDe(rep);
   return c !== 'confirmado' && c !== 'asumido';
+}
+
+/**
+ * Fuente única de verdad para repuestos cobrables que aún requieren fijar precio.
+ * Excluye sugerencias pendientes/descartadas y piezas sin clasificar o dudas.
+ */
+export function pendientesPrecioCotizacion(
+  cotizacion?: { repuestos?: RepuestoCotizacion[] | null } | null,
+): RepuestoCotizacion[] {
+  return (cotizacion?.repuestos ?? []).filter(lineaPendientePrecio);
 }
 
 export function familiaDe(rep: RepuestoCotizacion): string {
@@ -272,12 +284,12 @@ export const COPY_PRECIO_TALLER = {
     'De la tienda es el precio publicado. Con margen es ese precio si la casa cobra más. Hasta que elijas el precio final, el cliente ve el de margen.',
   hintForm: 'Ya está el de la tienda arriba. Cambia el monto solo si pagaste distinto.',
   confirmarHint:
-    'Elige el de la tienda o el de margen. Esto no envía al cliente: después aparece Enviar cotización.',
+    'Fija el precio de cada repuesto cobrable con tienda, margen o monto manual. Después podrás enviar la cotización.',
   clienteVeMargen: 'Hasta que elijas el precio final, el cliente ve el precio con margen, no el de la tienda.',
   usarTiendaTodas: 'Usar el de la tienda en todas',
   usarMargenTodas: 'Usar el de margen en todas',
   alertaFaltanPrecios:
-    'Confirmar precios no envía: eliges el de la tienda o el de margen y sigues aquí. La estimación sí sale al cliente, con rangos.',
+    'Falta fijar el precio de uno o más repuestos. Puedes usar el de la tienda, el de margen o escribir tu monto manual.',
 } as const;
 
 /** Cómo se llama la banda según de dónde viene. */

@@ -35,6 +35,7 @@ import { DudasCotizador } from '@/components/cotizacion/DudasCotizador';
 import { RevisionTallerBanner } from '@/components/cotizacion/RevisionTallerBanner';
 import {
   lineaPendientePrecio,
+  pendientesPrecioCotizacion,
   COPY_PRECIO_TALLER,
   formatRangoClp,
   montosFichaYTecho,
@@ -662,6 +663,9 @@ export const CotizacionIaEditor = React.forwardRef<
         },
       });
       setRepuestoSheet(null);
+      if (pendientesPrecioCotizacion({ repuestos: reps }).length === 0) {
+        setConfirmarPreciosVisible(false);
+      }
     } catch {
       showAlert('No se pudo confirmar', 'Revisa el monto e inténtalo de nuevo.');
     } finally {
@@ -680,7 +684,9 @@ export const CotizacionIaEditor = React.forwardRef<
       const res = await cotizacionCanalService.asumirPrecioRepuesto(current.id, ids, modo);
       aplicarCotizacionServidor(res.cotizacion);
       setRepuestoSheet(null);
-      setConfirmarPreciosVisible(false);
+      if (pendientesPrecioCotizacion(res.cotizacion).length === 0) {
+        setConfirmarPreciosVisible(false);
+      }
     } catch {
       showAlert('No se pudo asumir', 'Intenta de nuevo.');
     } finally {
@@ -1373,11 +1379,8 @@ export const CotizacionIaEditor = React.forwardRef<
         <View style={styles.actionsFooter}>
           {editable && onEnviar && (cotizacion.estado === 'borrador' || cotizacion.emision_pendiente) ? (
             <CotizacionBorradorAcciones
-              pendientesPrecio={
-                cotizacion.lineas_pendientes_precio?.length
-                ?? (cotizacion.repuestos ?? []).filter(lineaPendientePrecio).length
-              }
-              puedeEnviarFirme={cotizacion.puede_enviar_firme ?? true}
+              pendientesPrecio={pendientesPrecioCotizacion(cotizacion).length}
+              puedeEnviarFirme={cotizacion.puede_enviar_firme !== undefined ? pendientesPrecioCotizacion(cotizacion).length === 0 : true}
               enviarFirmeLabel={enviarLabel}
               confirmDisabled={enviando}
               sendDisabled={enviando}
@@ -1446,6 +1449,9 @@ export const CotizacionIaEditor = React.forwardRef<
         cotizacion={cotizacion}
         proveedores={proveedores}
         onAsumir={(ids, modo) => void asumirPrecios(ids, modo || 'techo')}
+        onConfirmarManual={(repuestoId, precioClp) => {
+          void confirmarPrecioLinea({ repuesto_id: repuestoId, precio_clp: precioClp });
+        }}
         onEspecificacion={(repuestoId, spec) => {
           const found = (cotizacion.repuestos ?? []).find((r) => String(r.id) === String(repuestoId));
           if (found) void definirEspecificacionLinea(found, spec);
@@ -1457,8 +1463,8 @@ export const CotizacionIaEditor = React.forwardRef<
           );
           setRepuestoSheet(actual || rep);
         }}
+        onListoParaEnviar={onEnviar ? () => pedirEnvio('cotizacion') : undefined}
         loading={precioBusy}
-        onEnviarEstimacion={(onEnviarEstimacion || onEnviar) ? enviarEstimacion : undefined}
       />
     </View>
   );

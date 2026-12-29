@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { InstitutionalText } from '@/app/design-system/components/InstitutionalText';
 import { SPACING } from '@/app/design-system/tokens';
 import { TallerPildora } from '@/components/taller/TallerPildora';
+import { haptics } from '@/utils/haptics';
 
 type Props = {
   pendientesPrecio: number;
@@ -16,9 +17,9 @@ type Props = {
 };
 
 /**
- * Pie del borrador: un solo primario.
- * Confirmar precios abre la hoja (no envía). Enviar cotización manda el documento.
- * La estimación vive en esa hoja, no como segundo botón aquí.
+ * Pie del borrador: un solo botón primario magenta (#FD2B7B).
+ * Confirmar precios abre la hoja inferior arrastrable (no envía).
+ * Enviar cotización manda el documento firme con precio cerrado.
  */
 export function CotizacionBorradorAcciones({
   pendientesPrecio,
@@ -36,7 +37,10 @@ export function CotizacionBorradorAcciones({
         label={enviarFirmeLabel}
         tono="coral"
         forma="hoja"
-        onPress={onEnviarFirme}
+        onPress={() => {
+          haptics.medio();
+          onEnviarFirme();
+        }}
         disabled={sendDisabled}
         loading={loading}
         style={styles.full}
@@ -47,16 +51,25 @@ export function CotizacionBorradorAcciones({
   return (
     <View style={styles.wrap}>
       {pendientesPrecio > 0 ? (
-        <InstitutionalText role="caption" color="muted" style={styles.nota}>
-          {pendientesPrecio === 1 ? '1 precio sin fijar' : `${pendientesPrecio} precios sin fijar`}
-        </InstitutionalText>
-      ) : <View style={styles.nota} />}
+        <View style={styles.notaWrap}>
+          <View style={styles.warnDot} />
+          <InstitutionalText role="captionBold" color="ink" style={styles.nota} numberOfLines={2}>
+            {pendientesPrecio === 1 ? '1 precio sin fijar' : `${pendientesPrecio} precios sin fijar`}
+          </InstitutionalText>
+        </View>
+      ) : (
+        <View style={styles.notaWrap} />
+      )}
       <TallerPildora
         label="Confirmar precios"
         tono="coral"
         forma="hoja"
-        onPress={onConfirmarPrecios}
+        onPress={() => {
+          haptics.ligero();
+          onConfirmarPrecios();
+        }}
         disabled={confirmDisabled}
+        style={styles.cta}
       />
     </View>
   );
@@ -69,9 +82,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.fixed.md,
   },
+  notaWrap: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  warnDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#e6a817',
+    flexShrink: 0,
+  },
   nota: {
     flex: 1,
     minWidth: 0,
+  },
+  cta: {
+    flexShrink: 0,
   },
   full: {
     alignSelf: 'stretch',
