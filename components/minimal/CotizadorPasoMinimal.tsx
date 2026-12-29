@@ -20,6 +20,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  ArrowUp,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -239,6 +240,8 @@ export type CotizadorPasoMinimalProps = {
   onDescartarBorrador: () => void;
   onAbrirEditorCompleto: () => void;
   onAbrirVistaPrevia: () => void;
+  /** Servicios reales del taller para este vehículo (plantillas). */
+  sugerenciasServicio?: string[];
 };
 
 type EdicionItem =
@@ -292,6 +295,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
     onDescartarBorrador,
     onAbrirEditorCompleto,
     onAbrirVistaPrevia,
+  sugerenciasServicio = [],
   } = props;
 
   const insets = useSafeAreaInsets();
@@ -315,6 +319,9 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   const [especificacionTexto, setEspecificacionTexto] = useState('');
   const [accionBusy, setAccionBusy] = useState(false);
   const [edicion, setEdicion] = useState<EdicionItem>(null);
+  const [datosSheet, setDatosSheet] = useState(false);
+  const [accionDatos, setAccionDatos] = useState<'generar' | 'blanco'>('generar');
+  const [menuPedido, setMenuPedido] = useState(false);
 
   const { data: inbox = [] } = useChatInboxQuery(visible && !cotizacion);
   const contactos = useMemo(() => contactosDesdeInbox(inbox), [inbox]);
@@ -671,6 +678,57 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
     ? formatearMontoCLP(canon.total_clp)
     : 'Incompleto';
 
+  const sugerencias = useMemo(() => {
+    const reales = sugerenciasServicio.map((t) => t.trim()).filter(Boolean);
+    const base = reales.length ? reales : ['Cambio de aceite', 'Pastillas de freno'];
+    return Array.from(new Set(base)).slice(0, 4);
+  }, [sugerenciasServicio]);
+
+  const faltanDatosCliente = useCallback((): string | null => {
+    if (clienteModo === 'mensajes' && !contactoSeleccionado) {
+      return 'Elige un cliente de tus mensajes o cambia a “Nuevo”.';
+    }
+    if (clienteModo === 'mensajes' && contactoSeleccionado) {
+      if (!(contactoSeleccionado.nombre || clienteNombre).trim()) return 'Ingresa el nombre del cliente.';
+    } else if (!clienteNombre.trim()) {
+      return 'Ingresa el nombre del cliente.';
+    }
+    if (modalidad === 'domicilio') {
+      if (!direccion.trim()) return 'Ingresa la dirección para servicio a domicilio.';
+      if (!direccionValidada) return 'Selecciona una dirección válida de la lista de sugerencias.';
+    }
+    return null;
+  }, [
+    clienteModo,
+    contactoSeleccionado,
+    clienteNombre,
+    modalidad,
+    direccion,
+    direccionValidada,
+  ]);
+
+  const pedirDatosOEjecutar = useCallback(
+    (accion: 'generar' | 'blanco') => {
+      Keyboard.dismiss();
+      if (accion === 'generar' && !pedidoTexto.trim()) return;
+      if (faltanDatosCliente()) {
+        setAccionDatos(accion);
+        setDatosSheet(true);
+        return;
+      }
+      if (accion === 'generar') onGenerarIa();
+      else onCrearEnBlanco();
+    },
+    [faltanDatosCliente, onCrearEnBlanco, onGenerarIa, pedidoTexto],
+  );
+
+  const confirmarDatos = useCallback(() => {
+    if (faltanDatosCliente()) return;
+    setDatosSheet(false);
+    if (accionDatos === 'generar') onGenerarIa();
+    else onCrearEnBlanco();
+  }, [accionDatos, faltanDatosCliente, onCrearEnBlanco, onGenerarIa]);
+
   const vistaActual = !cotizacion
     ? (faseIa !== 'idle' ? 'generando' : 'pedido')
     : (mostrarAclaracion ? 'aclaracion' : 'resultado');
@@ -711,9 +769,9 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                 </TextoMinimal>
               </View>
 
-              {cotizacion ? (
+              {cotizacion || vistaActual === 'pedido' ? (
                 <BotonIconoMinimal
-                  onPress={() => setAccionesSheet(true)}
+                  onPress={() => (cotizacion ? setAccionesSheet(true) : setMenuPedido(true))}
                   label="Más opciones"
                   testID="cotizador-minimal-opciones"
                 >
@@ -755,69 +813,762 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
               {/* ================= VISTA 1: PEDIDO ================= */}
               {vistaActual === 'pedido' ? (
                 <AparicionMinimal key="vista-pedido" reducir={reducir}>
-                  <View style={styles.bloque}>
+                  <View>
                     <TextoMinimal
                       peso="semi"
-                      size={estrecha ? 28 : 34}
-                      style={styles.h1}
+                      size={estrecha ? 30 : 36}
+                      style={styles.h1Pedido}
                       accessibilityRole="header"
                     >
-                      ¿Qué servicio necesita?
+                      {'¿Qué servicio\nnecesita?'}
                     </TextoMinimal>
+                    <View style={styles.sugs}>
+                      {sugerencias.map((sug) => (
+                        <Pressable
+                          key={sug}
+                          onPress={() => {
+                            haptics.seleccion();
+                            actualizarPedido(sug);
+                          }}
+                          style={styles.sugChip}
+                          accessibilityRole="button"
+                          accessibilityLabel={sug}
+                          testID="cotizador-minimal-sugerencia"
+                        >
+                          <TextoMinimal size={15} color="#C7C7CC">{sug}</TextoMinimal>
+                        </Pressable>
+                      ))}
+                    </View>
+                    {errorIa && !datosSheet ? (
+                      <View style={styles.errorCard} testID="cotizador-minimal-error">
+                        <TextoMinimal size={14} color="#E58A8A">{errorIa}</TextoMinimal>
+                      </View>
+                    ) : null}
+                  </View>
+                </AparicionMinimal>
+              ) : null}
 
-                    <View style={styles.composerCard}>
-                      {escuchando ? (
-                        <View style={styles.escuchandoRow}>
-                          <View style={styles.puntoVivo} />
-                          <TextoMinimal size={13} color={MINIMAL.tenue}>
-                            Escuchando…
-                          </TextoMinimal>
-                        </View>
-                      ) : null}
-                      <TextInput
-                        value={pedidoTexto}
-                        onChangeText={actualizarPedido}
-                        placeholder="Ej. Cambio de aceite y pastillas de freno delanteras"
-                        placeholderTextColor={MINIMAL.apagado}
-                        multiline
-                        textAlignVertical="top"
-                        style={[
-                          styles.composerInput,
-                          interCargada ? styles.inputInter : null,
-                        ]}
-                        accessibilityLabel="Descripción del servicio"
-                        testID="cotizador-minimal-pedido-input"
-                      />
-                      {dictadoDisponible ? (
-                        <View style={styles.composerTools}>
+              {/* ================= VISTA 2: GENERANDO ================= */}
+              {vistaActual === 'generando' ? (
+                <AparicionMinimal key="vista-generando" reducir={reducir}>
+                  <View>
+                    {pedidoTexto.trim() ? (
+                      <View style={styles.burbujaPedido}>
+                        <TextoMinimal size={16} color={MINIMAL.tinta} style={styles.burbujaTexto}>
+                          {pedidoTexto.trim()}
+                        </TextoMinimal>
+                      </View>
+                    ) : null}
+                    <View
+                      style={styles.lineaGenerando}
+                      testID="cotizador-minimal-generando"
+                      accessibilityLiveRegion="polite"
+                    >
+                      <View style={styles.pulsoHalo}>
+                        <View style={styles.pulsoPunto} />
+                      </View>
+                      <TextoMinimal size={16} color={MINIMAL.tenue}>
+                        {textoEtapaGeneracion(faseIa, progresoIa)}
+                      </TextoMinimal>
+                    </View>
+                  </View>
+                </AparicionMinimal>
+              ) : null}
+
+              {/* ================= VISTA 3: ACLARACIÓN ================= */}
+              {vistaActual === 'aclaracion' && cotizacion ? (
+                <AparicionMinimal key="vista-aclaracion" reducir={reducir}>
+                  <View style={styles.bloque} testID="cotizador-minimal-aclaracion">
+                    {pedidoTexto.trim() || cotizacion.servicio_nombre ? (
+                      <View style={styles.burbujaPedido}>
+                        <TextoMinimal size={16} color={MINIMAL.tinta} style={styles.burbujaTexto}>
+                          {pedidoTexto.trim() || cotizacion.servicio_nombre}
+                        </TextoMinimal>
+                      </View>
+                    ) : null}
+
+                    {dudasPendientes.length > 0 ? (
+                      <>
+                        <TextoMinimal peso="semi" size={24} style={styles.pregunta}>
+                          {dudaTexto(dudasPendientes[0])}
+                        </TextoMinimal>
+                        <View style={styles.respuestas}>
                           <Pressable
-                            onPress={toggleDictado}
-                            style={[
-                              styles.toolBtn,
-                              escuchando && styles.toolBtnActivo,
-                            ]}
+                            onPress={() => void handleConfirmarDuda(String(dudasPendientes[0].id))}
+                            disabled={accionBusy}
+                            style={styles.respuestaBtn}
                             accessibilityRole="button"
-                            accessibilityLabel={escuchando ? 'Detener dictado' : 'Dictar por voz'}
-                            testID="cotizador-minimal-dictar"
+                            accessibilityLabel="Confirmar y continuar"
+                            testID="cotizador-minimal-confirmar-duda"
                           >
-                            {escuchando ? (
-                              <Square size={15} color={MINIMAL.sobreBlanco} strokeWidth={2} />
-                            ) : (
-                              <Mic size={16} color={MINIMAL.tinta} strokeWidth={1.8} />
-                            )}
-                            <TextoMinimal
-                              peso="medio"
-                              size={14}
-                              color={escuchando ? MINIMAL.sobreBlanco : MINIMAL.tinta}
-                            >
-                              {escuchando ? 'Detener' : 'Dictar'}
+                            <TextoMinimal peso="medio" size={16}>
+                              {accionBusy ? 'Confirmando…' : 'Confirmar y continuar'}
                             </TextoMinimal>
+                            <ChevronRight size={18} color={MINIMAL.apagado} />
                           </Pressable>
                         </View>
+                      </>
+                    ) : specsPendientes.length > 0 ? (
+                      <>
+                        <TextoMinimal peso="semi" size={24} style={styles.pregunta}>
+                          ¿Qué especificación usamos para {specsPendientes[0].nombre}?
+                        </TextoMinimal>
+                        {specsPendientes[0].opciones?.length ? (
+                          <View style={styles.respuestas}>
+                            {specsPendientes[0].opciones.slice(0, 3).map((op) => {
+                              const label = op.especificacion || op.nombre;
+                              return (
+                                <Pressable
+                                  key={op.id}
+                                  onPress={() =>
+                                    void handleDefinirEspecificacion(specsPendientes[0], label)
+                                  }
+                                  disabled={accionBusy}
+                                  style={styles.respuestaBtn}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={label}
+                                >
+                                  <TextoMinimal peso="medio" size={16} style={styles.flex} numberOfLines={1}>
+                                    {label}
+                                  </TextoMinimal>
+                                  <ChevronRight size={18} color={MINIMAL.apagado} />
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        ) : null}
+                        <View style={styles.replyRow}>
+                          <TextInput
+                            value={especificacionTexto}
+                            onChangeText={setEspecificacionTexto}
+                            placeholder="Escribe la especificación…"
+                            placeholderTextColor={MINIMAL.apagado}
+                            style={[styles.replyInput, interCargada ? styles.inputInter : null]}
+                            onSubmitEditing={() =>
+                              void handleDefinirEspecificacion(
+                                specsPendientes[0],
+                                especificacionTexto,
+                              )
+                            }
+                            accessibilityLabel="Especificación del repuesto"
+                          />
+                          <Pressable
+                            onPress={() =>
+                              void handleDefinirEspecificacion(
+                                specsPendientes[0],
+                                especificacionTexto,
+                              )
+                            }
+                            disabled={accionBusy || !especificacionTexto.trim()}
+                            style={[
+                              styles.replySend,
+                              (!especificacionTexto.trim() || accionBusy) && styles.btnDeshabilitado,
+                            ]}
+                            accessibilityRole="button"
+                            accessibilityLabel="Enviar especificación"
+                          >
+                            <Check size={18} color={MINIMAL.sobreBlanco} strokeWidth={2.2} />
+                          </Pressable>
+                        </View>
+                      </>
+                    ) : null}
+
+                    <Pressable
+                      onPress={() => setOmitirAclaracion(true)}
+                      style={styles.linkSecundario}
+                      accessibilityRole="button"
+                      accessibilityLabel="Ver borrador"
+                      testID="cotizador-minimal-ver-borrador"
+                    >
+                      <TextoMinimal peso="medio" size={15} color={MINIMAL.tenue}>
+                        Ver borrador
+                      </TextoMinimal>
+                    </Pressable>
+                  </View>
+                </AparicionMinimal>
+              ) : null}
+
+              {/* ================= VISTA 4: RESULTADO ================= */}
+              {vistaActual === 'resultado' && cotizacion ? (
+                <AparicionMinimal key="vista-resultado" reducir={reducir}>
+                  <View style={styles.resultado} testID="cotizador-minimal-resultado">
+                    <TextoMinimal
+                      peso="semi"
+                      size={estrecha ? 23 : 26}
+                      style={styles.svcTitle}
+                      accessibilityRole="header"
+                    >
+                      {cotizacion.servicio_nombre || 'Cotización'}
+                    </TextoMinimal>
+
+                    {dudasPendientes.length > 0 ? (
+                      <Pressable
+                        onPress={() => setOmitirAclaracion(false)}
+                        style={styles.avisoCard}
+                        accessibilityRole="button"
+                        accessibilityLabel="Resolver aclaración pendiente"
+                      >
+                        <TextoMinimal size={14} color="#E2C27A" style={styles.flex}>
+                          Falta confirmar {dudasPendientes.length} aviso(s) antes de enviar.
+                        </TextoMinimal>
+                        <TextoMinimal peso="semi" size={14} color={MINIMAL.tinta}>
+                          Resolver
+                        </TextoMinimal>
+                      </Pressable>
+                    ) : null}
+
+                    {pendientesPrecio > 0 || busquedaWebPendiente(cotizacion) ? (
+                      <View style={styles.avisoCard}>
+                        <TextoMinimal size={14} color="#E2C27A">
+                          {textoRespaldoPrecios(cotizacion, pendientesPrecio)}
+                        </TextoMinimal>
+                      </View>
+                    ) : null}
+
+                    {alertasValidacion.length > 0 ? (
+                      <View style={styles.avisoCard}>
+                        <TextoMinimal size={14} color="#E2C27A">
+                          {alertasValidacion[0].etiqueta || alertasValidacion[0].repuesto}
+                          {alertasValidacion[0].motivo ? `: ${alertasValidacion[0].motivo}` : ''}
+                        </TextoMinimal>
+                      </View>
+                    ) : null}
+
+                    {sugerenciasPendientes.length > 0 ? (
+                      <View style={styles.sugerenciasCard} testID="cotizador-minimal-sugerencias">
+                        <TextoMinimal peso="medio" size={13} color={MINIMAL.apagado}>
+                          Complementos sugeridos
+                        </TextoMinimal>
+                        {sugerenciasPendientes.map((sug, idx) => {
+                          const sub = subtotalRepuestoLinea(sug);
+                          return (
+                            <View key={String(sug.id || idx)} style={styles.sugItem}>
+                              <View style={styles.sugTop}>
+                                <TextoMinimal peso="medio" size={15} style={styles.flex}>
+                                  {sug.nombre}
+                                </TextoMinimal>
+                                {sub != null ? (
+                                  <TextoMinimal peso="medio" size={15} style={styles.tabular}>
+                                    {formatearMontoCLP(sub)}
+                                  </TextoMinimal>
+                                ) : null}
+                              </View>
+                              {sug.motivo_sugerencia ? (
+                                <TextoMinimal size={13} color={MINIMAL.servicio}>
+                                  {sug.motivo_sugerencia}
+                                </TextoMinimal>
+                              ) : null}
+                              {editable ? (
+                                <View style={styles.sugAcciones}>
+                                  <Pressable
+                                    onPress={() => void handleDecidirSugerencia(sug, 'aceptar')}
+                                    disabled={accionBusy}
+                                    style={styles.sugBtnPrim}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Incluir ${sug.nombre}`}
+                                  >
+                                    <TextoMinimal peso="medio" size={14} color={MINIMAL.tinta}>
+                                      Incluir
+                                    </TextoMinimal>
+                                  </Pressable>
+                                  <Pressable
+                                    onPress={() => void handleDecidirSugerencia(sug, 'descartar')}
+                                    disabled={accionBusy}
+                                    style={styles.sugBtnSec}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Descartar ${sug.nombre}`}
+                                  >
+                                    <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue}>
+                                      Descartar
+                                    </TextoMinimal>
+                                  </Pressable>
+                                </View>
+                              ) : null}
+                            </View>
+                          );
+                        })}
+                      </View>
+                    ) : null}
+
+                    <View style={styles.brk}>
+
+                      {/* Mano de obra */}
+                      <TextoMinimal peso="medio" size={13} color={MINIMAL.apagado} style={styles.brkH}>
+                        Mano de obra
+                      </TextoMinimal>
+                      {lineasMo.map((mo) => {
+                        const editando = edicion?.tipo === 'mo' && edicion.id === mo.id;
+                        if (editando) {
+                          return (
+                            <View key={mo.id} style={styles.inlineEditor} testID="cotizador-minimal-inline-editor">
+                              <TextInput
+                                value={edicion.nombre}
+                                onChangeText={(nombre) => setEdicion({ ...edicion, nombre })}
+                                placeholder="Nombre del trabajo"
+                                placeholderTextColor={MINIMAL.apagado}
+                                style={[styles.campoInput, interCargada ? styles.inputInter : null]}
+                                accessibilityLabel="Nombre mano de obra"
+                              />
+                              <TextInput
+                                value={edicion.monto}
+                                onChangeText={(monto) =>
+                                  setEdicion({ ...edicion, monto: monto.replace(/\D/g, '') })
+                                }
+                                placeholder="Monto CLP"
+                                placeholderTextColor={MINIMAL.apagado}
+                                keyboardType="number-pad"
+                                style={[styles.campoInput, interCargada ? styles.inputInter : null]}
+                                accessibilityLabel="Monto mano de obra"
+                                testID="cotizador-minimal-edit-monto"
+                              />
+                              <View style={styles.inlineAcciones}>
+                                <Pressable
+                                  onPress={guardarEdicionMo}
+                                  style={styles.inlineBtnGuardar}
+                                  accessibilityRole="button"
+                                  accessibilityLabel="Guardar mano de obra"
+                                  testID="cotizador-minimal-edit-guardar"
+                                >
+                                  <TextoMinimal peso="semi" size={14} color={MINIMAL.sobreBlanco}>
+                                    Guardar
+                                  </TextoMinimal>
+                                </Pressable>
+                                <Pressable
+                                  onPress={() => setEdicion(null)}
+                                  style={styles.inlineBtnSec}
+                                  accessibilityRole="button"
+                                  accessibilityLabel="Cancelar edición"
+                                >
+                                  <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue}>
+                                    Cancelar
+                                  </TextoMinimal>
+                                </Pressable>
+                                {lineasMo.length > 1 ? (
+                                  <Pressable
+                                    onPress={() => eliminarMo(mo.id)}
+                                    style={styles.inlineBtnIcon}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Eliminar mano de obra"
+                                  >
+                                    <Trash2 size={16} color="#E58A8A" />
+                                  </Pressable>
+                                ) : null}
+                              </View>
+                            </View>
+                          );
+                        }
+                        return (
+                          <Pressable
+                            key={mo.id}
+                            onPress={() => {
+                              if (!editable) return;
+                              setEdicion({
+                                tipo: 'mo',
+                                id: mo.id,
+                                nombre: mo.nombre,
+                                monto: mo.monto_clp > 0 ? String(mo.monto_clp) : '',
+                              });
+                            }}
+                            disabled={!editable}
+                            style={styles.itemRow}
+                            accessibilityRole={editable ? 'button' : 'text'}
+                            accessibilityLabel={`${mo.nombre}, ${formatearMontoCLP(mo.monto_clp)}`}
+                            testID={`cotizador-minimal-mo-${mo.id}`}
+                          >
+                            <TextoMinimal size={16} color={MINIMAL.tintaSuave} style={styles.flex}>
+                              {mo.nombre}
+                            </TextoMinimal>
+                            <TextoMinimal peso="medio" size={16} style={styles.tabular}>
+                              {formatearMontoCLP(mo.monto_clp)}
+                            </TextoMinimal>
+                          </Pressable>
+                        );
+                      })}
+                      {/* Repuestos */}
+                      <TextoMinimal peso="medio" size={13} color={MINIMAL.apagado} style={styles.brkH}>
+                        Repuestos
+                      </TextoMinimal>
+                      {repuestosCobrados.length === 0 ? (
+                        <TextoMinimal size={14} color={MINIMAL.apagado} style={styles.vacioLinea}>
+                          Sin repuestos agregados
+                        </TextoMinimal>
+                      ) : (
+                        repuestosCobrados.map((rep, idx) => {
+                          const key = String(rep.id || `rep-${idx}`);
+                          const sub = subtotalRepuestoLinea(rep);
+                          const editando = edicion?.tipo === 'rep' && edicion.id === key;
+                          if (editando) {
+                            return (
+                              <View key={key} style={styles.inlineEditor} testID="cotizador-minimal-inline-editor">
+                                <TextInput
+                                  value={edicion.nombre}
+                                  onChangeText={(nombre) => setEdicion({ ...edicion, nombre })}
+                                  placeholder="Nombre del repuesto"
+                                  placeholderTextColor={MINIMAL.apagado}
+                                  style={[styles.campoInput, interCargada ? styles.inputInter : null]}
+                                  accessibilityLabel="Nombre del repuesto"
+                                />
+                                <View style={styles.editDosCols}>
+                                  <TextInput
+                                    value={edicion.cantidad}
+                                    onChangeText={(cantidad) =>
+                                      setEdicion({
+                                        ...edicion,
+                                        cantidad: cantidad.replace(/\D/g, ''),
+                                      })
+                                    }
+                                    placeholder="Cant."
+                                    placeholderTextColor={MINIMAL.apagado}
+                                    keyboardType="number-pad"
+                                    style={[
+                                      styles.campoInput,
+                                      styles.colCant,
+                                      interCargada ? styles.inputInter : null,
+                                    ]}
+                                    accessibilityLabel="Cantidad"
+                                  />
+                                  <TextInput
+                                    value={edicion.precio}
+                                    onChangeText={(precio) =>
+                                      setEdicion({
+                                        ...edicion,
+                                        precio: precio.replace(/\D/g, ''),
+                                      })
+                                    }
+                                    placeholder="Precio unitario CLP"
+                                    placeholderTextColor={MINIMAL.apagado}
+                                    keyboardType="number-pad"
+                                    style={[
+                                      styles.campoInput,
+                                      styles.flex,
+                                      interCargada ? styles.inputInter : null,
+                                    ]}
+                                    accessibilityLabel="Precio unitario CLP"
+                                    testID="cotizador-minimal-edit-precio"
+                                  />
+                                </View>
+                                <View style={styles.inlineAcciones}>
+                                  <Pressable
+                                    onPress={guardarEdicionRep}
+                                    style={styles.inlineBtnGuardar}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Guardar repuesto"
+                                    testID="cotizador-minimal-edit-guardar"
+                                  >
+                                    <TextoMinimal peso="semi" size={14} color={MINIMAL.sobreBlanco}>
+                                      Guardar
+                                    </TextoMinimal>
+                                  </Pressable>
+                                  {rep.id && (rep.nombre || '').trim() ? (
+                                    <Pressable
+                                      onPress={() => void handleBuscarPrecios(rep)}
+                                      disabled={accionBusy}
+                                      style={styles.inlineBtnSec}
+                                      accessibilityRole="button"
+                                      accessibilityLabel="Buscar precio"
+                                    >
+                                      <Search size={14} color={MINIMAL.tinta} />
+                                      <TextoMinimal peso="medio" size={13} color={MINIMAL.tinta}>
+                                        Buscar
+                                      </TextoMinimal>
+                                    </Pressable>
+                                  ) : null}
+                                  <Pressable
+                                    onPress={() => setEdicion(null)}
+                                    style={styles.inlineBtnSec}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Cancelar edición"
+                                  >
+                                    <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue}>
+                                      Cancelar
+                                    </TextoMinimal>
+                                  </Pressable>
+                                  <Pressable
+                                    onPress={() => eliminarRep(key)}
+                                    style={styles.inlineBtnIcon}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Eliminar repuesto"
+                                  >
+                                    <Trash2 size={16} color="#E58A8A" />
+                                  </Pressable>
+                                </View>
+                              </View>
+                            );
+                          }
+                          return (
+                            <Pressable
+                              key={key}
+                              onPress={() => {
+                                if (!editable) return;
+                                const unit = redondearCLP(rep.precio_unitario_clp);
+                                setEdicion({
+                                  tipo: 'rep',
+                                  id: key,
+                                  nombre: rep.nombre || '',
+                                  cantidad: String(Math.max(1, redondearCLP(rep.cantidad) || 1)),
+                                  precio: unit > 0 ? String(unit) : '',
+                                });
+                              }}
+                              disabled={!editable}
+                              style={styles.itemRow}
+                              accessibilityRole={editable ? 'button' : 'text'}
+                              accessibilityLabel={`${rep.nombre}, ${sub != null ? formatearMontoCLP(sub) : 'Sin precio'}`}
+                              testID={`cotizador-minimal-rep-${key}`}
+                            >
+                              <View style={styles.flex}>
+                                <TextoMinimal size={16} color="#E4E4E7">
+                                  {rep.nombre || 'Repuesto'}
+                                </TextoMinimal>
+                                <TextoMinimal size={13} color={MINIMAL.apagado} style={styles.unidad}>
+                                  {Math.max(1, redondearCLP(rep.cantidad) || 1) === 1
+                                    ? '1 unidad'
+                                    : `${Math.max(1, redondearCLP(rep.cantidad) || 1)} unidades`}
+                                </TextoMinimal>
+                              </View>
+                              <TextoMinimal
+                                peso="medio"
+                                size={16}
+                                color={sub == null ? '#E2C27A' : MINIMAL.tinta}
+                                style={styles.tabular}
+                              >
+                                {sub == null ? 'Sin precio' : formatearMontoCLP(sub)}
+                              </TextoMinimal>
+                            </Pressable>
+                          );
+                        })
+                      )}
+                    </View>
+
+                    <View style={styles.totalBloque}>
+                      <View style={styles.totalFila}>
+                        <TextoMinimal size={17} color={MINIMAL.tenue}>
+                          {canon?.totales_completos ? 'Total' : 'Total incompleto'}
+                        </TextoMinimal>
+                        <TextoMinimal
+                          peso="semi"
+                          size={estrecha ? 36 : 44}
+                          style={[styles.totalGrande, styles.tabular]}
+                          testID="cotizador-minimal-total"
+                        >
+                          {totalTexto}
+                        </TextoMinimal>
+                      </View>
+                      {canon?.totales_completos ? (
+                        <TextoMinimal size={13} color={MINIMAL.apagado} style={styles.totalNota}>
+                          Precio final para el cliente, IVA incluido
+                        </TextoMinimal>
                       ) : null}
                     </View>
 
-                    {/* Datos compactos obligatorios: Cliente + Lugar */}
+                    {shareUrl ? (
+                      <View style={styles.enviadaCard} testID="cotizador-minimal-enviada">
+                        <EstadoPildora etiqueta="Cotización lista" tono="ok" />
+                        <TextoMinimal size={14} color={MINIMAL.secundario}>
+                          El link público ya está disponible para compartir con el cliente.
+                        </TextoMinimal>
+                      </View>
+                    ) : null}
+
+                    {errorIa ? (
+                      <View style={styles.errorCard}>
+                        <TextoMinimal size={14} color="#E58A8A">{errorIa}</TextoMinimal>
+                      </View>
+                    ) : null}
+                  </View>
+                </AparicionMinimal>
+              ) : null}
+            </ScrollView>
+
+            {/* Composer del pedido, anclado abajo como en v1 */}
+            {vistaActual === 'pedido' ? (
+              <View style={styles.composerDock}>
+                <View style={styles.composer}>
+                  {escuchando ? (
+                    <View style={styles.escuchandoRow}>
+                      <View style={styles.pulsoPunto} />
+                      <TextoMinimal size={13} color={MINIMAL.tenue}>Escuchando…</TextoMinimal>
+                    </View>
+                  ) : null}
+                  <TextInput
+                    value={pedidoTexto}
+                    onChangeText={actualizarPedido}
+                    placeholder="Describe el servicio"
+                    placeholderTextColor="#8E8E95"
+                    multiline
+                    textAlignVertical="top"
+                    style={[styles.composerInput, interCargada ? styles.inputInter : null]}
+                    accessibilityLabel="Descripción del servicio"
+                    testID="cotizador-minimal-pedido-input"
+                  />
+                  <View style={styles.crow}>
+                    {dictadoDisponible ? (
+                      <Pressable
+                        onPress={toggleDictado}
+                        style={[styles.mic, escuchando && styles.micActivo]}
+                        accessibilityRole="button"
+                        accessibilityLabel={escuchando ? 'Detener dictado' : 'Dictar por voz'}
+                        testID="cotizador-minimal-dictar"
+                      >
+                        {escuchando ? (
+                          <Square size={16} color={MINIMAL.sobreBlanco} strokeWidth={2} />
+                        ) : (
+                          <Mic size={20} color={MINIMAL.tinta} strokeWidth={1.7} />
+                        )}
+                      </Pressable>
+                    ) : (
+                      <View style={styles.mic} />
+                    )}
+                    {dictadoDisponible ? (
+                      <TextoMinimal size={14} color="#9C9CA3" style={styles.miclbl}>
+                        {escuchando ? 'Detener' : 'Dictar'}
+                      </TextoMinimal>
+                    ) : null}
+                    <Pressable
+                      onPress={() => {
+                        haptics.medio();
+                        pedirDatosOEjecutar('generar');
+                      }}
+                      disabled={ocupado || !pedidoTexto.trim()}
+                      style={[styles.gobtn, (ocupado || !pedidoTexto.trim()) && styles.btnDeshabilitado]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Cotizar servicios"
+                      testID="cotizador-minimal-cotizar"
+                    >
+                      <ArrowUp size={20} color={MINIMAL.sobreBlanco} strokeWidth={2.2} />
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+            ) : null}
+
+            <View style={styles.footer}>
+              {vistaActual === 'generando' ? (
+                <Pressable
+                  onPress={onCancelarBusqueda}
+                  disabled={cancelandoBusqueda}
+                  style={styles.btnSecundario}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancelar"
+                  testID="cotizador-minimal-cancelar"
+                >
+                  <TextoMinimal peso="semi" size={17} color={MINIMAL.tinta}>
+                    {cancelandoBusqueda ? 'Cancelando…' : 'Cancelar'}
+                  </TextoMinimal>
+                </Pressable>
+              ) : vistaActual === 'resultado' && cotizacion ? (
+                shareUrl ? (
+                  <>
+                    <Pressable
+                      onPress={() => onCompartirLink(shareUrl, cotizacion)}
+                      style={styles.ctaBlanco}
+                      accessibilityRole="button"
+                      accessibilityLabel="Compartir por WhatsApp"
+                      testID="cotizador-minimal-compartir"
+                    >
+                      <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
+                        Compartir por WhatsApp
+                      </TextoMinimal>
+                    </Pressable>
+                    <Pressable
+                      onPress={onCerrar}
+                      style={styles.linkSecundario}
+                      accessibilityRole="button"
+                      accessibilityLabel="Listo"
+                    >
+                      <TextoMinimal peso="medio" size={15} color={MINIMAL.tenue}>
+                        Listo
+                      </TextoMinimal>
+                    </Pressable>
+                  </>
+                ) : puedeEnviar ? (
+                  puedeEnviarFirme ? (
+                    <Pressable
+                      onPress={() => {
+                        haptics.medio();
+                        onPedirEnviar('cotizacion');
+                      }}
+                      disabled={ocupado || accionBusy}
+                      style={[
+                        styles.ctaBlanco,
+                        (ocupado || accionBusy) && styles.btnDeshabilitado,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Enviar cotización"
+                      testID="cotizador-minimal-enviar"
+                    >
+                      <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
+                        {enviando ? 'Enviando…' : 'Enviar'}
+                      </TextoMinimal>
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      onPress={abrirSheetConfirmarPrecios}
+                      disabled={ocupado || accionBusy}
+                      style={[
+                        styles.ctaBlanco,
+                        (ocupado || accionBusy) && styles.btnDeshabilitado,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Confirmar precios"
+                      testID="cotizador-minimal-confirmar-precios"
+                    >
+                      <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
+                        Confirmar precios ({pendientesPrecio})
+                      </TextoMinimal>
+                    </Pressable>
+                  )
+                ) : (
+                  <Pressable
+                    onPress={onCerrar}
+                    style={styles.ctaBlanco}
+                    accessibilityRole="button"
+                    accessibilityLabel="Listo"
+                  >
+                    <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
+                      Listo
+                    </TextoMinimal>
+                  </Pressable>
+                )
+              ) : null}
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+
+        {menuPedido ? (
+          <View style={styles.sheetOverlay} testID="cotizador-minimal-menu-pedido">
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenuPedido(false)} accessibilityRole="button" accessibilityLabel="Cerrar opciones" />
+            <View style={[styles.sheetCard, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+              <View style={styles.grab} />
+              <Pressable
+                onPress={() => {
+                  setMenuPedido(false);
+                  pedirDatosOEjecutar('blanco');
+                }}
+                style={styles.sheetItem}
+                accessibilityRole="button"
+                accessibilityLabel="Crear en blanco"
+                testID="cotizador-minimal-crear-blanco"
+              >
+                <TextoMinimal peso="medio" size={16} color={MINIMAL.tenue}>
+                  {creandoManual ? 'Creando borrador…' : 'Crear en blanco'}
+                </TextoMinimal>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
+        {datosSheet ? (
+          <View style={styles.sheetOverlay} testID="cotizador-minimal-sheet-datos">
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setDatosSheet(false)} accessibilityRole="button" accessibilityLabel="Cerrar datos" />
+            <View style={[styles.sheetCard, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+              <View style={styles.grab} />
+              <View style={styles.sheetHeader}>
+                <TextoMinimal peso="semi" size={22} style={styles.sheetTitulo}>Datos del cliente</TextoMinimal>
+                <BotonIconoMinimal onPress={() => setDatosSheet(false)} label="Cerrar">
+                  <X size={18} color={MINIMAL.tinta} />
+                </BotonIconoMinimal>
+              </View>
+              <ScrollView keyboardShouldPersistTaps="handled" style={styles.sheetScroll}>
                     <View style={styles.datosCard}>
                       <View style={styles.datosHeader}>
                         <TextoMinimal peso="medio" size={14} color={MINIMAL.secundario}>
@@ -981,793 +1732,27 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                         </View>
                       ) : null}
                     </View>
-
-                    {errorIa ? (
-                      <AparicionMinimal key={`err-${errorIa}`} reducir={reducir}>
-                        <View style={styles.errorCard} testID="cotizador-minimal-error">
-                          <TextoMinimal size={14} color="#E58A8A">
-                            {errorIa}
-                          </TextoMinimal>
-                        </View>
-                      </AparicionMinimal>
-                    ) : null}
+                {errorIa ? (
+                  <View style={styles.errorCard} testID="cotizador-minimal-error">
+                    <TextoMinimal size={14} color="#E58A8A">{errorIa}</TextoMinimal>
                   </View>
-                </AparicionMinimal>
-              ) : null}
-
-              {/* ================= VISTA 2: GENERANDO ================= */}
-              {vistaActual === 'generando' ? (
-                <AparicionMinimal key="vista-generando" reducir={reducir}>
-                  <View style={styles.bloque}>
-                    {pedidoTexto.trim() ? (
-                      <View style={styles.burbujaPedido}>
-                        <TextoMinimal size={16} color={MINIMAL.tinta} style={styles.burbujaTexto}>
-                          {pedidoTexto.trim()}
-                        </TextoMinimal>
-                      </View>
-                    ) : null}
-                    <View
-                      style={styles.lineaGenerando}
-                      testID="cotizador-minimal-generando"
-                      accessibilityLiveRegion="polite"
-                    >
-                      <ActivityIndicator size="small" color={MINIMAL.tenue} />
-                      <TextoMinimal size={15} color={MINIMAL.tenue}>
-                        {textoEtapaGeneracion(faseIa, progresoIa)}
-                      </TextoMinimal>
-                    </View>
-                  </View>
-                </AparicionMinimal>
-              ) : null}
-
-              {/* ================= VISTA 3: ACLARACIÓN ================= */}
-              {vistaActual === 'aclaracion' && cotizacion ? (
-                <AparicionMinimal key="vista-aclaracion" reducir={reducir}>
-                  <View style={styles.bloque} testID="cotizador-minimal-aclaracion">
-                    {pedidoTexto.trim() || cotizacion.servicio_nombre ? (
-                      <View style={styles.burbujaPedido}>
-                        <TextoMinimal size={16} color={MINIMAL.tinta} style={styles.burbujaTexto}>
-                          {pedidoTexto.trim() || cotizacion.servicio_nombre}
-                        </TextoMinimal>
-                      </View>
-                    ) : null}
-
-                    <View style={styles.entendidoCard}>
-                      <View style={styles.okDot}>
-                        <Check size={15} color={MINIMAL.tinta} strokeWidth={2.2} />
-                      </View>
-                      <View style={styles.flex}>
-                        <TextoMinimal peso="semi" size={16}>
-                          {cotizacion.servicio_nombre || 'Servicio identificado'}
-                        </TextoMinimal>
-                        <TextoMinimal size={14} color={MINIMAL.servicio} style={styles.entendidoSub}>
-                          {repuestosCobrados.length > 0
-                            ? `${repuestosCobrados.length} repuesto(s) y mano de obra preparados.`
-                            : 'Borrador preparado.'}
-                        </TextoMinimal>
-                      </View>
-                    </View>
-
-                    {dudasPendientes.length > 0 ? (
-                      <>
-                        <TextoMinimal peso="semi" size={24} style={styles.pregunta}>
-                          {dudaTexto(dudasPendientes[0])}
-                        </TextoMinimal>
-                        <View style={styles.respuestas}>
-                          <Pressable
-                            onPress={() => void handleConfirmarDuda(String(dudasPendientes[0].id))}
-                            disabled={accionBusy}
-                            style={styles.respuestaBtn}
-                            accessibilityRole="button"
-                            accessibilityLabel="Confirmar y continuar"
-                            testID="cotizador-minimal-confirmar-duda"
-                          >
-                            <TextoMinimal peso="medio" size={16}>
-                              {accionBusy ? 'Confirmando…' : 'Confirmar y continuar'}
-                            </TextoMinimal>
-                            <ChevronRight size={18} color={MINIMAL.apagado} />
-                          </Pressable>
-                        </View>
-                      </>
-                    ) : specsPendientes.length > 0 ? (
-                      <>
-                        <TextoMinimal peso="semi" size={24} style={styles.pregunta}>
-                          ¿Qué especificación usamos para {specsPendientes[0].nombre}?
-                        </TextoMinimal>
-                        {specsPendientes[0].opciones?.length ? (
-                          <View style={styles.respuestas}>
-                            {specsPendientes[0].opciones.slice(0, 3).map((op) => {
-                              const label = op.especificacion || op.nombre;
-                              return (
-                                <Pressable
-                                  key={op.id}
-                                  onPress={() =>
-                                    void handleDefinirEspecificacion(specsPendientes[0], label)
-                                  }
-                                  disabled={accionBusy}
-                                  style={styles.respuestaBtn}
-                                  accessibilityRole="button"
-                                  accessibilityLabel={label}
-                                >
-                                  <TextoMinimal peso="medio" size={16} style={styles.flex} numberOfLines={1}>
-                                    {label}
-                                  </TextoMinimal>
-                                  <ChevronRight size={18} color={MINIMAL.apagado} />
-                                </Pressable>
-                              );
-                            })}
-                          </View>
-                        ) : null}
-                        <View style={styles.replyRow}>
-                          <TextInput
-                            value={especificacionTexto}
-                            onChangeText={setEspecificacionTexto}
-                            placeholder="Escribe la especificación…"
-                            placeholderTextColor={MINIMAL.apagado}
-                            style={[styles.replyInput, interCargada ? styles.inputInter : null]}
-                            onSubmitEditing={() =>
-                              void handleDefinirEspecificacion(
-                                specsPendientes[0],
-                                especificacionTexto,
-                              )
-                            }
-                            accessibilityLabel="Especificación del repuesto"
-                          />
-                          <Pressable
-                            onPress={() =>
-                              void handleDefinirEspecificacion(
-                                specsPendientes[0],
-                                especificacionTexto,
-                              )
-                            }
-                            disabled={accionBusy || !especificacionTexto.trim()}
-                            style={[
-                              styles.replySend,
-                              (!especificacionTexto.trim() || accionBusy) && styles.btnDeshabilitado,
-                            ]}
-                            accessibilityRole="button"
-                            accessibilityLabel="Enviar especificación"
-                          >
-                            <Check size={18} color={MINIMAL.sobreBlanco} strokeWidth={2.2} />
-                          </Pressable>
-                        </View>
-                      </>
-                    ) : null}
-
-                    <Pressable
-                      onPress={() => setOmitirAclaracion(true)}
-                      style={styles.linkSecundario}
-                      accessibilityRole="button"
-                      accessibilityLabel="Ver borrador"
-                      testID="cotizador-minimal-ver-borrador"
-                    >
-                      <TextoMinimal peso="medio" size={15} color={MINIMAL.tenue}>
-                        Ver borrador
-                      </TextoMinimal>
-                    </Pressable>
-                  </View>
-                </AparicionMinimal>
-              ) : null}
-
-              {/* ================= VISTA 4: RESULTADO ================= */}
-              {vistaActual === 'resultado' && cotizacion ? (
-                <AparicionMinimal key="vista-resultado" reducir={reducir}>
-                  <View style={styles.bloque} testID="cotizador-minimal-resultado">
-                    <View style={styles.resultHead}>
-                      <TextoMinimal
-                        peso="semi"
-                        size={estrecha ? 28 : 34}
-                        style={styles.h1Inline}
-                        accessibilityRole="header"
-                      >
-                        Cotización
-                      </TextoMinimal>
-                      <EstadoPildora
-                        etiqueta={etiquetaEstadoCotizacion(cotizacion)}
-                        tono={tonoDesdeEstadoVista(cotizacion)}
-                      />
-                    </View>
-
-                    {dudasPendientes.length > 0 ? (
-                      <Pressable
-                        onPress={() => setOmitirAclaracion(false)}
-                        style={styles.avisoCard}
-                        accessibilityRole="button"
-                        accessibilityLabel="Resolver aclaración pendiente"
-                      >
-                        <TextoMinimal size={14} color="#E2C27A" style={styles.flex}>
-                          Falta confirmar {dudasPendientes.length} aviso(s) antes de enviar.
-                        </TextoMinimal>
-                        <TextoMinimal peso="semi" size={14} color={MINIMAL.tinta}>
-                          Resolver
-                        </TextoMinimal>
-                      </Pressable>
-                    ) : null}
-
-                    {alertasValidacion.length > 0 ? (
-                      <View style={styles.avisoCard}>
-                        <TextoMinimal size={14} color="#E2C27A">
-                          {alertasValidacion[0].etiqueta || alertasValidacion[0].repuesto}
-                          {alertasValidacion[0].motivo ? `: ${alertasValidacion[0].motivo}` : ''}
-                        </TextoMinimal>
-                      </View>
-                    ) : null}
-
-                    {sugerenciasPendientes.length > 0 ? (
-                      <View style={styles.sugerenciasCard} testID="cotizador-minimal-sugerencias">
-                        <TextoMinimal peso="medio" size={13} color={MINIMAL.apagado}>
-                          Complementos sugeridos
-                        </TextoMinimal>
-                        {sugerenciasPendientes.map((sug, idx) => {
-                          const sub = subtotalRepuestoLinea(sug);
-                          return (
-                            <View key={String(sug.id || idx)} style={styles.sugItem}>
-                              <View style={styles.sugTop}>
-                                <TextoMinimal peso="medio" size={15} style={styles.flex}>
-                                  {sug.nombre}
-                                </TextoMinimal>
-                                {sub != null ? (
-                                  <TextoMinimal peso="medio" size={15} style={styles.tabular}>
-                                    {formatearMontoCLP(sub)}
-                                  </TextoMinimal>
-                                ) : null}
-                              </View>
-                              {sug.motivo_sugerencia ? (
-                                <TextoMinimal size={13} color={MINIMAL.servicio}>
-                                  {sug.motivo_sugerencia}
-                                </TextoMinimal>
-                              ) : null}
-                              {editable ? (
-                                <View style={styles.sugAcciones}>
-                                  <Pressable
-                                    onPress={() => void handleDecidirSugerencia(sug, 'aceptar')}
-                                    disabled={accionBusy}
-                                    style={styles.sugBtnPrim}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`Incluir ${sug.nombre}`}
-                                  >
-                                    <TextoMinimal peso="medio" size={14} color={MINIMAL.tinta}>
-                                      Incluir
-                                    </TextoMinimal>
-                                  </Pressable>
-                                  <Pressable
-                                    onPress={() => void handleDecidirSugerencia(sug, 'descartar')}
-                                    disabled={accionBusy}
-                                    style={styles.sugBtnSec}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`Descartar ${sug.nombre}`}
-                                  >
-                                    <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue}>
-                                      Descartar
-                                    </TextoMinimal>
-                                  </Pressable>
-                                </View>
-                              ) : null}
-                            </View>
-                          );
-                        })}
-                      </View>
-                    ) : null}
-
-                    {/* Tarjeta principal de servicio */}
-                    <View style={styles.serviceCard}>
-                      <View style={styles.serviceHead}>
-                        <TextoMinimal peso="semi" size={18} style={styles.flex}>
-                          {cotizacion.servicio_nombre || 'Servicio'}
-                        </TextoMinimal>
-                        <TextoMinimal peso="semi" size={18} style={styles.tabular}>
-                          {totalTexto}
-                        </TextoMinimal>
-                      </View>
-
-                      {/* Mano de obra */}
-                      <TextoMinimal peso="medio" size={13} color={MINIMAL.apagado} style={styles.catLabel}>
-                        Mano de obra
-                      </TextoMinimal>
-                      {lineasMo.map((mo) => {
-                        const editando = edicion?.tipo === 'mo' && edicion.id === mo.id;
-                        if (editando) {
-                          return (
-                            <View key={mo.id} style={styles.inlineEditor} testID="cotizador-minimal-inline-editor">
-                              <TextInput
-                                value={edicion.nombre}
-                                onChangeText={(nombre) => setEdicion({ ...edicion, nombre })}
-                                placeholder="Nombre del trabajo"
-                                placeholderTextColor={MINIMAL.apagado}
-                                style={[styles.campoInput, interCargada ? styles.inputInter : null]}
-                                accessibilityLabel="Nombre mano de obra"
-                              />
-                              <TextInput
-                                value={edicion.monto}
-                                onChangeText={(monto) =>
-                                  setEdicion({ ...edicion, monto: monto.replace(/\D/g, '') })
-                                }
-                                placeholder="Monto CLP"
-                                placeholderTextColor={MINIMAL.apagado}
-                                keyboardType="number-pad"
-                                style={[styles.campoInput, interCargada ? styles.inputInter : null]}
-                                accessibilityLabel="Monto mano de obra"
-                                testID="cotizador-minimal-edit-monto"
-                              />
-                              <View style={styles.inlineAcciones}>
-                                <Pressable
-                                  onPress={guardarEdicionMo}
-                                  style={styles.inlineBtnGuardar}
-                                  accessibilityRole="button"
-                                  accessibilityLabel="Guardar mano de obra"
-                                  testID="cotizador-minimal-edit-guardar"
-                                >
-                                  <TextoMinimal peso="semi" size={14} color={MINIMAL.sobreBlanco}>
-                                    Guardar
-                                  </TextoMinimal>
-                                </Pressable>
-                                <Pressable
-                                  onPress={() => setEdicion(null)}
-                                  style={styles.inlineBtnSec}
-                                  accessibilityRole="button"
-                                  accessibilityLabel="Cancelar edición"
-                                >
-                                  <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue}>
-                                    Cancelar
-                                  </TextoMinimal>
-                                </Pressable>
-                                {lineasMo.length > 1 ? (
-                                  <Pressable
-                                    onPress={() => eliminarMo(mo.id)}
-                                    style={styles.inlineBtnIcon}
-                                    accessibilityRole="button"
-                                    accessibilityLabel="Eliminar mano de obra"
-                                  >
-                                    <Trash2 size={16} color="#E58A8A" />
-                                  </Pressable>
-                                ) : null}
-                              </View>
-                            </View>
-                          );
-                        }
-                        return (
-                          <Pressable
-                            key={mo.id}
-                            onPress={() => {
-                              if (!editable) return;
-                              setEdicion({
-                                tipo: 'mo',
-                                id: mo.id,
-                                nombre: mo.nombre,
-                                monto: mo.monto_clp > 0 ? String(mo.monto_clp) : '',
-                              });
-                            }}
-                            disabled={!editable}
-                            style={styles.itemRow}
-                            accessibilityRole={editable ? 'button' : 'text'}
-                            accessibilityLabel={`${mo.nombre}, ${formatearMontoCLP(mo.monto_clp)}`}
-                            testID={`cotizador-minimal-mo-${mo.id}`}
-                          >
-                            <TextoMinimal size={16} color={MINIMAL.tintaSuave} style={styles.flex}>
-                              {mo.nombre}
-                            </TextoMinimal>
-                            <TextoMinimal peso="medio" size={16} style={styles.tabular}>
-                              {formatearMontoCLP(mo.monto_clp)}
-                            </TextoMinimal>
-                          </Pressable>
-                        );
-                      })}
-                      {editable ? (
-                        <Pressable
-                          onPress={agregarMo}
-                          style={styles.addRowBtn}
-                          accessibilityRole="button"
-                          accessibilityLabel="Agregar mano de obra"
-                        >
-                          <Plus size={15} color={MINIMAL.tenue} />
-                          <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue}>
-                            Agregar mano de obra
-                          </TextoMinimal>
-                        </Pressable>
-                      ) : null}
-
-                      {/* Repuestos */}
-                      <TextoMinimal peso="medio" size={13} color={MINIMAL.apagado} style={styles.catLabel}>
-                        Repuestos
-                      </TextoMinimal>
-                      {repuestosCobrados.length === 0 ? (
-                        <TextoMinimal size={14} color={MINIMAL.apagado} style={styles.vacioLinea}>
-                          Sin repuestos agregados
-                        </TextoMinimal>
-                      ) : (
-                        repuestosCobrados.map((rep, idx) => {
-                          const key = String(rep.id || `rep-${idx}`);
-                          const sub = subtotalRepuestoLinea(rep);
-                          const editando = edicion?.tipo === 'rep' && edicion.id === key;
-                          if (editando) {
-                            return (
-                              <View key={key} style={styles.inlineEditor} testID="cotizador-minimal-inline-editor">
-                                <TextInput
-                                  value={edicion.nombre}
-                                  onChangeText={(nombre) => setEdicion({ ...edicion, nombre })}
-                                  placeholder="Nombre del repuesto"
-                                  placeholderTextColor={MINIMAL.apagado}
-                                  style={[styles.campoInput, interCargada ? styles.inputInter : null]}
-                                  accessibilityLabel="Nombre del repuesto"
-                                />
-                                <View style={styles.editDosCols}>
-                                  <TextInput
-                                    value={edicion.cantidad}
-                                    onChangeText={(cantidad) =>
-                                      setEdicion({
-                                        ...edicion,
-                                        cantidad: cantidad.replace(/\D/g, ''),
-                                      })
-                                    }
-                                    placeholder="Cant."
-                                    placeholderTextColor={MINIMAL.apagado}
-                                    keyboardType="number-pad"
-                                    style={[
-                                      styles.campoInput,
-                                      styles.colCant,
-                                      interCargada ? styles.inputInter : null,
-                                    ]}
-                                    accessibilityLabel="Cantidad"
-                                  />
-                                  <TextInput
-                                    value={edicion.precio}
-                                    onChangeText={(precio) =>
-                                      setEdicion({
-                                        ...edicion,
-                                        precio: precio.replace(/\D/g, ''),
-                                      })
-                                    }
-                                    placeholder="Precio unitario CLP"
-                                    placeholderTextColor={MINIMAL.apagado}
-                                    keyboardType="number-pad"
-                                    style={[
-                                      styles.campoInput,
-                                      styles.flex,
-                                      interCargada ? styles.inputInter : null,
-                                    ]}
-                                    accessibilityLabel="Precio unitario CLP"
-                                    testID="cotizador-minimal-edit-precio"
-                                  />
-                                </View>
-                                <View style={styles.inlineAcciones}>
-                                  <Pressable
-                                    onPress={guardarEdicionRep}
-                                    style={styles.inlineBtnGuardar}
-                                    accessibilityRole="button"
-                                    accessibilityLabel="Guardar repuesto"
-                                    testID="cotizador-minimal-edit-guardar"
-                                  >
-                                    <TextoMinimal peso="semi" size={14} color={MINIMAL.sobreBlanco}>
-                                      Guardar
-                                    </TextoMinimal>
-                                  </Pressable>
-                                  {rep.id && (rep.nombre || '').trim() ? (
-                                    <Pressable
-                                      onPress={() => void handleBuscarPrecios(rep)}
-                                      disabled={accionBusy}
-                                      style={styles.inlineBtnSec}
-                                      accessibilityRole="button"
-                                      accessibilityLabel="Buscar precio"
-                                    >
-                                      <Search size={14} color={MINIMAL.tinta} />
-                                      <TextoMinimal peso="medio" size={13} color={MINIMAL.tinta}>
-                                        Buscar
-                                      </TextoMinimal>
-                                    </Pressable>
-                                  ) : null}
-                                  <Pressable
-                                    onPress={() => setEdicion(null)}
-                                    style={styles.inlineBtnSec}
-                                    accessibilityRole="button"
-                                    accessibilityLabel="Cancelar edición"
-                                  >
-                                    <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue}>
-                                      Cancelar
-                                    </TextoMinimal>
-                                  </Pressable>
-                                  <Pressable
-                                    onPress={() => eliminarRep(key)}
-                                    style={styles.inlineBtnIcon}
-                                    accessibilityRole="button"
-                                    accessibilityLabel="Eliminar repuesto"
-                                  >
-                                    <Trash2 size={16} color="#E58A8A" />
-                                  </Pressable>
-                                </View>
-                              </View>
-                            );
-                          }
-                          return (
-                            <Pressable
-                              key={key}
-                              onPress={() => {
-                                if (!editable) return;
-                                const unit = redondearCLP(rep.precio_unitario_clp);
-                                setEdicion({
-                                  tipo: 'rep',
-                                  id: key,
-                                  nombre: rep.nombre || '',
-                                  cantidad: String(Math.max(1, redondearCLP(rep.cantidad) || 1)),
-                                  precio: unit > 0 ? String(unit) : '',
-                                });
-                              }}
-                              disabled={!editable}
-                              style={styles.itemRow}
-                              accessibilityRole={editable ? 'button' : 'text'}
-                              accessibilityLabel={`${rep.nombre}, ${sub != null ? formatearMontoCLP(sub) : 'Sin precio'}`}
-                              testID={`cotizador-minimal-rep-${key}`}
-                            >
-                              <TextoMinimal size={16} color={MINIMAL.tintaSuave} style={styles.flex}>
-                                {rep.nombre || 'Repuesto'}
-                                {Math.max(1, redondearCLP(rep.cantidad) || 1) > 1
-                                  ? ` · ${Math.max(1, redondearCLP(rep.cantidad) || 1)} u.`
-                                  : ''}
-                              </TextoMinimal>
-                              <TextoMinimal
-                                peso="medio"
-                                size={16}
-                                color={sub == null ? '#E2C27A' : MINIMAL.tinta}
-                                style={styles.tabular}
-                              >
-                                {sub == null ? 'Sin precio' : formatearMontoCLP(sub)}
-                              </TextoMinimal>
-                            </Pressable>
-                          );
-                        })
-                      )}
-                      {editable ? (
-                        <Pressable
-                          onPress={agregarRep}
-                          style={styles.addRowBtn}
-                          accessibilityRole="button"
-                          accessibilityLabel="Agregar repuesto"
-                          testID="cotizador-minimal-agregar-repuesto"
-                        >
-                          <Plus size={15} color={MINIMAL.tenue} />
-                          <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue}>
-                            Agregar repuesto
-                          </TextoMinimal>
-                        </Pressable>
-                      ) : null}
-
-                      {/* Costo y ganancia: solo taller, oculto por defecto */}
-                      {repuestosCobrados.length > 0 ? (
-                        <View style={styles.margenBloque}>
-                          <Pressable
-                            onPress={() => setMargenAbierto((v) => !v)}
-                            style={styles.margenToggle}
-                            accessibilityRole="button"
-                            accessibilityLabel="Costo y ganancia, solo taller"
-                            accessibilityState={{ expanded: margenAbierto }}
-                            testID="cotizador-minimal-margen-toggle"
-                          >
-                            <TextoMinimal size={13} color={MINIMAL.apagado}>
-                              Costo y ganancia · Solo taller
-                            </TextoMinimal>
-                            {margenAbierto ? (
-                              <ChevronUp size={16} color={MINIMAL.apagado} />
-                            ) : (
-                              <ChevronDown size={16} color={MINIMAL.apagado} />
-                            )}
-                          </Pressable>
-                          {margenAbierto ? (
-                            <View style={styles.margenDetalle} testID="cotizador-minimal-margen-detalle">
-                              <View style={styles.margenRow}>
-                                <TextoMinimal size={13} color={MINIMAL.servicio}>Costo repuestos</TextoMinimal>
-                                <TextoMinimal peso="medio" size={13} style={styles.tabular}>
-                                  {margenResumen.costoTotal == null
-                                    ? TEXTO_SIN_COSTO
-                                    : textoMargenClp(margenResumen.costoTotal)}
-                                </TextoMinimal>
-                              </View>
-                              <View style={styles.margenRow}>
-                                <TextoMinimal size={13} color={MINIMAL.servicio}>Cobrado repuestos</TextoMinimal>
-                                <TextoMinimal peso="medio" size={13} style={styles.tabular}>
-                                  {textoCobradoClp(margenResumen.cobradoTotal)}
-                                </TextoMinimal>
-                              </View>
-                              <View style={styles.margenRow}>
-                                <TextoMinimal size={13} color={MINIMAL.servicio}>Ganancia repuestos</TextoMinimal>
-                                <TextoMinimal
-                                  peso="semi"
-                                  size={13}
-                                  color={
-                                    margenResumen.ganancia != null && margenResumen.ganancia > 0
-                                      ? '#6FD39A'
-                                      : MINIMAL.tinta
-                                  }
-                                  style={styles.tabular}
-                                >
-                                  {margenResumen.ganancia == null
-                                    ? TEXTO_SIN_COSTO
-                                    : `${textoMargenClp(margenResumen.ganancia)}${textoMargenPct(margenResumen.margenPct) ? ` (${textoMargenPct(margenResumen.margenPct)})` : ''}`}
-                                </TextoMinimal>
-                              </View>
-                            </View>
-                          ) : null}
-                        </View>
-                      ) : null}
-                    </View>
-
-                    {shareUrl ? (
-                      <View style={styles.enviadaCard} testID="cotizador-minimal-enviada">
-                        <EstadoPildora etiqueta="Cotización lista" tono="ok" />
-                        <TextoMinimal size={14} color={MINIMAL.secundario}>
-                          El link público ya está disponible para compartir con el cliente.
-                        </TextoMinimal>
-                      </View>
-                    ) : null}
-
-                    {errorIa ? (
-                      <View style={styles.errorCard}>
-                        <TextoMinimal size={14} color="#E58A8A">{errorIa}</TextoMinimal>
-                      </View>
-                    ) : null}
-                  </View>
-                </AparicionMinimal>
-              ) : null}
-            </ScrollView>
-
-            {/* Footer con total fijo y un solo CTA blanco */}
-            <View style={styles.footer}>
-              {vistaActual === 'resultado' && cotizacion ? (
-                <View style={styles.summary}>
-                  <View style={styles.sumRow}>
-                    <View>
-                      <TextoMinimal peso="medio" size={16} color={MINIMAL.tintaSuave}>
-                        {canon?.totales_completos ? 'Total fijo' : 'Total incompleto'}
-                      </TextoMinimal>
-                      <TextoMinimal size={13} color={MINIMAL.servicio} style={styles.ivaSub}>
-                        IVA incluido
-                      </TextoMinimal>
-                    </View>
-                    <TextoMinimal
-                      peso="semi"
-                      size={estrecha ? 30 : 36}
-                      style={[styles.totalNum, styles.tabular]}
-                      testID="cotizador-minimal-total"
-                    >
-                      {totalTexto}
-                    </TextoMinimal>
-                  </View>
-                  <View style={styles.sourceRow}>
-                    {busquedaWebPendiente(cotizacion) ? (
-                      <ActivityIndicator size="small" color={MINIMAL.apagado} />
-                    ) : (
-                      <Check size={14} color={MINIMAL.apagado} strokeWidth={2} />
-                    )}
-                    <TextoMinimal size={13} color={MINIMAL.apagado} style={styles.flex}>
-                      {textoRespaldoPrecios(cotizacion, pendientesPrecio)}
-                    </TextoMinimal>
-                  </View>
-                </View>
-              ) : null}
-              {vistaActual === 'pedido' ? (
-                <>
-                  <Pressable
-                    onPress={() => {
-                      Keyboard.dismiss();
-                      haptics.medio();
-                      onGenerarIa();
-                    }}
-                    disabled={ocupado}
-                    style={[styles.ctaBlanco, ocupado && styles.btnDeshabilitado]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Cotizar servicios"
-                    testID="cotizador-minimal-cotizar"
-                  >
-                    <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
-                      Cotizar servicios
-                    </TextoMinimal>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => {
-                      Keyboard.dismiss();
-                      haptics.seleccion();
-                      onCrearEnBlanco();
-                    }}
-                    disabled={ocupado}
-                    style={styles.linkSecundario}
-                    accessibilityRole="button"
-                    accessibilityLabel="Crear en blanco"
-                    testID="cotizador-minimal-crear-blanco"
-                  >
-                    <TextoMinimal peso="medio" size={15} color={MINIMAL.tenue}>
-                      {creandoManual ? 'Creando borrador…' : 'Crear en blanco'}
-                    </TextoMinimal>
-                  </Pressable>
-                </>
-              ) : vistaActual === 'generando' ? (
-                <Pressable
-                  onPress={onCancelarBusqueda}
-                  disabled={cancelandoBusqueda}
-                  style={styles.linkSecundario}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cancelar"
-                  testID="cotizador-minimal-cancelar"
-                >
-                  <TextoMinimal peso="medio" size={15} color={MINIMAL.tenue}>
-                    {cancelandoBusqueda ? 'Cancelando…' : 'Cancelar'}
-                  </TextoMinimal>
-                </Pressable>
-              ) : vistaActual === 'resultado' && cotizacion ? (
-                shareUrl ? (
-                  <>
-                    <Pressable
-                      onPress={() => onCompartirLink(shareUrl, cotizacion)}
-                      style={styles.ctaBlanco}
-                      accessibilityRole="button"
-                      accessibilityLabel="Compartir por WhatsApp"
-                      testID="cotizador-minimal-compartir"
-                    >
-                      <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
-                        Compartir por WhatsApp
-                      </TextoMinimal>
-                    </Pressable>
-                    <Pressable
-                      onPress={onCerrar}
-                      style={styles.linkSecundario}
-                      accessibilityRole="button"
-                      accessibilityLabel="Listo"
-                    >
-                      <TextoMinimal peso="medio" size={15} color={MINIMAL.tenue}>
-                        Listo
-                      </TextoMinimal>
-                    </Pressable>
-                  </>
-                ) : puedeEnviar ? (
-                  puedeEnviarFirme ? (
-                    <Pressable
-                      onPress={() => {
-                        haptics.medio();
-                        onPedirEnviar('cotizacion');
-                      }}
-                      disabled={ocupado || accionBusy}
-                      style={[
-                        styles.ctaBlanco,
-                        (ocupado || accionBusy) && styles.btnDeshabilitado,
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel="Enviar cotización"
-                      testID="cotizador-minimal-enviar"
-                    >
-                      <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
-                        {enviando ? 'Enviando…' : enviarLabel === 'Generar link y compartir' ? 'Enviar cotización' : enviarLabel}
-                      </TextoMinimal>
-                    </Pressable>
-                  ) : (
-                    <Pressable
-                      onPress={abrirSheetConfirmarPrecios}
-                      disabled={ocupado || accionBusy}
-                      style={[
-                        styles.ctaBlanco,
-                        (ocupado || accionBusy) && styles.btnDeshabilitado,
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel="Confirmar precios"
-                      testID="cotizador-minimal-confirmar-precios"
-                    >
-                      <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
-                        Confirmar precios ({pendientesPrecio})
-                      </TextoMinimal>
-                    </Pressable>
-                  )
-                ) : (
-                  <Pressable
-                    onPress={onCerrar}
-                    style={styles.ctaBlanco}
-                    accessibilityRole="button"
-                    accessibilityLabel="Listo"
-                  >
-                    <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
-                      Listo
-                    </TextoMinimal>
-                  </Pressable>
-                )
-              ) : null}
+                ) : null}
+              </ScrollView>
+              <Pressable
+                onPress={confirmarDatos}
+                disabled={ocupado || Boolean(faltanDatosCliente())}
+                style={[styles.ctaBlanco, styles.sheetCta, (ocupado || Boolean(faltanDatosCliente())) && styles.btnDeshabilitado]}
+                accessibilityRole="button"
+                accessibilityLabel="Continuar"
+                testID="cotizador-minimal-datos-continuar"
+              >
+                <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
+                  {accionDatos === 'blanco' ? 'Crear en blanco' : 'Cotizar servicios'}
+                </TextoMinimal>
+              </Pressable>
             </View>
           </View>
-        </KeyboardAvoidingView>
+        ) : null}
 
         {/* Hoja inferior: Acciones secundarias */}
         {accionesSheet && cotizacion ? (
@@ -1808,6 +1793,67 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                 >
                   <TextoMinimal peso="medio" size={16}>Buscar precios faltantes</TextoMinimal>
                 </Pressable>
+              ) : null}
+              {editable ? (
+                <Pressable
+                  onPress={() => {
+                    setAccionesSheet(false);
+                    agregarMo();
+                  }}
+                  style={styles.sheetItem}
+                  accessibilityRole="button"
+                  accessibilityLabel="Agregar mano de obra"
+                >
+                  <TextoMinimal peso="medio" size={16}>Agregar mano de obra</TextoMinimal>
+                </Pressable>
+              ) : null}
+              {editable ? (
+                <Pressable
+                  onPress={() => {
+                    setAccionesSheet(false);
+                    agregarRep();
+                  }}
+                  style={styles.sheetItem}
+                  accessibilityRole="button"
+                  accessibilityLabel="Agregar repuesto"
+                  testID="cotizador-minimal-agregar-repuesto"
+                >
+                  <TextoMinimal peso="medio" size={16}>Agregar repuesto</TextoMinimal>
+                </Pressable>
+              ) : null}
+              {repuestosCobrados.length > 0 ? (
+                <Pressable
+                  onPress={() => setMargenAbierto((v) => !v)}
+                  style={styles.sheetItem}
+                  accessibilityRole="button"
+                  accessibilityLabel="Costo y ganancia, solo taller"
+                  accessibilityState={{ expanded: margenAbierto }}
+                  testID="cotizador-minimal-margen-toggle"
+                >
+                  <TextoMinimal peso="medio" size={16}>Costo y ganancia · Solo taller</TextoMinimal>
+                </Pressable>
+              ) : null}
+              {margenAbierto && repuestosCobrados.length > 0 ? (
+                <View style={styles.margenDetalle} testID="cotizador-minimal-margen-detalle">
+                  <View style={styles.margenRow}>
+                    <TextoMinimal size={13} color={MINIMAL.servicio}>Costo repuestos</TextoMinimal>
+                    <TextoMinimal peso="medio" size={13} style={styles.tabular}>
+                      {margenResumen.costoTotal == null ? TEXTO_SIN_COSTO : textoMargenClp(margenResumen.costoTotal)}
+                    </TextoMinimal>
+                  </View>
+                  <View style={styles.margenRow}>
+                    <TextoMinimal size={13} color={MINIMAL.servicio}>Cobrado repuestos</TextoMinimal>
+                    <TextoMinimal peso="medio" size={13} style={styles.tabular}>
+                      {textoCobradoClp(margenResumen.cobradoTotal)}
+                    </TextoMinimal>
+                  </View>
+                  <View style={styles.margenRow}>
+                    <TextoMinimal size={13} color={MINIMAL.servicio}>Ganancia repuestos</TextoMinimal>
+                    <TextoMinimal peso="semi" size={13} style={styles.tabular}>
+                      {margenResumen.ganancia == null ? TEXTO_SIN_COSTO : textoMargenClp(margenResumen.ganancia)}
+                    </TextoMinimal>
+                  </View>
+                </View>
               ) : null}
               <Pressable
                 onPress={() => {
@@ -1964,7 +2010,7 @@ const styles = StyleSheet.create({
   columna: {
     flex: 1,
     width: '100%',
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
   },
   columnaAncha: {
     maxWidth: 520,
@@ -1976,6 +2022,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginHorizontal: -8,
   },
   topSpacer: {
     width: 44,
@@ -2008,14 +2055,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    minHeight: 44,
-    paddingHorizontal: 10,
+    height: 44,
+    paddingLeft: 6,
     paddingRight: 14,
-    borderRadius: 999,
+    borderRadius: 22,
     backgroundColor: MINIMAL.tarjeta,
     borderWidth: 1,
     borderColor: MINIMAL.borde,
-    marginBottom: 18,
+    marginTop: 8,
   },
   bloque: {
     gap: 16,
@@ -2048,8 +2095,8 @@ const styles = StyleSheet.create({
     backgroundColor: MINIMAL.tinta,
   },
   composerInput: {
-    minHeight: 104,
-    fontSize: 17,
+    minHeight: 52,
+    fontSize: 18,
     lineHeight: 24,
     color: MINIMAL.tinta,
     padding: 0,
@@ -2172,14 +2219,15 @@ const styles = StyleSheet.create({
   },
   burbujaPedido: {
     alignSelf: 'flex-end',
-    maxWidth: '88%',
+    maxWidth: 290,
+    marginTop: 22,
     backgroundColor: '#1E1E22',
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     borderBottomLeftRadius: 22,
     borderBottomRightRadius: 6,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
+    paddingHorizontal: 17,
+    paddingVertical: 13,
   },
   burbujaTexto: {
     lineHeight: 23,
@@ -2188,7 +2236,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 8,
+    paddingTop: 26,
+    paddingHorizontal: 2,
   },
   entendidoCard: {
     backgroundColor: MINIMAL.tarjeta,
@@ -2340,12 +2389,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   itemRow: {
-    minHeight: 44,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
   },
   vacioLinea: {
     paddingVertical: 8,
@@ -2464,6 +2515,7 @@ const styles = StyleSheet.create({
   footer: {
     paddingTop: 10,
     gap: 6,
+    marginHorizontal: -4,
   },
   ctaBlanco: {
     height: 56,
@@ -2502,9 +2554,9 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   sheetCard: {
-    backgroundColor: MINIMAL.tarjeta,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    backgroundColor: '#16161A',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
     borderTopWidth: 1,
     borderColor: 'rgba(255,255,255,0.10)',
     paddingHorizontal: 20,
@@ -2536,6 +2588,144 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+  },
+  h1Pedido: {
+    marginTop: 26,
+    fontSize: 36,
+    lineHeight: 39,
+    letterSpacing: -1.08,
+  },
+  sugs: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingTop: 24,
+  },
+  sugChip: {
+    height: 44,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  composerDock: {
+    marginHorizontal: -8,
+    paddingHorizontal: 0,
+    paddingBottom: 4,
+    paddingTop: 8,
+  },
+  composer: {
+    backgroundColor: '#16161A',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    borderRadius: 28,
+    paddingTop: 18,
+    paddingRight: 14,
+    paddingBottom: 12,
+    paddingLeft: 20,
+  },
+  crow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  mic: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#222226',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micActivo: {
+    backgroundColor: '#F5F5F7',
+  },
+  miclbl: {
+    marginLeft: 10,
+  },
+  gobtn: {
+    marginLeft: 'auto',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F5F5F7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pulsoHalo: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pulsoPunto: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#F5F5F7',
+  },
+  btnSecundario: {
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#1A1A1D',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resultado: {
+    gap: 0,
+  },
+  svcTitle: {
+    marginTop: 22,
+    letterSpacing: -0.65,
+    lineHeight: 32,
+  },
+  brk: {
+    marginTop: 18,
+  },
+  brkH: {
+    marginTop: 18,
+    marginBottom: 4,
+    letterSpacing: 0.26,
+  },
+  unidad: {
+    marginTop: 2,
+  },
+  totalBloque: {
+    marginTop: 30,
+  },
+  totalFila: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: 12,
+  },
+  totalGrande: {
+    letterSpacing: -1.3,
+    lineHeight: 48,
+  },
+  totalNota: {
+    marginTop: 4,
+    textAlign: 'right',
+  },
+  grab: {
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#4A4A50',
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  sheetTitulo: {
+    letterSpacing: -0.5,
+  },
+  sheetCta: {
+    marginTop: 14,
   },
 });
 

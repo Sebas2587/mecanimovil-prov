@@ -228,6 +228,7 @@ describe('CotizadorPasoMinimal', () => {
     expect(ui.getByTestId('cotizador-minimal-resultado')).toBeTruthy();
     expect(ui.queryByTestId('cotizador-minimal-margen-detalle')).toBeNull();
 
+    await fireEvent.press(ui.getByTestId('cotizador-minimal-opciones'));
     await fireEvent.press(ui.getByTestId('cotizador-minimal-margen-toggle'));
     expect(ui.getByTestId('cotizador-minimal-margen-detalle')).toBeTruthy();
 

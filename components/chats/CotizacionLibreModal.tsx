@@ -867,6 +867,9 @@ export function CotizacionLibreModal({
           onDescartarBorrador={handleDescartarBorrador}
           onAbrirEditorCompleto={() => setUsarEditorCompleto(true)}
           onAbrirVistaPrevia={() => void abrirVistaPrevia('cotizacion')}
+          sugerenciasServicio={plantillasSugeridas
+            .map((pl) => (pl.servicio_nombre || pl.titulo || '').trim())
+            .filter(Boolean)}
         />
       ) : (
       <View style={styles.overlay} pointerEvents="box-none">
