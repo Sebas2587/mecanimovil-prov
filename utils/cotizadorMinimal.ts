@@ -161,8 +161,8 @@ export function textoRespaldoPrecios(
   }
   if (pendientesPrecio > 0) {
     return pendientesPrecio === 1
-      ? '1 precio por confirmar antes de enviar'
-      : `${pendientesPrecio} precios por confirmar antes de enviar`;
+      ? '1 línea espera la aprobación del taller para enviar'
+      : `${pendientesPrecio} líneas esperan la aprobación del taller para enviar`;
   }
   return 'Precios del taller y repuestos verificados';
 }

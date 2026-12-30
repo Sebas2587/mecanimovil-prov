@@ -1,6 +1,7 @@
 import { formatearMontoCLP } from '@/utils/formatearMontoCLP';
 
 export type ReferenciaTiendaInput = {
+  tienda_ficha?: string | null;
   url_referencia?: string | null;
   url_producto?: string | null;
   tienda_referencia?: string | null;
@@ -58,7 +59,38 @@ function mismaTienda(a: string, b: string): boolean {
  * Tienda real del precio. Nunca casa_sugerida.
  * Cotizaciones viejas: casa_repuesto_nombre solo si no es la casa sugerida.
  */
+function dominioUrl(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function compacto(t: string): string {
+  return t.toLocaleLowerCase('es-CL').normalize('NFD').replace(/[^a-z0-9]/g, '');
+}
+
 export function tiendaPrecioLinea(rep: ReferenciaTiendaInput): string {
+  if (texto(rep.url_producto) && texto(rep.tienda_ficha)) return texto(rep.tienda_ficha);
+  if (texto(rep.url_producto)) {
+    const dominio = dominioUrl(texto(rep.url_producto));
+    const sugerida = texto(rep.casa_sugerida);
+    const guardada = [rep.proveedor_nombre, rep.tienda_referencia, rep.tienda_ml]
+      .map(texto)
+      .find((t) => t && !(sugerida && mismaTienda(t, sugerida) && dominio && !compacto(dominio).includes(compacto(t))));
+    if (guardada) return guardada;
+    if (dominio) {
+      const consolidada = texto(rep.casa_repuesto_nombre);
+      if (consolidada && !mismaTienda(consolidada, sugerida) && (
+        !sugerida || compacto(dominio).includes(compacto(consolidada))
+      )) {
+        // Datos anteriores que solo guardaron la casa junto al enlace.
+        if (compacto(dominio).includes(compacto(consolidada))) return consolidada;
+      }
+      return dominio;
+    }
+  }
   const tienda = texto(rep.proveedor_nombre) || texto(rep.tienda_referencia);
   if (tienda) return tienda;
   const casaSugerida = texto(rep.casa_sugerida);
@@ -110,8 +142,9 @@ export function vistaReferenciaTienda(rep: ReferenciaTiendaInput): ReferenciaTie
   const precio = raw == null || !Number.isFinite(Number(raw)) || Number(raw) <= 0
     ? ''
     : formatearMontoCLP(raw);
-  const casaSugerida = texto(rep.casa_sugerida);
-  const nota = notaSiNoEsLaCasa(rep, casaSugerida);
+  const sugerida = texto(rep.casa_sugerida);
+  const casaSugerida = url && sugerida && !mismaTienda(sugerida, tienda) ? '' : sugerida;
+  const nota = url && sugerida && !casaSugerida ? '' : notaSiNoEsLaCasa(rep, casaSugerida);
   if (!url && !tienda && !casaSugerida && !nota) return null;
   return {
     url,

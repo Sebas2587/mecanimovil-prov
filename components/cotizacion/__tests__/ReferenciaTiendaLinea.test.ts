@@ -26,12 +26,12 @@ describe('vistaReferenciaTienda', () => {
     });
     expect(ref?.tienda).toBe('Imaparts');
     expect(ref?.url).toContain('imaparts.cl');
-    expect(ref?.casaSugerida).toBe('Adriazola');
-    expect(ref?.nota).toContain('no verificado en Adriazola');
+    expect(ref?.casaSugerida).toBe('');
+    expect(ref?.nota).toBe('');
     expect(ref?.tienda).not.toBe('Adriazola');
   });
 
-  it('nombra la tienda del link y deja la casa sugerida aparte', () => {
+  it('nombra la tienda del link y omite otra casa sugerida', () => {
     const ref = vistaReferenciaTienda({
       url_referencia: 'https://todoauto.cl/pieza',
       tienda_referencia: 'TodoAuto Chile',
@@ -42,8 +42,8 @@ describe('vistaReferenciaTienda', () => {
     });
     expect(ref?.tienda).toBe('TodoAuto Chile');
     expect(ref?.precio).toBe(formatearMontoCLP(12990));
-    expect(ref?.casaSugerida).toBe('Adriazola');
-    expect(ref?.nota).toContain('no verificado en Adriazola');
+    expect(ref?.casaSugerida).toBe('');
+    expect(ref?.nota).toBe('');
     expect(ref?.tienda).not.toBe('Adriazola');
   });
 
@@ -83,7 +83,7 @@ describe('vistaReferenciaTienda', () => {
       casa_sugerida: 'Adriazola',
       precio_verificado_en_casa: false,
       nota_referencia: 'Precio referencial de Imaparts, no verificado en Adriazola.',
-    })).toBe('Casa sugerida: Adriazola. Precio referencial de Imaparts, no verificado en Adriazola.');
+    })).toBe('');
   });
 
   it('un false por omisión no inventa aviso si no hay casa ni nota', () => {
