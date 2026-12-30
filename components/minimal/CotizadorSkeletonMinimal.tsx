@@ -32,12 +32,26 @@ function PulsoBloque({
       op.set(0.55);
       return;
     }
+    // Algunos entornos de prueba simulan reanimated de forma parcial; el pulso
+    // es decorativo y nunca debe impedir que se dibuje la pantalla.
+    if (
+      typeof withRepeat !== 'function' ||
+      typeof withSequence !== 'function' ||
+      typeof withTiming !== 'function'
+    ) {
+      op.set(0.55);
+      return;
+    }
+    const curva =
+      typeof Easing?.inOut === 'function' && typeof Easing?.ease === 'function'
+        ? Easing.inOut(Easing.ease)
+        : typeof Easing?.out === 'function' && typeof Easing?.cubic === 'function'
+          ? Easing.out(Easing.cubic)
+          : undefined;
+    const opciones = curva ? { duration: 760, easing: curva } : { duration: 760 };
     op.set(
       withRepeat(
-        withSequence(
-          withTiming(0.85, { duration: 760, easing: Easing.inOut(Easing.ease) }),
-          withTiming(0.35, { duration: 760, easing: Easing.inOut(Easing.ease) }),
-        ),
+        withSequence(withTiming(0.85, opciones), withTiming(0.35, opciones)),
         -1,
         false,
       ),

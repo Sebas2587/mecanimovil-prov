@@ -3056,6 +3056,7 @@ const styles = StyleSheet.create({
   },
   svcTitle: {
     marginTop: 22,
+    marginBottom: 14,
     letterSpacing: -0.65,
     lineHeight: 32,
   },
