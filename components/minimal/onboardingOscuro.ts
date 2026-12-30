@@ -4,10 +4,11 @@
  */
 import { Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import { SPACING, TYPOGRAPHY, BORDERS, withOpacity } from '@/design-system/tokens';
+import { MINIMAL_FUENTE } from '@/components/minimal/tokens';
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 
 const I = ONBOARDING_OSCURO;
-const FF = TYPOGRAPHY.fontFamily;
+const FF = { sansRegular: MINIMAL_FUENTE.regular, sansMedium: MINIMAL_FUENTE.medio, sansSemiBold: MINIMAL_FUENTE.semi, sansBold: MINIMAL_FUENTE.negrita };
 const hx = SPACING.container.horizontal;
 
 const INSTITUTIONAL_SELECTION = {
@@ -164,7 +165,7 @@ export const ONBOARDING = {
   searchInput: {
     flex: 1,
     marginLeft: SPACING.fixed.sm,
-    fontSize: TYPOGRAPHY.fontSize.md,
+    fontSize: 16,
     fontFamily: FF.sansRegular,
     color: I.ink,
     paddingVertical: SPACING.fixed.xs,

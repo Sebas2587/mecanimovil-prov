@@ -1,13 +1,15 @@
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { MINIMAL_FUENTE } from '@/components/minimal/tokens';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { useRouter } from 'expo-router';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS, SPACING, TYPOGRAPHY, BORDERS, withOpacity } from '@/app/design-system/tokens';
 
 const I = ONBOARDING_OSCURO;
-const FF = TYPOGRAPHY.fontFamily;
+const FF = { sansRegular: MINIMAL_FUENTE.regular, sansMedium: MINIMAL_FUENTE.medio, sansSemiBold: MINIMAL_FUENTE.semi, sansBold: MINIMAL_FUENTE.negrita };
 
 interface OnboardingHeaderProps {
   title: string;

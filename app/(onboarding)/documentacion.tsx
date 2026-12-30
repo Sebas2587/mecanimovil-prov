@@ -1,14 +1,7 @@
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  Platform,
-  Image,
-  ActivityIndicator,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Platform, Image, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { documentosAPI, type TipoDocumento } from '@/services/api';
@@ -310,7 +303,7 @@ export default function DocumentacionScreen() {
             onPress={() => seleccionarImagen(tipoDoc.key, tipoDoc.label)}
           >
             <InstitutionalIcon name="cloud-upload" size={32} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-            <Text style={styles.textoSubir}>Seleccionar Documento</Text>
+            <Text style={styles.textoSubir}>Seleccionar documento</Text>
             <Text style={styles.textoSubirSecundario}>Toca para elegir imagen</Text>
           </TouchableOpacity>
         )}
@@ -347,7 +340,7 @@ export default function DocumentacionScreen() {
       </View>
 
       <OnboardingNotice>
-        Las imágenes se subirán al completar el registro. Asegúrate de que sean claras y legibles.
+        Usa imágenes claras y legibles.
       </OnboardingNotice>
     </OnboardingScreenLayout>
   );

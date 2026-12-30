@@ -12,23 +12,24 @@ import {
   TextInput,
   Modal,
   Image,
+  Platform,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { StatusBar } from 'expo-status-bar';
-import { COLORS, SPACING, TYPOGRAPHY, BORDERS, withOpacity } from '@/app/design-system/tokens';
+import { COLORS, SPACING, BORDERS, withOpacity } from '@/app/design-system/tokens';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import {
   Card,
-  HostSectionKicker,
   HostSwitch,
   hostScreenStyles,
   InstitutionalButton,
 } from '@/app/design-system/components';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { navigateBack } from '@/utils/navigateBack';
+import { showAlertButtons } from '@/utils/platformAlert';
 import equipoTallerService, {
   type MiembroTaller,
   type ModalidadTecnico,
@@ -38,7 +39,9 @@ import equipoTallerService, {
 } from '@/services/equipoTallerService';
 import { useAuth } from '@/context/AuthContext';
 import { useEquipoTallerQuery } from '@/hooks/useEquipoTallerQuery';
-import { InstitutionalScreenTabs } from '@/app/design-system/components/InstitutionalScreenTabs';
+import { FuenteMinimalContext, TextoMinimal } from '@/components/minimal/base';
+import { MINIMAL, MINIMAL_FUENTE } from '@/components/minimal/tokens';
+import { useFuenteMinimal } from '@/components/minimal/fuente';
 import { RendimientoEquipoTab } from '@/components/equipo/RendimientoEquipoTab';
 
 type TabEquipo = 'equipo' | 'rendimiento';
@@ -54,9 +57,9 @@ const I = {
   paper: '#141416',
 };
 const FF = {
-  regular: TYPOGRAPHY.fontFamily.regular,
-  semibold: TYPOGRAPHY.fontFamily.sansSemiBold,
-  bold: TYPOGRAPHY.fontFamily.bold,
+  regular: MINIMAL_FUENTE.regular,
+  semibold: MINIMAL_FUENTE.semi,
+  bold: MINIMAL_FUENTE.negrita,
 };
 
 const MODALIDADES: { value: ModalidadTecnico; label: string }[] = [
@@ -119,6 +122,29 @@ const EMPTY_FORM: FormState = {
 export default function GestionEquipoScreen() {
   const { esSupervisor, puede } = useAuth();
   const [tabActiva, setTabActiva] = useState<TabEquipo>('equipo');
+  const inter = useFuenteMinimal();
+  const [menuMiembro, setMenuMiembro] = useState<MiembroTaller | null>(null);
+
+  const ejecutarAccionMenu = (accion: (m: MiembroTaller) => void) => {
+    if (!menuMiembro) return;
+    const miembro = menuMiembro;
+    setMenuMiembro(null);
+    // En iOS, esperar a que se cierre el menú antes de presentar otro modal.
+    if (Platform.OS === 'ios') setTimeout(() => accion(miembro), 350);
+    else accion(miembro);
+  };
+
+  const botonMenu = (m: MiembroTaller) => (
+    <TouchableOpacity
+      style={styles.menuBoton}
+      onPress={() => setMenuMiembro(m)}
+      accessibilityRole="button"
+      accessibilityLabel={'Más opciones de ' + m.nombre}
+      accessibilityState={{ expanded: menuMiembro?.id === m.id }}
+    >
+      <Text style={styles.menuPuntos}>···</Text>
+    </TouchableOpacity>
+  );
   const { miembros, categorias, loading, refresh } = useEquipoTallerQuery(true);
   const [refreshing, setRefreshing] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -293,7 +319,7 @@ export default function GestionEquipoScreen() {
   };
 
   const confirmarEliminar = (m: MiembroTaller) => {
-    Alert.alert('Eliminar', `¿Eliminar a ${m.nombre} del equipo?`, [
+    showAlertButtons('Eliminar', `¿Eliminar a ${m.nombre} del equipo?`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Eliminar',
@@ -338,7 +364,7 @@ export default function GestionEquipoScreen() {
             </Text>
           </View>
         </View>
-        <HostSwitch value={m.activo} onValueChange={() => toggleActivo(m)} />
+        {botonMenu(m)}
       </View>
 
       {m.especialidades_detalle?.length > 0 && (
@@ -351,27 +377,19 @@ export default function GestionEquipoScreen() {
         </View>
       )}
 
-      <View style={styles.cardActions}>
-        <TouchableOpacity
-          style={styles.actionBtn}
-          onPress={() => router.push(`/configuracion-horarios?miembroId=${m.id}`)}
-        >
-          <InstitutionalIcon name="schedule" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.actionBtnText}>Horarios</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.actionBtn} onPress={() => abrirEditar(m)}>
-          <InstitutionalIcon name="create" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.actionBtnText}>Editar</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.actionBtn} onPress={() => confirmarEliminar(m)}>
-          <InstitutionalIcon name="trash" size={18} color={I.danger} strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={[styles.actionBtnText, { color: I.danger }]}>Eliminar</Text>
-        </TouchableOpacity>
+      <View style={styles.activoRow}>
+        <Text style={styles.activoTexto}>Habilitar mecánico</Text>
+        <HostSwitch
+          value={m.activo}
+          onValueChange={() => toggleActivo(m)}
+          accessibilityLabel={'Habilitar mecánico: ' + m.nombre}
+        />
       </View>
     </Card>
   );
 
   return (
+    <FuenteMinimalContext.Provider value={inter}>
     <SafeAreaView style={styles.safe} edges={['top']}>
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar style="light" />
@@ -380,18 +398,31 @@ export default function GestionEquipoScreen() {
           <ChevronLeft size={22} color="#F5F5F7" strokeWidth={1.8} />
         </TouchableOpacity>
         <Text style={styles.barraTitulo}>Equipo del taller</Text>
-        <View style={styles.volver} />
+        <View style={{ width: 44, height: 44 }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       </View>
 
       <View style={[hostScreenStyles.gutterX, styles.tabsWrap]}>
-        <InstitutionalScreenTabs<TabEquipo>
-          tabs={[
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {([
             { key: 'equipo', label: 'Equipo' },
             { key: 'rendimiento', label: 'Rendimiento' },
-          ]}
-          activeKey={tabActiva}
-          onChange={setTabActiva}
-        />
+          ] as const).map((tab) => {
+            const activa = tabActiva === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                onPress={() => setTabActiva(tab.key)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activa }}
+                style={({ pressed }) => [styles.tab, activa && styles.tabActiva, pressed && { opacity: 0.78 }]}
+              >
+                <TextoMinimal peso={activa ? 'medio' : 'regular'} size={14} color={activa ? MINIMAL.tinta : MINIMAL.tenue}>
+                  {tab.label}
+                </TextoMinimal>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       {tabActiva === 'rendimiento' ? (
@@ -409,7 +440,7 @@ export default function GestionEquipoScreen() {
           {/* Supervisor: solo el mandante designa, edita credenciales y permisos */}
           {!esSupervisor && (
             <>
-              <HostSectionKicker label="Supervisor" />
+              <Text accessibilityRole="header" style={styles.seccionTitulo}>Supervisor</Text>
               {supervisor ? (
                 <Card elevated padding="host" style={[styles.memberCard, styles.cardOscura]}>
                   <View style={styles.cardHeader}>
@@ -424,14 +455,7 @@ export default function GestionEquipoScreen() {
                         </Text>
                       </View>
                     </View>
-                    <View style={styles.cardActionsInline}>
-                      <TouchableOpacity style={styles.actionBtn} onPress={() => abrirEditar(supervisor)}>
-                        <InstitutionalIcon name="create" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-                      </TouchableOpacity>
-                      <TouchableOpacity style={styles.actionBtn} onPress={() => confirmarEliminar(supervisor)}>
-                        <InstitutionalIcon name="trash" size={18} color={I.danger} strokeWidth={ICON_STROKE_WIDTH} />
-                      </TouchableOpacity>
-                    </View>
+                    {botonMenu(supervisor)}
                   </View>
                   <View style={styles.chipsRow}>
                     {PERMISOS_OPCIONES.filter((o) => supervisor.permisos?.[o.key]).map((o) => (
@@ -452,7 +476,7 @@ export default function GestionEquipoScreen() {
 
           {/* Mecánicos */}
           <View style={styles.sectionHeaderRow}>
-            <HostSectionKicker label={`Mecánicos (${mecanicos.length})`} style={styles.sectionKickerFlush} />
+            <Text accessibilityRole="header" style={[styles.seccionTitulo, styles.sectionKickerFlush]}>{'Mecánicos (' + mecanicos.length + ')'}</Text>
             {(!esSupervisor || puede('mecanicos')) && (
               <TouchableOpacity style={styles.agregar} onPress={abrirCrearMecanico} accessibilityRole="button" accessibilityLabel="Agregar">
                 <Text style={styles.agregarTexto}>Agregar</Text>
@@ -473,6 +497,32 @@ export default function GestionEquipoScreen() {
           )}
         </ScrollView>
       )}
+
+      <Modal visible={menuMiembro !== null} transparent animationType="fade" onRequestClose={() => setMenuMiembro(null)}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={styles.menuBackdrop} onPress={() => setMenuMiembro(null)} accessibilityRole="button" accessibilityLabel="Cerrar menú" />
+          <View style={styles.menuHoja} accessibilityViewIsModal>
+            <Text style={styles.modalTitle}>{menuMiembro?.nombre}</Text>
+            {menuMiembro?.rol !== 'supervisor' && (
+              <TouchableOpacity style={styles.menuOpcion} accessibilityRole="button" onPress={() => ejecutarAccionMenu((m) => router.push('/configuracion-horarios?miembroId=' + m.id))}>
+                <InstitutionalIcon name="schedule" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
+                <Text style={styles.menuTexto}>Horarios</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={styles.menuOpcion} accessibilityRole="button" onPress={() => ejecutarAccionMenu(abrirEditar)}>
+              <InstitutionalIcon name="create" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
+              <Text style={styles.menuTexto}>Editar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.menuOpcion} accessibilityRole="button" onPress={() => ejecutarAccionMenu(confirmarEliminar)}>
+              <InstitutionalIcon name="trash" size={18} color={I.danger} strokeWidth={ICON_STROKE_WIDTH} />
+              <Text style={[styles.menuTexto, { color: I.danger }]}>Eliminar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.menuOpcion} accessibilityRole="button" onPress={() => setMenuMiembro(null)}>
+              <Text style={[styles.menuTexto, { color: I.muted }]}>Cancelar</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Modal de formulario */}
       <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
@@ -700,6 +750,7 @@ export default function GestionEquipoScreen() {
         </View>
       </Modal>
     </SafeAreaView>
+    </FuenteMinimalContext.Provider>
   );
 }
 
@@ -714,16 +765,26 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xs,
   },
   sectionHeaderRow: {
+    marginTop: 20,
+    marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACING.sm,
   },
-  sectionKickerFlush: {
-    flex: 1,
-    marginTop: SPACING.md,
-    marginBottom: SPACING.xs,
-  },
+  sectionKickerFlush: { flex: 1, marginTop: 0, marginBottom: 0 },
+  seccionTitulo: { color: MINIMAL.tinta, fontSize: 16, fontFamily: FF.semibold, marginTop: 20, marginBottom: 12 },
+  tabs: { flexDirection: 'row', backgroundColor: MINIMAL.tarjeta, borderRadius: 16, padding: 4, gap: 4, marginBottom: 8 },
+  tab: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  tabActiva: { backgroundColor: MINIMAL.accionSecundaria },
+  activoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.09)' },
+  activoTexto: { flex: 1, color: MINIMAL.tintaSuave, fontSize: 14, fontFamily: FF.regular },
+  menuBoton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  menuPuntos: { color: MINIMAL.tinta, fontSize: 24, lineHeight: 26, fontFamily: FF.semibold },
+  menuBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.65)' },
+  menuHoja: { width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: MINIMAL.tarjeta, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 32, zIndex: 1 },
+  menuOpcion: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  menuTexto: { color: MINIMAL.tinta, fontSize: 16, fontFamily: FF.regular },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -817,8 +878,6 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.xs,
   },
   chipReadonlyText: { color: I.primary, fontFamily: FF.regular, fontSize: 12 },
-  cardActions: { flexDirection: 'row', marginTop: SPACING.md },
-  cardActionsInline: { flexDirection: 'row', alignItems: 'center' },
   sectionMini: { fontFamily: FF.bold, fontSize: 14, color: I.text, marginTop: SPACING.lg, marginBottom: SPACING.xs },
   helperText: { fontFamily: FF.regular, fontSize: 12, color: I.muted, marginBottom: SPACING.xs },
   inputDisabled: { backgroundColor: withOpacity(I.text, 0.05), color: I.muted },
@@ -832,8 +891,6 @@ const styles = StyleSheet.create({
   },
   permLabel: { fontFamily: FF.semibold, fontSize: 14, color: I.text },
   permDesc: { fontFamily: FF.regular, fontSize: 12, color: I.muted, marginTop: 2 },
-  actionBtn: { flexDirection: 'row', alignItems: 'center', marginRight: SPACING.lg, minHeight: 44 },
-  actionBtnText: { color: '#F5F5F7', fontFamily: FF.semibold, marginLeft: 4, fontSize: 13 },
   emptyText: { color: I.muted, fontFamily: FF.regular, fontSize: 14, paddingVertical: SPACING.md },
   modalOverlay: {
     flex: 1,
@@ -864,7 +921,7 @@ const styles = StyleSheet.create({
     color: I.text,
     backgroundColor: '#1F1F23',
   },
-  agregar: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: '#F5F5F7', alignItems: 'center', justifyContent: 'center', marginTop: SPACING.md },
+  agregar: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: '#F5F5F7', alignItems: 'center', justifyContent: 'center', },
   agregarTexto: { color: '#0A0A0B', fontSize: 15, fontFamily: FF.semibold },
   modalActions: { flexDirection: 'row', marginTop: SPACING.lg, gap: SPACING.sm },
   modalBtn: { flex: 1, minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },

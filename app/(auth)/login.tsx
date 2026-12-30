@@ -12,7 +12,6 @@ import {
   TouchableWithoutFeedback,
   Keyboard,
 } from 'react-native';
-import { showAlert } from '@/utils/platformAlert';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
@@ -54,7 +53,6 @@ export default function LoginScreen() {
     }
     const msg = 'Debes aceptar los términos y la política de privacidad';
     setTermsError(msg);
-    showAlert('Aceptación requerida', msg);
     return false;
   }, [acceptTerms]);
 
@@ -131,7 +129,6 @@ export default function LoginScreen() {
     if (Object.keys(next).length > 0) {
       const message = Object.values(next).join('\n');
       setLoginError(message);
-      showAlert('Datos incorrectos', message);
       return false;
     }
     setLoginError(null);
@@ -150,9 +147,12 @@ export default function LoginScreen() {
         router.replace('/');
       }
     } catch (error: any) {
-      const message = error?.message || 'Verifica tus credenciales e intenta nuevamente.';
+      const original = error?.message || '';
+      const credencialesInvalidas = /no autorizado|credenciales proporcionadas|unauthorized|invalid credentials|correo electrónico o contraseña incorrectos|credenciales inválidas/i.test(original);
+      const message = credencialesInvalidas
+        ? 'Usuario o contraseña incorrectos'
+        : original || 'No pudimos iniciar sesión. Intenta nuevamente.';
       setLoginError(message);
-      showAlert('Error al iniciar sesión', message);
     } finally {
       setEmailLoading(false);
     }

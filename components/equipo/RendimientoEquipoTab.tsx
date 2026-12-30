@@ -176,7 +176,7 @@ export function RendimientoEquipoTab() {
 
         {equipo.length > 0 ? (
           <View style={styles.detail}>
-            <HostSectionKicker label="Pendientes del equipo" />
+            <HostSectionKicker normal label="Pendientes del equipo" />
             <HostPaperSection>
               {equipo.map((m, idx) => (
                 <HostMetricRow
@@ -196,7 +196,7 @@ export function RendimientoEquipoTab() {
           </View>
         ) : (
           <View style={styles.detail}>
-            <HostSectionKicker label="Asistente IA" />
+            <HostSectionKicker normal label="Asistente IA" />
             <UsoGeminiRendimientoCard
               uso={selected.uso_ia_gemini}
               titular={
@@ -214,7 +214,7 @@ export function RendimientoEquipoTab() {
               </Text>
             ) : (
               <>
-                <HostSectionKicker label="Control" />
+                <HostSectionKicker normal label="Control" />
                 <HostPaperSection>
                   <HostMetricRow
                     label="Abiertas"
@@ -240,7 +240,7 @@ export function RendimientoEquipoTab() {
                   <HostMetricRow label="Modelos" value={tops(selected.modelos_top)} last />
                 </HostPaperSection>
 
-                <HostSectionKicker label="Rendimiento" />
+                <HostSectionKicker normal label="Rendimiento" />
                 <HostPaperSection>
                   <View style={styles.scoreHero}>
                     <ScoreCircle score={selected.score_rendimiento_global} label="Score" />
@@ -263,14 +263,14 @@ export function RendimientoEquipoTab() {
                   />
                 </HostPaperSection>
 
-                <HostSectionKicker label="Órdenes completadas" />
+                <HostSectionKicker normal label="Órdenes completadas" />
                 <FacturacionComparisonChart
                   mecanicoId={selected.mecanico_id}
                   dias={diasVentana}
                   metrica="ordenes"
                 />
 
-                <HostSectionKicker label="Actividad" />
+                <HostSectionKicker normal label="Actividad" />
                 <HostPaperSection>
                   <HostMetricRow
                     label="Con checklist"
@@ -298,7 +298,7 @@ export function RendimientoEquipoTab() {
                   />
                 </HostPaperSection>
 
-                <HostSectionKicker label="KPIs" />
+                <HostSectionKicker normal label="KPIs" />
                 <HostPaperSection>
                   {kpiRows.map((row, idx) => (
                     <HostProgressRow
@@ -310,7 +310,7 @@ export function RendimientoEquipoTab() {
                   ))}
                 </HostPaperSection>
 
-                <HostSectionKicker label="Vs periodo anterior" />
+                <HostSectionKicker normal label="Vs periodo anterior" />
                 <HostPaperSection>
                   <ComparativoMensual comparativo={selected.comparativo} />
                 </HostPaperSection>

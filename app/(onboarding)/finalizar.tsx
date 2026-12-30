@@ -1,12 +1,7 @@
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { onboardingAPI, tallerAPI, mecanicoAPI, documentosAPI, especialidadesAPI, authAPI } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
@@ -706,7 +701,7 @@ export default function FinalizarOnboardingScreen() {
       }
     >
       <OnboardingHeader
-          title="Finalizar Registro"
+          title="Finalizar registro"
           subtitle="Revisa tu información y completa el registro"
           currentStep={7}
           totalSteps={7}
@@ -765,7 +760,7 @@ export default function FinalizarOnboardingScreen() {
           )}
           {datosCompletos.marcas && datosCompletos.marcas.length > 0 && (
             <View style={styles.datoContainer}>
-              <Text style={styles.datoLabel}>Marcas Atendidas:</Text>
+              <Text style={styles.datoLabel}>Marcas atendidas:</Text>
               <Text style={styles.datoValor}>
                 {datosCompletos.marcas.length} marca(s) de vehículos
               </Text>
@@ -790,7 +785,7 @@ export default function FinalizarOnboardingScreen() {
         </Card>
 
       <OnboardingNotice>
-        Al finalizar crearemos tu perfil, subiremos tus documentos y nuestro equipo revisará tu información. Te avisaremos por correo cuando tu cuenta esté verificada.
+        Te avisaremos por correo cuando verifiquemos tu cuenta.
       </OnboardingNotice>
 
       {isSubmitting && progresoSubida ? (

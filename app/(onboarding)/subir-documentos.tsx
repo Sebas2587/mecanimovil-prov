@@ -1,16 +1,7 @@
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-  Modal,
-  Image,
-  Linking,
-  Platform,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Image, Linking, Platform } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { Redirect, useRootNavigationState, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -43,7 +34,7 @@ interface DocumentoInfo {
 
 const DOCS_COMUNES: DocumentoInfo[] = [
   {
-    nombre: 'Documento de Identidad (Frontal)',
+    nombre: 'Documento de identidad (frontal)',
     descripcion: 'Foto clara del frente de tu cédula o DNI',
     tipo: 'dni_frontal',
     obligatorio: true,
@@ -51,7 +42,7 @@ const DOCS_COMUNES: DocumentoInfo[] = [
     acepta: ['JPG', 'PNG', 'PDF'],
   },
   {
-    nombre: 'Documento de Identidad (Trasero)',
+    nombre: 'Documento de identidad (trasero)',
     descripcion: 'Foto clara del reverso de tu cédula o DNI',
     tipo: 'dni_trasero',
     obligatorio: true,
@@ -59,7 +50,7 @@ const DOCS_COMUNES: DocumentoInfo[] = [
     acepta: ['JPG', 'PNG', 'PDF'],
   },
   {
-    nombre: 'Licencia de Conducir',
+    nombre: 'Licencia de conducir',
     descripcion: 'Licencia de conducir vigente',
     tipo: 'licencia_conducir',
     obligatorio: true,
@@ -70,7 +61,7 @@ const DOCS_COMUNES: DocumentoInfo[] = [
 
 const DOCS_TALLER: DocumentoInfo[] = [
   {
-    nombre: 'RUT/CUIT Fiscal',
+    nombre: 'RUT fiscal',
     descripcion: 'Documento tributario oficial del negocio',
     tipo: 'rut_fiscal',
     obligatorio: true,
@@ -78,7 +69,7 @@ const DOCS_TALLER: DocumentoInfo[] = [
     acepta: ['JPG', 'PNG', 'PDF'],
   },
   {
-    nombre: 'Foto de Fachada',
+    nombre: 'Foto de fachada',
     descripcion: 'Foto exterior de tu taller (opcional)',
     tipo: 'foto_fachada',
     obligatorio: false,
@@ -86,7 +77,7 @@ const DOCS_TALLER: DocumentoInfo[] = [
     acepta: ['JPG', 'PNG'],
   },
   {
-    nombre: 'Foto Interior',
+    nombre: 'Foto interior',
     descripcion: 'Foto del interior de tu taller (opcional)',
     tipo: 'foto_interior',
     obligatorio: false,
@@ -94,7 +85,7 @@ const DOCS_TALLER: DocumentoInfo[] = [
     acepta: ['JPG', 'PNG'],
   },
   {
-    nombre: 'Foto de Equipos',
+    nombre: 'Foto de equipos',
     descripcion: 'Foto de tus herramientas y equipos (opcional)',
     tipo: 'foto_equipos',
     obligatorio: false,
@@ -105,7 +96,7 @@ const DOCS_TALLER: DocumentoInfo[] = [
 
 const DOCS_MECANICO: DocumentoInfo[] = [
   {
-    nombre: 'Foto de Herramientas',
+    nombre: 'Foto de herramientas',
     descripcion: 'Herramientas portátiles que utilizas (opcional)',
     tipo: 'foto_herramientas',
     obligatorio: false,
@@ -113,7 +104,7 @@ const DOCS_MECANICO: DocumentoInfo[] = [
     acepta: ['JPG', 'PNG'],
   },
   {
-    nombre: 'Foto de Vehículo de Trabajo',
+    nombre: 'Foto de vehículo de trabajo',
     descripcion: 'Vehículo con el que te desplazas (opcional)',
     tipo: 'foto_vehiculo',
     obligatorio: false,
@@ -181,7 +172,7 @@ export default function SubirDocumentosScreen() {
         '¿Cómo quieres agregar el documento?',
         [
           { text: 'Cancelar', style: 'cancel' },
-          { text: 'Tomar Foto', onPress: () => tomarFoto(documentoInfo) },
+          { text: 'Tomar foto', onPress: () => tomarFoto(documentoInfo) },
           { text: 'Galería', onPress: () => seleccionarImagen(documentoInfo) },
           ...(documentoInfo.acepta.includes('PDF')
             ? [{ text: 'PDF', onPress: () => seleccionarDocumento(documentoInfo) }]
@@ -528,7 +519,7 @@ export default function SubirDocumentosScreen() {
 
   const omitirDocumentosOpcionales = () => {
     showConfirm(
-      'Omitir Documentos Opcionales',
+      'Omitir Documentos opcionales',
       'Puedes agregar documentos opcionales más tarde desde tu perfil. ¿Deseas continuar?',
       {
         confirmText: 'Continuar',
@@ -550,11 +541,6 @@ export default function SubirDocumentosScreen() {
               size={24} 
               color={isObligatorio ? I.semanticDown : I.primary} 
              strokeWidth={ICON_STROKE_WIDTH} />
-            {isObligatorio && (
-              <View style={styles.obligatorioIndicador}>
-                <Text style={styles.obligatorioTexto}>*</Text>
-              </View>
-            )}
           </View>
           <View style={styles.documentoInfo}>
             <Text style={styles.documentoNombre}>{documentoInfo.nombre}</Text>
@@ -611,15 +597,15 @@ export default function SubirDocumentosScreen() {
 
     return (
       <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.progresoContainer]}>
-        <Text style={styles.progresoTitulo}>Progreso de Documentación</Text>
+        <Text style={styles.progresoTitulo}>Progreso de documentación</Text>
         
         <View style={styles.progresoItem}>
-          <Text style={styles.progresoLabel}>Documentos Obligatorios:</Text>
+          <Text style={styles.progresoLabel}>Documentos obligatorios:</Text>
           <Text style={styles.progresoValor}>{obligatoriosSubidos}/{obligatoriosTotal}</Text>
         </View>
         
         <View style={styles.progresoItem}>
-          <Text style={styles.progresoLabel}>Documentos Opcionales:</Text>
+          <Text style={styles.progresoLabel}>Documentos opcionales:</Text>
           <Text style={styles.progresoValor}>{opcionalesSubidos}/{opcionalesTotal}</Text>
         </View>
 
@@ -648,12 +634,12 @@ export default function SubirDocumentosScreen() {
           
           <TouchableOpacity style={styles.modalOpcion} onPress={() => tipoDocumentoActual && tomarFoto(tipoDocumentoActual)}>
             <InstitutionalIcon name="camera" size={24} color={I.primary}  strokeWidth={ICON_STROKE_WIDTH} />
-            <Text style={styles.modalOpcionTexto}>Tomar Foto</Text>
+            <Text style={styles.modalOpcionTexto}>Tomar foto</Text>
           </TouchableOpacity>
           
           <TouchableOpacity style={styles.modalOpcion} onPress={() => tipoDocumentoActual && seleccionarImagen(tipoDocumentoActual)}>
             <InstitutionalIcon name="image" size={24} color={I.primary}  strokeWidth={ICON_STROKE_WIDTH} />
-            <Text style={styles.modalOpcionTexto}>Seleccionar de Galería</Text>
+            <Text style={styles.modalOpcionTexto}>Seleccionar de galería</Text>
           </TouchableOpacity>
           
           {tipoDocumentoActual?.acepta.includes('PDF') && (
@@ -734,7 +720,7 @@ export default function SubirDocumentosScreen() {
     <>
       <OnboardingScreenLayout footer={footer}>
         <OnboardingHeader
-          title="Subir Documentos"
+          title="Subir documentos"
           subtitle="Completa tu documentación para activar tu cuenta"
           currentStep={1}
           totalSteps={1}
@@ -747,10 +733,10 @@ export default function SubirDocumentosScreen() {
         <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.seccionContainer]}>
           <View style={styles.seccionHeader}>
             <InstitutionalIcon name="alert-circle" size={24} color={I.semanticDown}  strokeWidth={ICON_STROKE_WIDTH} />
-            <Text style={styles.seccionTitulo}>Documentos Obligatorios</Text>
+            <Text style={styles.seccionTitulo}>Documentos obligatorios</Text>
           </View>
           <Text style={styles.seccionDescripcion}>
-            Estos documentos son requeridos para verificar tu identidad y activar tu cuenta.
+            Necesarios para activar tu cuenta.
           </Text>
           {getDocumentosObligatorios().map(renderDocumento)}
         </Card>
@@ -758,10 +744,10 @@ export default function SubirDocumentosScreen() {
         <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.seccionContainer]}>
           <View style={styles.seccionHeader}>
             <InstitutionalIcon name="information-circle" size={24} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-            <Text style={styles.seccionTitulo}>Documentos Opcionales</Text>
+            <Text style={styles.seccionTitulo}>Documentos opcionales</Text>
           </View>
           <Text style={styles.seccionDescripcion}>
-            Estos documentos ayudan a generar más confianza con los clientes.
+            Ayudan a generar confianza en tus clientes.
           </Text>
           {getDocumentosOpcionales().map(renderDocumento)}
         </Card>
@@ -849,22 +835,6 @@ const styles = StyleSheet.create({
   documentoIcono: {
     position: 'relative',
     marginRight: 15,
-  },
-  obligatorioIndicador: {
-    position: 'absolute',
-    top: -5,
-    right: -5,
-    backgroundColor: I.semanticDown,
-    borderRadius: 8,
-    width: 16,
-    height: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  obligatorioTexto: {
-    color: I.onPrimary,
-    fontSize: 10,
-    fontWeight: 'bold',
   },
   documentoInfo: {
     flex: 1,

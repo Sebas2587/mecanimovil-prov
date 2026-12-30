@@ -184,7 +184,11 @@ function Terminos({
           linkStyle={s.terminosEnlace}
         />
       </View>
-      {error ? <TextoMinimal size={14} color={MINIMAL_ESTADO.rechazada.texto}>{error}</TextoMinimal> : null}
+      {!checked ? (
+        <TextoMinimal size={14} color={error ? MINIMAL_ESTADO.rechazada.texto : MINIMAL.tintaSuave} testID="legal-consent-hint">
+          Marca la casilla para aceptar los términos de uso y la política de privacidad y habilitar el ingreso.
+        </TextoMinimal>
+      ) : null}
     </View>
   );
 }

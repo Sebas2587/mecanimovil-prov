@@ -1,6 +1,7 @@
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, TouchableOpacity } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { authAPI, getAPI } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
@@ -342,21 +343,21 @@ const MODALIDAD_OPCIONES: {
     value: 'en_taller',
     title: 'Solo en mi taller',
     description:
-      'Los clientes traen el vehículo a tu local. Deberás indicar la dirección de tu taller.',
+      'Los clientes llevan su vehículo a tu local.',
     icon: 'business',
   },
   {
     value: 'a_domicilio',
     title: 'Solo a domicilio',
     description:
-      'Tus técnicos van donde está el cliente. No necesitas un local físico; definirás tu zona de cobertura después.',
+      'Atiendes donde está el cliente.',
     icon: 'car-sport',
   },
   {
     value: 'ambas',
     title: 'En taller y a domicilio',
     description:
-      'Ofreces servicios en tu local y también a domicilio. Luego podrás indicar qué hace cada miembro de tu equipo.',
+      'Atiendes en tu local y a domicilio.',
     icon: 'swap-horizontal',
   },
 ];

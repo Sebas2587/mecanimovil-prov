@@ -1,12 +1,7 @@
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { serviciosAPI } from '@/services/api';
 import { useOnboardingDraft } from '@/context/OnboardingDraftContext';
@@ -14,7 +9,6 @@ import OnboardingHeader from '@/components/OnboardingHeader';
 import {
   OnboardingScreenLayout,
   OnboardingPrimaryButton,
-  OnboardingNotice,
 } from '@/components/onboarding';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
@@ -376,8 +370,8 @@ export default function CatalogoServiciosMarcasScreen() {
       <OnboardingHeader
             title={esMultimarca ? 'Servicios que ofreces' : 'Servicios por marca'}
             subtitle={esMultimarca
-              ? 'Elige los servicios que ofreces. Luego define un precio base o tarifas por marca en Mis servicios.'
-              : 'Selecciona los servicios que ofrecerás por cada marca. Configura precios desde Mis servicios.'}
+              ? 'Elige tus servicios; los precios van en Mis servicios.'
+              : 'Elige servicios por marca; fija precios en Mis servicios.'}
             currentStep={pasoCatalogo.current}
             totalSteps={pasoCatalogo.total}
             icon="construct"
@@ -388,15 +382,10 @@ export default function CatalogoServiciosMarcasScreen() {
       {esMultimarca ? (
         <View style={styles.multimarcaBadge}>
           <InstitutionalIcon name="globe-outline" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.multimarcaBadgeText}>Multimarca — visible para todas las marcas; precios configurables por marca</Text>
+          <Text style={styles.multimarcaBadgeText}>Multimarca: visible para todas las marcas</Text>
         </View>
       ) : null}
 
-      <OnboardingNotice>
-        {esMultimarca
-          ? 'Marca los servicios que ofreces. En Mis servicios podrás fijar un precio base o precios distintos por marca de vehículo.'
-          : 'Toca cada servicio para marcarlo. Usa el botón por marca para seleccionar o deseleccionar todos. Los precios los configuras al publicar cada servicio.'}
-      </OnboardingNotice>
 
       {loadError ? (
         <View style={styles.errorBox}>

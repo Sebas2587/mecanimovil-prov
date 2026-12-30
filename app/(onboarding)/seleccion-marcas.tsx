@@ -1,13 +1,7 @@
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-  TextInput,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text, EntradaOnboarding as TextInput } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { vehiculoAPI, type MarcaVehiculo } from '@/services/api';
 import { useOnboardingDraft } from '@/context/OnboardingDraftContext';
@@ -15,7 +9,6 @@ import OnboardingHeader from '@/components/OnboardingHeader';
 import {
   OnboardingScreenLayout,
   OnboardingPrimaryButton,
-  OnboardingNotice,
 } from '@/components/onboarding';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
@@ -290,16 +283,13 @@ export default function SeleccionMarcasScreen() {
     >
       <OnboardingHeader
         title="Marcas que atiendes"
-        subtitle="Como especialista, elige hasta 5 marcas de vehículos que trabajas."
+        subtitle={"Elige entre 1 y " + MAX_MARCAS + " marcas."}
         currentStep={4}
         totalSteps={6}
         icon="car"
         backPath={getBackPath()}
       />
 
-      <OnboardingNotice>
-        Selecciona entre 1 y {MAX_MARCAS} marcas. Te mostraremos a clientes con esos vehículos.
-      </OnboardingNotice>
 
       <View style={onboardingStyles.searchRow}>
         <InstitutionalIcon name="search" size={20} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
@@ -381,7 +371,7 @@ const styles = StyleSheet.create({
   },
   marcaCardTitle: {
     fontSize: TYPOGRAPHY.fontSize.base,
-    fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
+    fontFamily: 'Inter_600SemiBold',
     color: I.ink,
     lineHeight: 20,
     textAlign: 'left',

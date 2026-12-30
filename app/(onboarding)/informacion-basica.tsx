@@ -1,14 +1,7 @@
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  ActivityIndicator,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text, EntradaOnboarding as TextInput } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { useOnboardingDraft } from '@/context/OnboardingDraftContext';
@@ -17,7 +10,6 @@ import OnboardingHeader from '@/components/OnboardingHeader';
 import {
   OnboardingScreenLayout,
   OnboardingPrimaryButton,
-  OnboardingNotice,
 } from '@/components/onboarding';
 import { COLORS } from '@/app/design-system/tokens';
 import { Card } from '@/app/design-system/components';
@@ -55,7 +47,7 @@ function normalizarTipoParam(tipo: string | string[] | undefined): string {
 function mensajeRutLocal(compact: string): string | null {
   if (!compact) return null;
   if (compact.length < 2) return 'Ingresa tu RUT y el dígito verificador.';
-  if (!rutCompactoEsValido(compact)) return 'Revisa el número y el dígito verificador (módulo 11).';
+  if (!rutCompactoEsValido(compact)) return 'RUT no válido. Ej.: 12.345.678-9';
   return null;
 }
 
@@ -466,8 +458,7 @@ export default function InformacionBasicaScreen() {
 
   const renderTelefonoInput = () => (
     <View style={styles.inputGroup}>
-      <Text style={styles.label}>Teléfono de contacto *</Text>
-      <Text style={styles.hint}>Ingresa solo los 9 dígitos de tu móvil (comienza en 9).</Text>
+      <Text style={styles.label}>Teléfono de contacto</Text>
       <View style={inputTelStyle}>
         <Text style={styles.phonePrefix}>+56 </Text>
         <TextInput
@@ -480,7 +471,7 @@ export default function InformacionBasicaScreen() {
           maxLength={9}
         />
       </View>
-      {renderFeedback(telRemoto, telRemotoMsg, !telefonoNacional ? null : !telefonoMovilChileValido(telefonoNacional) ? 'Debe ser un móvil de 9 dígitos que comience en 9.' : null)}
+      {renderFeedback(telRemoto, telRemotoMsg, !telefonoNacional ? null : !telefonoMovilChileValido(telefonoNacional) ? 'Ingresa 9 dígitos que comiencen en 9.' : null)}
     </View>
   );
 
@@ -496,10 +487,6 @@ export default function InformacionBasicaScreen() {
     return (
       <View style={styles.inputGroup}>
         <Text style={styles.label}>{label}</Text>
-        <Text style={styles.hint}>
-          Puedes ingresar el RUT con o sin puntos. Con cuerpo de 7 dígitos basta el dígito verificador (8
-          caracteres); si el cuerpo tiene 8 dígitos, el verificador es el noveno. Debe cumplir módulo 11.
-        </Text>
         <TextInput
           style={rutInputStyle}
           value={formatRutForDisplay(valueCompact)}
@@ -519,7 +506,7 @@ export default function InformacionBasicaScreen() {
     <>
       <View style={styles.inputGroup}>
         <Text style={styles.label}>
-          {soloDomicilio ? 'Nombre del negocio *' : 'Nombre del Taller *'}
+          {soloDomicilio ? 'Nombre del negocio' : 'Nombre del taller'}
         </Text>
         <TextInput
           style={styles.input}
@@ -530,14 +517,14 @@ export default function InformacionBasicaScreen() {
         />
       </View>
 
-      {renderRutBlock(rutCompact, onRutChange, 'RUT/CUIT/ID Fiscal *')}
+      {renderRutBlock(rutCompact, onRutChange, 'RUT')}
 
       <ChileAddressField
-        label={soloDomicilio ? 'Dirección base (opcional)' : 'Dirección del taller *'}
+        label={soloDomicilio ? 'Dirección base (opcional)' : 'Dirección del taller'}
         hint={
           soloDomicilio
-            ? 'Como atiendes solo a domicilio, la dirección es opcional. Define tu zona de cobertura más adelante.'
-            : 'Escribe calle y número; elige un resultado con comuna y región en Chile.'
+            ? 'Define tu zona de cobertura más adelante.'
+            : 'Escribe calle y número y elige una opción.'
         }
         value={formData.direccion}
         validated={direccionValidada}
@@ -549,7 +536,7 @@ export default function InformacionBasicaScreen() {
       {renderTelefonoInput()}
 
       <View style={styles.inputGroup}>
-        <Text style={styles.label}>Descripción del Servicio *</Text>
+        <Text style={styles.label}>Descripción del servicio</Text>
         <TextInput
           style={[styles.input, styles.textArea]}
           value={formData.descripcion}
@@ -566,7 +553,7 @@ export default function InformacionBasicaScreen() {
   const renderMecanicoForm = () => (
     <>
       <View style={styles.inputGroup}>
-        <Text style={styles.label}>Nombre Completo *</Text>
+        <Text style={styles.label}>Nombre completo</Text>
         <TextInput
           style={styles.input}
           value={formData.nombre}
@@ -576,10 +563,10 @@ export default function InformacionBasicaScreen() {
         />
       </View>
 
-      {renderRutBlock(dniCompact, onDniChange, 'DNI/RUT Personal *')}
+      {renderRutBlock(dniCompact, onDniChange, 'RUT personal')}
 
       <View style={styles.inputGroup}>
-        <Text style={styles.label}>Años de Experiencia *</Text>
+        <Text style={styles.label}>Años de experiencia</Text>
         <TextInput
           style={styles.input}
           value={formData.experiencia_anos}
@@ -593,7 +580,7 @@ export default function InformacionBasicaScreen() {
       {renderTelefonoInput()}
 
       <View style={styles.inputGroup}>
-        <Text style={styles.label}>Descripción de tu Experiencia *</Text>
+        <Text style={styles.label}>Descripción de tu experiencia</Text>
         <TextInput
           style={[styles.input, styles.textArea]}
           value={formData.descripcion}
@@ -635,8 +622,8 @@ export default function InformacionBasicaScreen() {
         title="Datos de tu taller"
         subtitle={
           soloDomicilio
-            ? 'Completa la información de tu taller (operas solo a domicilio)'
-            : 'Completa la información básica de tu taller'
+            ? 'Datos de tu servicio a domicilio'
+            : 'Completa los datos básicos de tu taller'
         }
         currentStep={2}
         totalSteps={5}
@@ -646,11 +633,6 @@ export default function InformacionBasicaScreen() {
       />
 
       <Card elevated padding="host" style={{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }}>
-        <OnboardingNotice>
-          {soloDomicilio
-            ? 'Los campos con * son obligatorios. La dirección es opcional porque atiendes solo a domicilio.'
-            : 'Los campos con * son obligatorios. RUT y teléfono se validan en tiempo real antes de continuar.'}
-        </OnboardingNotice>
         {renderTallerForm()}
       </Card>
     </OnboardingScreenLayout>
@@ -662,11 +644,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   label: onboardingStyles.label,
-  hint: {
-    fontSize: 12,
-    color: I.mutedSoft,
-    marginBottom: 8,
-  },
   input: onboardingStyles.input,
   inputBorderWarn: {
     borderColor: I.accentYellow,

@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
@@ -15,6 +13,7 @@ import { COLORS } from '@/app/design-system/tokens';
 import { onboardingStyles } from '@/app/design-system/styles/onboarding';
 import { onboardingStyles as onboardingOscuro } from '@/components/minimal/onboardingOscuro';
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
+import { TextoDireccionOnboarding, EntradaDireccionOnboarding } from '@/components/minimal/textoOnboarding';
 import {
   CHILE_ADDRESS_MIN_QUERY,
   formatChileAddressFromHit,
@@ -207,8 +206,8 @@ export default function ChileAddressField({
 
   return (
     <View style={styles.wrap}>
-      <Text style={estilos.label}>{label}</Text>
-      <TextInput
+      <TextoDireccionOnboarding activo={oscuro} style={estilos.label}>{label}</TextoDireccionOnboarding>
+      <EntradaDireccionOnboarding activo={oscuro}
         style={[
           estilos.input,
           styles.inputMinHeight,
@@ -237,7 +236,7 @@ export default function ChileAddressField({
         ) : (
           <InstitutionalIcon name="information-circle-outline" size={16} color={paleta.muted} strokeWidth={ICON_STROKE_WIDTH} />
         )}
-        <Text
+        <TextoDireccionOnboarding activo={oscuro}
           style={[
             styles.feedbackText,
             oscuro && { color: paleta.muted },
@@ -247,7 +246,7 @@ export default function ChileAddressField({
           ]}
         >
           {feedback}
-        </Text>
+        </TextoDireccionOnboarding>
       </View>
 
       {suggestions.length > 0 && status === 'pick_suggestion' ? (
@@ -263,12 +262,12 @@ export default function ChileAddressField({
               >
                 <InstitutionalIcon name="location-outline" size={18} color={paleta.primary} strokeWidth={ICON_STROKE_WIDTH} />
                 <View style={styles.suggestionTexts}>
-                  <Text style={[styles.suggestionMain, oscuro && { color: paleta.ink }]} numberOfLines={2}>
+                  <TextoDireccionOnboarding activo={oscuro} style={[styles.suggestionMain, oscuro && { color: paleta.ink }]} numberOfLines={2}>
                     {mainText}
-                  </Text>
-                  <Text style={[styles.suggestionSecondary, oscuro && { color: paleta.muted }]} numberOfLines={1}>
+                  </TextoDireccionOnboarding>
+                  <TextoDireccionOnboarding activo={oscuro} style={[styles.suggestionSecondary, oscuro && { color: paleta.muted }]} numberOfLines={1}>
                     {secondaryText}
-                  </Text>
+                  </TextoDireccionOnboarding>
                 </View>
               </TouchableOpacity>
             );

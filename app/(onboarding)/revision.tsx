@@ -1,6 +1,7 @@
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -10,7 +11,6 @@ import {
 } from '@/components/onboarding';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
-import { InstitutionalSectionHeader } from '@/app/design-system/components/InstitutionalSectionHeader';
 import { Card } from '@/app/design-system/components';
 import { COLORS } from '@/app/design-system/tokens';
 
@@ -47,7 +47,7 @@ export default function RevisionScreen() {
           Nuestro equipo revisará tu solicitud en 24–48 horas hábiles.
         </InfoRow>
         <InfoRow icon="document-text" color={I.accentYellow} title="Verificación de documentos">
-          Validaremos la autenticidad de los documentos y la información proporcionada.
+          Revisaremos tus documentos y tu información.
         </InfoRow>
         <InfoRow icon="mail" color={I.primary} title="Notificación por correo">
           Te avisaremos por email con el resultado de la revisión.
@@ -58,7 +58,7 @@ export default function RevisionScreen() {
       </Card>
 
       <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.stepsPanel]}>
-        <InstitutionalSectionHeader title="Próximos pasos" />
+        <Text accessibilityRole="header" style={{ color: '#F5F5F7', fontSize: 17, fontWeight: '600', marginBottom: 12 }}>Próximos pasos</Text>
         <Step n={1}>Mantén tu correo activo para recibir notificaciones.</Step>
         <Step n={2}>
           Prepara tu {tipo === 'taller' ? 'taller' : 'equipo'} para atender clientes.

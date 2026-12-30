@@ -1,13 +1,7 @@
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  RefreshControl,
-  ActivityIndicator,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { Redirect, useRootNavigationState, useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { OnboardingScreenLayout } from '@/components/onboarding';
@@ -71,17 +65,17 @@ export default function CuentaEnRevisionScreen() {
   const obtenerEstadoTexto = (estado: string) => {
     switch (estado) {
       case 'pendiente':
-        return 'Pendiente de Revisión';
+        return 'Pendiente de revisión';
       case 'en_revision':
-        return 'En Revisión';
+        return 'En revisión';
       case 'revision_documentos':
-        return 'Revisión de Documentos';
+        return 'Revisión de documentos';
       case 'verificado':
         return 'Verificado';
       case 'rechazado':
         return 'Rechazado';
       default:
-        return 'Pendiente de Revisión';
+        return 'Pendiente de revisión';
     }
   };
 
@@ -139,13 +133,13 @@ export default function CuentaEnRevisionScreen() {
   const obtenerMensajeSecundario = (estado: string) => {
     switch (estado) {
       case 'pendiente':
-        return 'Recibirás una notificación cuando iniciemos la revisión. Este proceso puede tomar de 1 a 3 días hábiles.';
+        return 'Te notificaremos en 1 a 3 días hábiles.';
       case 'en_revision':
-        return 'Este proceso puede tomar de 1 a 2 días hábiles. Te notificaremos del progreso.';
+        return 'Te notificaremos en 1 a 2 días hábiles.';
       case 'revision_documentos':
-        return 'Verificamos que tus documentos sean auténticos y estén vigentes. Este proceso puede tomar hasta 24 horas.';
+        return 'La verificación puede tomar hasta 24 horas.';
       case 'verificado':
-        return 'Ya puedes empezar a recibir órdenes de servicio. Te notificaremos cuando tengas nuevas solicitudes.';
+        return 'Ya puedes recibir órdenes de servicio.';
       case 'rechazado':
         return 'Revisa los comentarios de nuestro equipo y corrige la información requerida.';
       default:
@@ -207,7 +201,7 @@ export default function CuentaEnRevisionScreen() {
             size={24} 
             color={I.primary} 
            strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.infoTitulo}>Información del Perfil</Text>
+          <Text style={styles.infoTitulo}>Información del perfil</Text>
         </View>
         
         <View style={styles.infoDetalle}>
@@ -218,12 +212,12 @@ export default function CuentaEnRevisionScreen() {
         <View style={styles.infoDetalle}>
           <Text style={styles.infoLabel}>Tipo:</Text>
           <Text style={styles.infoValor}>
-            {tipoProveedor === 'taller' ? 'Taller Mecánico' : 'Mecánico a Domicilio'}
+            {tipoProveedor === 'taller' ? 'Taller mecánico' : 'Mecánico a domicilio'}
           </Text>
         </View>
         
         <View style={styles.infoDetalle}>
-          <Text style={styles.infoLabel}>Estado del Onboarding:</Text>
+          <Text style={styles.infoLabel}>Estado del registro:</Text>
           <Text style={[styles.infoValor, { color: I.semanticUp }]}>
             {estadoProveedor?.onboarding_completado ? 'Completado' : 'Pendiente'}
           </Text>
@@ -247,7 +241,7 @@ export default function CuentaEnRevisionScreen() {
             size={24} 
             color={docColor}
            strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.documentosTitulo}>Estado de Documentos</Text>
+          <Text style={styles.documentosTitulo}>Estado de documentos</Text>
         </View>
         
         <View style={styles.documentosStatus}>
@@ -260,13 +254,13 @@ export default function CuentaEnRevisionScreen() {
             styles.documentosTexto,
             { color: docColor }
           ]}>
-            {documentosEnProceso ? 'Documentos en Revisión' : 'Documentos Pendientes'}
+            {documentosEnProceso ? 'Documentos en revisión' : 'Documentos pendientes'}
           </Text>
         </View>
         
         {!documentosEnProceso && (
           <OnboardingPrimaryButton
-            label="Subir Documentos"
+            label="Subir documentos"
             onPress={irASubirDocumentos}
           />
         )}
@@ -281,7 +275,7 @@ export default function CuentaEnRevisionScreen() {
       <View style={styles.accionesContainer}>
         {cuentaAprobada ? (
           <OnboardingPrimaryButton
-            label="Ir a la Aplicación"
+            label="Ir a la aplicación"
             onPress={irAInicio}
           />
         ) : (
@@ -291,7 +285,7 @@ export default function CuentaEnRevisionScreen() {
               onPress={onRefresh}
             >
               <InstitutionalIcon name="refresh-outline" size={20} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-              <Text style={styles.accionSecundariaTexto}>Actualizar Estado</Text>
+              <Text style={styles.accionSecundariaTexto}>Actualizar estado</Text>
             </TouchableOpacity>
             
             <TouchableOpacity 
@@ -300,7 +294,7 @@ export default function CuentaEnRevisionScreen() {
             >
               <InstitutionalIcon name="log-out-outline" size={20} color={I.semanticDown} strokeWidth={ICON_STROKE_WIDTH} />
               <Text style={[styles.accionSecundariaTexto, { color: I.semanticDown }]}>
-                Cerrar Sesión
+                Cerrar sesión
               </Text>
             </TouchableOpacity>
           </View>
@@ -317,9 +311,9 @@ export default function CuentaEnRevisionScreen() {
     >
       <View style={styles.header}>
         <InstitutionalIcon name="shield-checkmark-outline" size={64} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.headerTitulo}>Estado de tu Cuenta</Text>
+          <Text style={styles.headerTitulo}>Estado de tu cuenta</Text>
           <Text style={styles.headerSubtitulo}>
-            Verificación de Proveedor
+            Verificación de proveedor
           </Text>
         </View>
 
@@ -332,8 +326,7 @@ export default function CuentaEnRevisionScreen() {
           <InstitutionalIcon name="help-circle-outline" size={24} color={I.mutedSoft} strokeWidth={ICON_STROKE_WIDTH} />
           <Text style={styles.ayudaTitulo}>¿Necesitas ayuda?</Text>
           <Text style={styles.ayudaTexto}>
-            Si tienes preguntas sobre el proceso de verificación o necesitas actualizar tu información, 
-            contáctanos a través de nuestro soporte técnico.
+            Contacta a nuestro equipo de soporte.
           </Text>
         </Card>
     </OnboardingScreenLayout>

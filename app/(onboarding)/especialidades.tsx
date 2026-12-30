@@ -1,13 +1,7 @@
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-  TextInput,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text, EntradaOnboarding as TextInput } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { especialidadesAPI, type CategoriaServicio } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
@@ -15,7 +9,6 @@ import OnboardingHeader from '@/components/OnboardingHeader';
 import {
   OnboardingScreenLayout,
   OnboardingPrimaryButton,
-  OnboardingNotice,
 } from '@/components/onboarding';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
@@ -329,18 +322,12 @@ export default function EspecialidadesScreen() {
     >
       <OnboardingHeader
         title="Especialidades"
-        subtitle={`${esOpcional ? 'Opcionalmente, selecciona' : 'Selecciona'} las especialidades que ${tipo === 'taller' ? 'ofrece tu taller' : 'manejas como mecánico'}`}
+        subtitle={esOpcional ? 'Opcional: puedes continuar sin seleccionar.' : 'Selecciona al menos una especialidad.'}
         currentStep={3}
         totalSteps={6}
         icon="construct"
         backPath={getBackPath()}
       />
-
-      {esOpcional ? (
-        <OnboardingNotice>
-          Para talleres, las especialidades son opcionales. Puedes saltarte este paso.
-        </OnboardingNotice>
-      ) : null}
 
       {tipo === 'mecanico' ? (
         <View style={onboardingStyles.searchRow}>

@@ -1,12 +1,12 @@
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useMemo, useState, useCallback, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import OnboardingHeader from '@/components/OnboardingHeader';
 import {
   OnboardingScreenLayout,
   OnboardingPrimaryButton,
-  OnboardingNotice,
 } from '@/components/onboarding';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
@@ -165,17 +165,9 @@ export default function CoberturaMarcasScreen() {
               </Text>
             </View>
             <Text style={onboardingStyles.optionDescription}>
-              Atiendes vehículos de cualquier marca. Ideal si tu taller o servicio es generalista.
+              Atiendes vehículos de cualquier marca.
             </Text>
-            {isCompact ? (
-              <Text style={styles.compactHint}>Pasas directo a configurar servicios.</Text>
-            ) : (
-              <View style={styles.bulletList}>
-                <Text style={styles.bullet}>• No eliges marcas en el siguiente paso</Text>
-                <Text style={styles.bullet}>• Pasas directo a configurar servicios</Text>
-                <Text style={styles.bullet}>• Mayor alcance en búsquedas</Text>
-              </View>
-            )}
+            <Text style={styles.compactHint}>Pasas directo a configurar servicios.</Text>
           </View>
         </TouchableOpacity>
 
@@ -202,30 +194,14 @@ export default function CoberturaMarcasScreen() {
               </Text>
             </View>
             <Text style={onboardingStyles.optionDescription}>
-              Atiendes solo marcas específicas. Te mostramos a usuarios con esos vehículos.
+              Atiendes solo las marcas que elijas.
             </Text>
-            {isCompact ? (
-              <Text style={styles.compactHint}>Luego eliges hasta 5 marcas.</Text>
-            ) : (
-              <View style={styles.bulletList}>
-                <Text style={styles.bullet}>• Eliges hasta 5 marcas en la siguiente pantalla</Text>
-                <Text style={styles.bullet}>• Más relevancia para esas marcas</Text>
-                <Text style={styles.bullet}>• Evitas consultas fuera de tu especialidad</Text>
-              </View>
-            )}
+            <Text style={styles.compactHint}>Luego eliges hasta 5 marcas.</Text>
           </View>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.noticeWrap}>
-        <OnboardingNotice>
-          {modo === 'multimarca'
-            ? 'Siguiente paso: catálogo de servicios (sin selección de marcas).'
-            : modo === 'especialista'
-              ? 'Siguiente paso: pantalla dedicada para elegir tus marcas.'
-              : 'Debes elegir una opción antes de continuar.'}
-        </OnboardingNotice>
-      </View>
+      {!modo ? <Text style={onboardingStyles.noticeText}>Elige una opción para continuar.</Text> : null}
     </OnboardingScreenLayout>
   );
 }
@@ -234,20 +210,8 @@ const styles = StyleSheet.create({
   optionsStack: {
     gap: 12,
   },
-  noticeWrap: {
-    marginTop: 12,
-  },
   compactCardBody: {
     paddingVertical: 12,
-  },
-  bulletList: {
-    marginTop: 8,
-    gap: 4,
-  },
-  bullet: {
-    fontSize: 13,
-    color: I.muted,
-    lineHeight: 18,
   },
   compactHint: {
     marginTop: 8,
