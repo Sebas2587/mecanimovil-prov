@@ -1,4 +1,5 @@
 import type { CitaAgendaPersonal } from '@/services/agendaProveedorService';
+import { parseFechaLocal, startOfDay } from '@/utils/fechaLocal';
 import type { CotizacionCanal } from '@/services/cotizacionCanalService';
 import type { FuenteDesglose } from '@/utils/desgloseCotizacionMinimal';
 import type { TonoEstadoMinimal } from '@/components/minimal/tokens';
@@ -92,36 +93,63 @@ export function formatearDuracionCorta(minutos: number): string {
   return resto > 0 ? `${h} h ${resto} min` : `${h} h`;
 }
 
+function horaCita(cita: CitaAgendaPersonal): string {
+  if (cita.horario_por_confirmar) return 'Horario por confirmar';
+  return cita.hora_servicio ? String(cita.hora_servicio).slice(0, 5) : '';
+}
+
+function fechaCorta(d: Date): string {
+  return d.toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }).replace('.', '');
+}
+
+/**
+ * Texto secundario de la tarjeta. La duración solo se muestra con datos reales
+ * del trabajo: minutos del checklist, inicio del checklist o cerrada_en.
+ * fecha_actualizacion y fecha_creacion no representan tiempo en etapa, así que
+ * en los demás casos se muestra la hora (o fecha) de la cita o el servicio.
+ */
 export function tiempoEnEtapaCita(
   cita: CitaAgendaPersonal,
   etapa: EtapaTablero,
   ahora: Date = new Date(),
 ): string {
-  if (etapa === 'en_trabajo' && typeof cita.checklist_minutos_transcurridos === 'number' && cita.checklist_minutos_transcurridos >= 0) {
+  if (
+    etapa === 'en_trabajo'
+    && typeof cita.checklist_minutos_transcurridos === 'number'
+    && cita.checklist_minutos_transcurridos >= 0
+  ) {
     return formatearDuracionCorta(cita.checklist_minutos_transcurridos);
   }
-  const refIso =
-    etapa === 'en_trabajo'
-      ? (cita.checklist_fecha_inicio || cita.fecha_actualizacion || cita.fecha_creacion)
-      : etapa === 'listo'
-        ? (cita.cerrada_en || cita.fecha_actualizacion)
-        : (cita.fecha_actualizacion || cita.fecha_creacion);
-
-  if (refIso) {
-    const ms = Date.parse(refIso);
+  if (etapa === 'en_trabajo' && cita.checklist_fecha_inicio) {
+    const ms = Date.parse(cita.checklist_fecha_inicio);
     if (Number.isFinite(ms)) {
-      const diffMin = Math.max(0, Math.round((ahora.getTime() - ms) / 60_000));
-      const corta = formatearDuracionCorta(diffMin);
-      if (etapa === 'recibido' || etapa === 'listo') {
-        return corta === 'Recién' ? 'Recién' : `Hace ${corta}`;
-      }
-      return corta;
+      return formatearDuracionCorta(Math.max(0, Math.round((ahora.getTime() - ms) / 60_000)));
     }
   }
-  if (cita.hora_servicio) {
-    return String(cita.hora_servicio).slice(0, 5);
+  if (etapa === 'listo' && cita.cerrada_en) {
+    const ms = Date.parse(cita.cerrada_en);
+    if (Number.isFinite(ms)) {
+      const corta = formatearDuracionCorta(Math.max(0, Math.round((ahora.getTime() - ms) / 60_000)));
+      return corta === 'Recién' ? 'Recién' : 'Hace ' + corta;
+    }
   }
-  return '';
+  const hora = horaCita(cita);
+  const dia = parseFechaLocal(cita.fecha_servicio);
+  if (dia && startOfDay(dia).getTime() !== startOfDay(ahora).getTime()) {
+    return [fechaCorta(dia), hora].filter(Boolean).join(' · ');
+  }
+  return hora;
+}
+
+/** Cita agendada para un día posterior que todavía no comenzó en el taller. */
+export function esCitaFuturaSinIniciar(cita: CitaAgendaPersonal, ahora: Date = new Date()): boolean {
+  if (cita.horario_por_confirmar) return false;
+  if (cita.checklist_id) return false;
+  const ch = (cita.checklist_estado || '').toUpperCase();
+  if (ch === 'EN_PROGRESO' || ch === 'PAUSADO' || ch === 'COMPLETADO') return false;
+  if (cita.estado === 'cerrada') return false;
+  const dia = parseFechaLocal(cita.fecha_servicio);
+  return Boolean(dia && startOfDay(dia).getTime() > startOfDay(ahora).getTime());
 }
 
 export function vehiculoCortoCita(cita: CitaAgendaPersonal): string {
@@ -149,9 +177,13 @@ export function construirTableroTaller(
 
   for (const cita of citas) {
     if (cita.estado === 'cancelada') continue;
+    // Las citas futuras todavía no están en el taller: van en «Próximas citas».
+    if (esCitaFuturaSinIniciar(cita, ahora)) continue;
     const { etapa, motivoEspera } = etapaDeCita(cita);
     const tiempo = tiempoEnEtapaCita(cita, etapa, ahora);
-    const subtitulo = motivoEspera && tiempo ? `${motivoEspera} · ${tiempo}` : (motivoEspera || tiempo);
+    const subtitulo = motivoEspera && tiempo && !tiempo.toLowerCase().includes(motivoEspera.toLowerCase())
+      ? motivoEspera + ' · ' + tiempo
+      : (motivoEspera && !tiempo ? motivoEspera : (tiempo || motivoEspera || ''));
     porEtapa[etapa].push({
       id: cita.id,
       cita,

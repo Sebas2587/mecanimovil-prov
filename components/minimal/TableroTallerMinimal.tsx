@@ -44,6 +44,12 @@ import {
   resumenDecision,
 } from '@/components/home/HomeDecisionesMarketplace';
 import { agendaProveedorService, type CitaAgendaPersonal } from '@/services/agendaProveedorService';
+import {
+  AtencionHoyMinimal,
+  IconosMensajesNotificaciones,
+  useAtencionHoyMinimal,
+} from '@/components/minimal/AtencionHoyMinimal';
+import { esCitaFuturaSinIniciar } from '@/utils/tableroTallerMinimal';
 import { haptics } from '@/utils/haptics';
 import {
   construirTableroTaller,
@@ -105,7 +111,7 @@ export function TableroTallerMinimal({
       const res = await agendaProveedorService.obtenerCitasCerradas();
       if (!res.success || !Array.isArray(res.data)) return [];
       const ahora = new Date();
-      return res.data.filter((c) => esDeHoy(c.cerrada_en || c.fecha_actualizacion, ahora)).slice(0, 10);
+      return res.data.filter((c) => esDeHoy(c.cerrada_en, ahora)).slice(0, 10);
     },
     enabled,
     staleTime: 45_000,
@@ -125,6 +131,16 @@ export function TableroTallerMinimal({
   }, [citasActivasQuery.data, citasCerradasQuery.data]);
 
   const gruposBase = useMemo(() => construirTableroTaller(todasCitas), [todasCitas]);
+  const citasActivas = useMemo(() => citasActivasQuery.data ?? [], [citasActivasQuery.data]);
+  const atencion = useAtencionHoyMinimal(enabled && !modoMecanico, citasActivas, citasActivasQuery.isSuccess);
+  const citasProximas = useMemo(() => {
+    const ahora = new Date();
+    return citasActivas
+      .filter((c) => c.estado !== 'cancelada' && esCitaFuturaSinIniciar(c, ahora))
+      .sort((a, b) => (a.fecha_servicio || '').localeCompare(b.fecha_servicio || '')
+        || (a.hora_servicio || '').localeCompare(b.hora_servicio || ''))
+      .slice(0, 4);
+  }, [citasActivas]);
   const grupos = useMemo(
     () => filtrarTableroTaller(gruposBase, busqueda),
     [gruposBase, busqueda],
@@ -203,7 +219,7 @@ export function TableroTallerMinimal({
             {/* Encabezado */}
             <View style={styles.header}>
               <View style={styles.flex}>
-                <TextoMinimal peso="semi" size={30} style={styles.titulo} accessibilityRole="header">
+                <TextoMinimal peso="semi" size={width < 420 ? 26 : 30} style={styles.titulo} accessibilityRole="header">
                   En el taller
                 </TextoMinimal>
                 <TextoMinimal size={15} color={MINIMAL.tenue} style={styles.subtitulo} testID="tablero-minimal-subtitulo">
@@ -213,6 +229,7 @@ export function TableroTallerMinimal({
                 </TextoMinimal>
               </View>
               <View style={styles.headerAcciones}>
+                {!modoMecanico ? <IconosMensajesNotificaciones /> : null}
                 <BotonIconoMinimal
                   onPress={toggleBusqueda}
                   label={busquedaAbierta ? 'Cerrar búsqueda' : 'Buscar en el taller'}
@@ -268,26 +285,8 @@ export function TableroTallerMinimal({
               </Animated.View>
             ) : null}
 
-            {/* Solicitudes pendientes del marketplace (sin perder alertas) */}
-            {!modoMecanico && decisiones.length > 0 ? (
-              <Pressable
-                onPress={() => {
-                  haptics.seleccion();
-                  setMenuAbierto(true);
-                }}
-                style={({ pressed }) => [styles.avisoPill, pressed && styles.presionado]}
-                accessibilityRole="button"
-                accessibilityLabel={`${decisiones.length} solicitudes por responder`}
-                testID="tablero-minimal-decisiones-pill"
-              >
-                <View style={[styles.punto, { backgroundColor: MINIMAL_ESTADO.parcial.texto }]} />
-                <TextoMinimal peso="medio" size={14} color={MINIMAL.tintaSuave} style={styles.flex}>
-                  {decisiones.length === 1
-                    ? '1 solicitud por responder'
-                    : `${decisiones.length} solicitudes por responder`}
-                </TextoMinimal>
-                <TextoMinimal size={13} color={MINIMAL.apagado}>Ver</TextoMinimal>
-              </Pressable>
+            {!modoMecanico && !busqueda.trim() ? (
+              <AtencionHoyMinimal items={atencion.items} agenda={atencion.agenda} citasProximas={citasProximas} />
             ) : null}
 
             {/* Cuerpo */}

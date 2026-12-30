@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -41,7 +40,8 @@ import { useVerMontos } from '@/hooks/useVerMontos';
 import type { CitaAgendaPersonal } from '@/services/agendaProveedorService';
 import type { CotizacionCanal } from '@/services/cotizacionCanalService';
 import { checklistService, type ChecklistInstance } from '@/services/checklistService';
-import { registrarCobro } from '@/services/cajaTallerService';
+import { CobroCitaCajaSheet, useCobroCitaCaja } from '@/components/minimal/CobroCitaCajaSheet';
+import { abrirWhatsAppCotizacion, waMeDigitsFromTelefono } from '@/utils/compartirCotizacionCliente';
 import type { CobroVista } from '@/utils/cobroTrabajo';
 import { desglosePrecioCotizacion } from '@/utils/desgloseCotizacionMinimal';
 import { formatearMontoCLP } from '@/utils/formatearMontoCLP';
@@ -97,13 +97,6 @@ type ItemListaServicio = {
   estado: 'listo' | 'curso' | 'pendiente';
 };
 
-function fechaHoyIso(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
 
 export function OrdenServicioMinimal({
   cita,
@@ -149,11 +142,7 @@ export function OrdenServicioMinimal({
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [checklist, setChecklist] = useState<ChecklistInstance | null>(null);
   const [mostrarTodosItems, setMostrarTodosItems] = useState(false);
-  const [avisoEnviado, setAvisoEnviado] = useState(Boolean(cita.informe_publico_url));
   const [cobroSheetAbierto, setCobroSheetAbierto] = useState(false);
-  const [cobrando, setCobrando] = useState(false);
-  const [cobradoLocal, setCobradoLocal] = useState(false);
-  const [errorCobro, setErrorCobro] = useState<string | null>(null);
 
   useEffect(() => {
     let activo = true;
@@ -185,8 +174,10 @@ export function OrdenServicioMinimal({
     () => (fuenteDesglose ? desglosePrecioCotizacion(fuenteDesglose) : null),
     [fuenteDesglose],
   );
-  const totalCobrar = desglose?.total ?? (cita.resumen_economico?.total_visita_clp ?? cita.resumen_economico?.total_clp ?? 0);
-  const yaCobrado = cobradoLocal || cobroCita.cobro === 'pagado' || cobroCita.cobro === 'pagado_fuente';
+  // Saldo y abonos reales del caso en la caja del taller (solo con permiso de montos).
+  const cobroCaja = useCobroCitaCaja(cita.id, verMontos && esListo);
+  const saldoPendiente = cobroCaja.saldoPendiente;
+  const yaCobrado = cobroCaja.pagado;
 
   // Ítems del checklist o servicios programados
   const itemsLista: ItemListaServicio[] = useMemo(() => {
@@ -205,11 +196,8 @@ export function OrdenServicioMinimal({
         return {
           id: String(r.id || r.item_template || idx),
           titulo: r.item_template_info?.pregunta_texto || `Paso ${idx + 1}`,
-          subtitulo: completado
-            ? ((r.respuesta_texto || '').trim() || 'Completado')
-            : estado === 'curso'
-              ? 'En curso'
-              : 'Pendiente',
+          // El estado lo muestra la casilla; solo se agrega la respuesta real si existe.
+          subtitulo: (r.respuesta_texto || '').trim(),
           estado,
         };
       });
@@ -219,8 +207,8 @@ export function OrdenServicioMinimal({
       return lineas.map((l, i) => ({
         id: `srv-${i}`,
         titulo: l.nombre || 'Servicio',
-        subtitulo: etapa === 'en_trabajo' && i === 0 ? 'En curso' : 'Pendiente',
-        estado: etapa === 'en_trabajo' && i === 0 ? 'curso' : 'pendiente',
+        subtitulo: '',
+        estado: 'pendiente',
       }));
     }
     const nombre = cita.detalle?.servicio_nombre_resuelto || cita.detalle?.servicio_nombre || 'Servicio en taller';
@@ -228,8 +216,8 @@ export function OrdenServicioMinimal({
       {
         id: 'srv-unico',
         titulo: nombre,
-        subtitulo: etapa === 'en_trabajo' ? 'En curso' : 'Pendiente',
-        estado: etapa === 'en_trabajo' ? 'curso' : 'pendiente',
+        subtitulo: '',
+        estado: 'pendiente',
       },
     ];
   }, [checklist, cita, etapa]);
@@ -261,68 +249,40 @@ export function OrdenServicioMinimal({
     return { titulo: 'Recibido', pildora: 'Recibido', tono: 'borrador' };
   }, [esCancelada, esListo, etapa, motivoEspera, yaCobrado]);
 
+  // Abrir WhatsApp o copiar el enlace no prueba un envío: nunca se marca «Enviado».
   const abrirWhatsAppAviso = useCallback(() => {
     haptics.ligero();
-    const tel = (cita.detalle?.cliente_telefono || '').replace(/\D/g, '');
+    const tel = waMeDigitsFromTelefono(cita.detalle?.cliente_telefono);
     const nombre = cita.detalle?.cliente_nombre?.trim();
-    const saludo = nombre ? `Hola ${nombre}, ` : 'Hola, ';
-    const base = `${saludo}tu ${vehiculo} ya está listo en el taller.`;
+    const saludo = nombre ? 'Hola ' + nombre + ', ' : 'Hola, ';
+    const base = saludo + 'tu ' + vehiculo + ' ya está listo en el taller.';
     const conLink = cita.informe_publico_url
-      ? `${base} Puedes ver y firmar el informe aquí: ${cita.informe_publico_url}`
+      ? base + ' Puedes ver y firmar el informe aquí: ' + cita.informe_publico_url
       : base;
     if (tel) {
-      setAvisoEnviado(true);
-      void Linking.openURL(`https://wa.me/${tel}?text=${encodeURIComponent(conLink)}`);
+      void abrirWhatsAppCotizacion({
+        telefono: cita.detalle?.cliente_telefono,
+        mensaje: conLink,
+        url: cita.informe_publico_url || '',
+      });
       return;
     }
     if (cita.informe_publico_url && onCopiarInforme) {
-      setAvisoEnviado(true);
       onCopiarInforme(cita.informe_publico_url);
     }
   }, [cita, vehiculo, onCopiarInforme]);
-
-  const confirmarCobro = useCallback(async () => {
-    if (cobrando || totalCobrar <= 0) return;
-    setErrorCobro(null);
-    setCobrando(true);
-    try {
-      const clave = `cita-${cita.id}-cobro-${Math.round(totalCobrar)}-${fechaHoyIso()}`;
-      await registrarCobro(
-        {
-          ancla_tipo: 'cita',
-          ancla_id: String(cita.id),
-          tipo: 'entrada',
-          componente: 'total',
-          monto_clp: Math.round(totalCobrar),
-          fecha_efectiva: fechaHoyIso(),
-          movimiento_origen_id: null,
-          motivo: `Cobro orden N.º ${folio}`,
-          confirmar_sobrepago: false,
-        },
-        clave,
-      );
-      haptics.exito();
-      setCobradoLocal(true);
-      setCobroSheetAbierto(false);
-      onCobroRegistrado();
-    } catch (e: unknown) {
-      const msg = (e as { message?: string })?.message || 'No se pudo registrar el cobro. Intenta nuevamente.';
-      setErrorCobro(msg);
-    } finally {
-      setCobrando(false);
-    }
-  }, [cobrando, totalCobrar, cita.id, folio, onCobroRegistrado]);
 
   // CTA principal único blanco
   const ctaPrincipal = useMemo((): { etiqueta: string; onPress: () => void; testID: string; ocupado?: boolean } | null => {
     if (esCancelada) return null;
     if (esListo) {
-      if (verMontos && !yaCobrado && totalCobrar > 0) {
+      if (verMontos && !yaCobrado) {
         return {
-          etiqueta: `Cobrar ${formatearMontoCLP(totalCobrar)}`,
+          etiqueta: saldoPendiente != null && saldoPendiente > 0
+            ? `Cobrar ${formatearMontoCLP(saldoPendiente)}`
+            : 'Cobrar',
           onPress: () => {
             haptics.ligero();
-            setErrorCobro(null);
             setCobroSheetAbierto(true);
           },
           testID: 'orden-minimal-cta-cobrar',
@@ -397,7 +357,7 @@ export function OrdenServicioMinimal({
     esListo,
     verMontos,
     yaCobrado,
-    totalCobrar,
+    saldoPendiente,
     cita.estado,
     cita.checklist_id,
     cita.informe_publico_url,
@@ -473,7 +433,11 @@ export function OrdenServicioMinimal({
               <TextoMinimal peso="semi" size={32} style={styles.estadoTitulo} testID="orden-minimal-estado-titulo">
                 {estadoHeader.titulo}
               </TextoMinimal>
-              <EstadoPildora etiqueta={estadoHeader.pildora} tono={estadoHeader.tono} />
+              {estadoHeader.pildora !== estadoHeader.titulo
+                && !(estadoHeader.titulo === 'En trabajo' && estadoHeader.pildora === 'En curso')
+                && !(estadoHeader.titulo === 'Auto listo' && estadoHeader.pildora === 'Listo') ? (
+                <EstadoPildora etiqueta={estadoHeader.pildora} tono={estadoHeader.tono} />
+              ) : null}
             </View>
 
             {esListo ? (
@@ -490,7 +454,7 @@ export function OrdenServicioMinimal({
                   onPress={abrirWhatsAppAviso}
                   style={({ pressed }) => [styles.cardRow, pressed && styles.presionado]}
                   accessibilityRole="button"
-                  accessibilityLabel={avisoEnviado ? 'Reenviar aviso por WhatsApp' : 'Avisar al cliente por WhatsApp'}
+                  accessibilityLabel="Avisar al cliente por WhatsApp"
                   testID="orden-minimal-aviso-whatsapp"
                 >
                   <View style={styles.waBadge}>
@@ -498,16 +462,13 @@ export function OrdenServicioMinimal({
                   </View>
                   <View style={styles.flex}>
                     <TextoMinimal peso="medio" size={16}>
-                      {avisoEnviado ? 'Aviso enviado por WhatsApp' : 'Avisar por WhatsApp'}
+                      Avisar por WhatsApp
                     </TextoMinimal>
                     <TextoMinimal size={13} color={MINIMAL.tenue} style={styles.subRow}>
-                      {avisoEnviado ? 'Cliente avisado · toca para reenviar' : 'Enviar aviso de retiro al cliente'}
+                      Abre WhatsApp con el aviso de retiro
                     </TextoMinimal>
                   </View>
-                  <EstadoPildora
-                    etiqueta={avisoEnviado ? 'Enviado' : 'Avisar'}
-                    tono={avisoEnviado ? 'ok' : 'enviada'}
-                  />
+                  <EstadoPildora etiqueta="Abrir" tono="enviada" />
                 </Pressable>
 
                 {/* Desglose reutilizando DesgloseCotizacionMinimal */}
@@ -567,26 +528,12 @@ export function OrdenServicioMinimal({
                         <TextoMinimal peso="medio" size={16} numberOfLines={2}>
                           {item.titulo}
                         </TextoMinimal>
-                        <TextoMinimal size={13} color={MINIMAL.tenue} numberOfLines={1} style={styles.subRow}>
-                          {item.subtitulo}
-                        </TextoMinimal>
+                        {item.subtitulo ? (
+                          <TextoMinimal size={13} color={MINIMAL.tenue} numberOfLines={1} style={styles.subRow}>
+                            {item.subtitulo}
+                          </TextoMinimal>
+                        ) : null}
                       </View>
-                      <EstadoPildora
-                        etiqueta={
-                          item.estado === 'listo'
-                            ? 'Listo'
-                            : item.estado === 'curso'
-                              ? 'En curso'
-                              : 'Pendiente'
-                        }
-                        tono={
-                          item.estado === 'listo'
-                            ? 'ok'
-                            : item.estado === 'curso'
-                              ? 'enviada'
-                              : 'borrador'
-                        }
-                      />
                     </Pressable>
                   ))}
 
@@ -923,61 +870,16 @@ export function OrdenServicioMinimal({
           </View>
         </Modal>
 
-        {/* Hoja inferior de confirmación de cobro */}
-        <Modal
+        {/* Cobro: flujo existente de la caja del taller (saldo, abonos y validaciones) */}
+        {cobroSheetAbierto ? (
+        <CobroCitaCajaSheet
           visible={cobroSheetAbierto}
-          transparent
-          animationType="fade"
-          onRequestClose={() => !cobrando && setCobroSheetAbierto(false)}
-        >
-          <View style={styles.modalBackdrop}>
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={() => !cobrando && setCobroSheetAbierto(false)}
-              accessibilityRole="button"
-              accessibilityLabel="Cerrar cobro"
-            />
-            <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 20) }]} testID="orden-minimal-cobro-sheet">
-              <View style={styles.sheetHandle} />
-              <TextoMinimal peso="semi" size={20}>Registrar cobro</TextoMinimal>
-              <TextoMinimal size={14} color={MINIMAL.tenue} style={styles.cobroSub}>
-                {`Se registrará un ingreso en la caja del taller por ${formatearMontoCLP(totalCobrar)} para la orden N.º ${folio}.`}
-              </TextoMinimal>
-              {errorCobro ? (
-                <TextoMinimal size={14} color="#E58A8A" style={styles.cobroError}>
-                  {errorCobro}
-                </TextoMinimal>
-              ) : null}
-              <View style={styles.cobroAcciones}>
-                <Pressable
-                  onPress={() => setCobroSheetAbierto(false)}
-                  disabled={cobrando}
-                  style={[styles.btnSec, cobrando && styles.deshabilitado]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cancelar cobro"
-                >
-                  <TextoMinimal peso="semi" size={16}>Cancelar</TextoMinimal>
-                </Pressable>
-                <Pressable
-                  onPress={() => void confirmarCobro()}
-                  disabled={cobrando}
-                  style={[styles.btnPri, cobrando && styles.deshabilitado]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Confirmar cobro"
-                  testID="orden-minimal-confirmar-cobro"
-                >
-                  {cobrando ? (
-                    <ActivityIndicator color={MINIMAL.sobreBlanco} />
-                  ) : (
-                    <TextoMinimal peso="semi" size={16} color={MINIMAL.sobreBlanco}>
-                      Confirmar cobro
-                    </TextoMinimal>
-                  )}
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        </Modal>
+          citaId={cita.id}
+          cobro={cobroCaja}
+          onCerrar={() => setCobroSheetAbierto(false)}
+          onRegistrado={onCobroRegistrado}
+        />
+        ) : null}
       </View>
     </FuenteMinimalContext.Provider>
   );

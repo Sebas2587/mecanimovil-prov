@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { CitaAgendaPersonal } from '@/services/agendaProveedorService';
 import {
@@ -36,8 +36,13 @@ jest.mock('@/services/checklistService', () => ({
 }));
 
 const mockRegistrarCobro = jest.fn();
+const mockConsultarCaja = jest.fn();
 jest.mock('@/services/cajaTallerService', () => ({
   registrarCobro: (...args: unknown[]) => mockRegistrarCobro(...args),
+  consultarCaja: (...args: unknown[]) => mockConsultarCaja(...args),
+}));
+jest.mock('@/context/AuthContext', () => ({
+  useAuth: () => ({ esMecanicoEquipo: false, usuario: { id: 1 }, estadoProveedor: { proveedor_id: 1 } }),
 }));
 
 let mockVerMontos = true;
@@ -102,7 +107,13 @@ beforeEach(() => {
   mockVerMontos = true;
   mockGetInstance.mockResolvedValue({ success: false });
   mockRegistrarCobro.mockReset();
-  mockRegistrarCobro.mockResolvedValue({ id: 'mov-1' });
+  mockRegistrarCobro.mockReset();
+  mockRegistrarCobro.mockResolvedValue({ id: 'mov-1', ancla_tipo: 'cita', ancla_id: '321' });
+  mockConsultarCaja.mockReset();
+  mockConsultarCaja.mockResolvedValue({
+    casos: { results: [{ ancla_tipo: 'cita', ancla_id: '321', saldo_clp: 80900, saldo_conocido: true, estado_pago: 'parcial', monto_exigible_clp: 130900, exigible_conocido: true, neto_acumulado_clp: 50000 }] },
+    movimientos: { results: [{ id: 'm1', ancla_tipo: 'cita', ancla_id: '321', tipo: 'entrada', monto_clp: 50000, fecha_local: '2026-12-28', motivo: 'Abono' }] },
+  });
 });
 
 describe('tableroTallerMinimal', () => {
@@ -193,20 +204,27 @@ describe('OrdenServicioMinimal', () => {
     expect(getByText('Cambio de aceite')).toBeTruthy();
   });
 
-  it('en Auto listo muestra aviso WhatsApp, desglose y permite registrar cobro', async () => {
+  it('en Auto listo muestra aviso WhatsApp sin afirmar envío y abre el flujo de cobro de la caja con el saldo real', async () => {
     const props = baseProps(cita({ id: 321, numero_publico: '321', checklist_estado: 'COMPLETADO' }));
-    const { getByTestId } = await render(
+    const { getByTestId, queryByText, findByTestId } = await render(
       <SafeAreaProvider initialMetrics={metricas}>
         <OrdenServicioMinimal {...props} />
       </SafeAreaProvider>,
     );
     expect(getByTestId('orden-minimal-estado-titulo').props.children).toBe('Auto listo');
     expect(getByTestId('orden-minimal-aviso-whatsapp')).toBeTruthy();
+    expect(queryByText('Enviado')).toBeNull();
+    expect(queryByText('Cliente avisado · toca para reenviar')).toBeNull();
     expect(getByTestId('orden-minimal-desglose-total').props.children).toBe('$135.900');
-    await fireEvent.press(getByTestId('orden-minimal-cta-cobrar'));
-    await fireEvent.press(getByTestId('orden-minimal-confirmar-cobro'));
-    expect(mockRegistrarCobro).toHaveBeenCalledTimes(1);
-    expect(props.onCobroRegistrado).toHaveBeenCalledTimes(1);
+    const cta = await findByTestId('orden-minimal-cta-cobrar');
+    await waitFor(() => expect(getByTestId('orden-minimal-cta-cobrar')).toHaveTextContent('Cobrar $80.900'));
+    await fireEvent.press(cta);
+    expect(await findByTestId('orden-minimal-cobro-sheet')).toBeTruthy();
+    expect(getByTestId('orden-minimal-cobro-saldo')).toHaveTextContent('$80.900');
+    await fireEvent.press(getByTestId('orden-minimal-abrir-caja'));
+    // Abre el formulario existente de la caja; abrirlo no registra nada.
+    expect(await findByTestId('orden-minimal-cobro-sheet').catch(() => null)).toBeNull();
+    expect(mockRegistrarCobro).not.toHaveBeenCalled();
   });
 
   it('respeta useVerMontos ocultando desglose y cobro al mecánico sin finanzas', async () => {

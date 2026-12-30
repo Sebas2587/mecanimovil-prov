@@ -39,6 +39,7 @@ import { createHomeScreenStyles, type HomeScreenFonts } from '@/styles/homeScree
 import { horariosAPI } from '@/services/api';
 import { HOY } from '@/components/home/hoy21/estilos';
 import { TableroTallerMinimal } from '@/components/minimal/TableroTallerMinimal';
+import { MecanicoHomeView } from '@/components/home/MecanicoHomeView';
 import { MINIMAL } from '@/components/minimal/tokens';
 import { useAgenteBorradoresPendientesQuery } from '@/hooks/useAgenteIaQueries';
 import {
@@ -407,11 +408,9 @@ export default function HomeScreen() {
   // Mecánico del equipo (2.2): solo su trabajo asignado
   if (esMecanicoEquipo) {
     return (
-      <View style={{ flex: 1, backgroundColor: MINIMAL.fondo }}>
-        <TabScreenWrapper style={[marcoLista, { backgroundColor: MINIMAL.fondo }]}>
-          <TableroTallerMinimal enabled={cuentaAprobadaPorAdmin} soloMecanico />
-        </TabScreenWrapper>
-      </View>
+      <TabScreenWrapper style={marcoLista}>
+        <MecanicoHomeView />
+      </TabScreenWrapper>
     );
   }
 
