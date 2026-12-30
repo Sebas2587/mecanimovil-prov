@@ -147,6 +147,52 @@ export type CuerpoCosto = {
   nota: string;
 };
 
+export type CamposCobroCaja = {
+  anclaTipo: AnclaTipo;
+  anclaId: string;
+  tipo: TipoMovimiento;
+  componente: ComponenteCobro;
+  monto: string;
+  fecha: string;
+  origenId: string;
+  motivo: string;
+  confirmarSobrepago: boolean;
+};
+
+/** Validaciones compartidas del formulario de caja y del cobro simplificado. */
+export function validarAltaCaja(
+  modo: 'cobro' | 'costo',
+  campos: Pick<CamposCobroCaja, 'anclaId' | 'monto' | 'fecha' | 'tipo' | 'origenId'>,
+): string | null {
+  const id = campos.anclaId.trim();
+  if (!id) return 'Falta el id del caso.';
+  if (!/^\d+$/.test(campos.monto.trim())) return 'El monto tiene que ser un entero en pesos.';
+  const montoClp = Number(campos.monto.trim());
+  if (modo === 'cobro' && montoClp < 1) return 'El cobro tiene que ser mayor a cero.';
+  if (modo === 'cobro') {
+    const avisoFecha = motivoFechaCobro(campos.fecha.trim());
+    if (avisoFecha) return avisoFecha;
+  }
+  if (modo === 'cobro' && campos.tipo === 'reembolso' && !campos.origenId.trim()) {
+    return 'La devolución manual necesita el movimiento de origen. Mercado Pago no se anota aquí.';
+  }
+  return null;
+}
+
+export function construirCuerpoCobro(campos: CamposCobroCaja): CuerpoCobro {
+  return {
+    ancla_tipo: campos.anclaTipo,
+    ancla_id: campos.anclaId.trim(),
+    tipo: campos.tipo,
+    componente: campos.componente,
+    monto_clp: Number(campos.monto.trim()),
+    fecha_efectiva: campos.fecha.trim(),
+    movimiento_origen_id: campos.tipo === 'reembolso' ? campos.origenId.trim() : null,
+    motivo: campos.motivo.trim(),
+    confirmar_sobrepago: campos.confirmarSobrepago,
+  };
+}
+
 export type IntentoCaja<T> = {
   clave: string;
   cuerpo: T;

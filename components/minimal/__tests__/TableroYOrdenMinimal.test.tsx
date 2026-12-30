@@ -220,7 +220,9 @@ describe('OrdenServicioMinimal', () => {
     await waitFor(() => expect(getByTestId('orden-minimal-cta-cobrar')).toHaveTextContent('Cobrar $80.900'));
     await fireEvent.press(cta);
     expect(await findByTestId('orden-minimal-cobro-sheet')).toBeTruthy();
-    expect(getByTestId('orden-minimal-cobro-saldo')).toHaveTextContent('$80.900');
+    await waitFor(() => expect(getByTestId('orden-minimal-cobro-monto').props.value).toBe('$80.900'));
+    expect(getByTestId('orden-minimal-confirmar-cobro')).toHaveTextContent('Confirmar cobro $80.900');
+    expect(getByTestId('orden-minimal-abrir-caja')).toHaveTextContent('Más opciones');
     await fireEvent.press(getByTestId('orden-minimal-abrir-caja'));
     // Abre el formulario existente de la caja; abrirlo no registra nada.
     expect(await findByTestId('orden-minimal-cobro-sheet').catch(() => null)).toBeNull();

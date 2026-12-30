@@ -11,7 +11,7 @@ import { BORDERS, COLORS, SPACING } from '@/app/design-system/tokens';
 import { InstitutionalText as TextoInstitucional, type InstitutionalTextProps } from '@/app/design-system/components/InstitutionalText';
 import { MINIMAL, MINIMAL_ESTADO } from '@/components/minimal/tokens';
 import { formatearMontoCLP } from '@/utils/formatearMontoCLP';
-import { motivoFechaCobro, type AnclaTipo, type CuerpoCobro, type CuerpoCosto, type FalloCaja } from '@/utils/cajaTaller';
+import { construirCuerpoCobro, validarAltaCaja, type AnclaTipo, type CuerpoCobro, type CuerpoCosto, type FalloCaja } from '@/utils/cajaTaller';
 
 const I = COLORS.institutional;
 
@@ -87,30 +87,22 @@ export function CajaAlta({
     onCerrar();
   };
 
+  const camposCobro = {
+    anclaTipo,
+    anclaId,
+    tipo,
+    componente,
+    monto,
+    fecha,
+    origenId,
+    motivo,
+    confirmarSobrepago,
+  };
+
   const preparar = () => {
-    const id = anclaId.trim();
-    if (!id) {
-      setAviso('Falta el id del caso.');
-      return;
-    }
-    if (!/^\d+$/.test(monto.trim())) {
-      setAviso('El monto tiene que ser un entero en pesos.');
-      return;
-    }
-    const montoClp = Number(monto.trim());
-    if (modo === 'cobro' && montoClp < 1) {
-      setAviso('El cobro tiene que ser mayor a cero.');
-      return;
-    }
-    if (modo === 'cobro') {
-      const avisoFecha = motivoFechaCobro(fecha.trim());
-      if (avisoFecha) {
-        setAviso(avisoFecha);
-        return;
-      }
-    }
-    if (modo === 'cobro' && tipo === 'reembolso' && !origenId.trim()) {
-      setAviso('La devolución manual necesita el movimiento de origen. Mercado Pago no se anota aquí.');
+    const problema = validarAltaCaja(modo, camposCobro);
+    if (problema) {
+      setAviso(problema);
       return;
     }
     setAviso(null);
@@ -121,17 +113,7 @@ export function CajaAlta({
     if (enviando) return;
     const montoClp = Number(monto.trim());
     if (modo === 'cobro') {
-      onConfirmarCobro(edicionBloqueada && cobroInicial ? cobroInicial : {
-        ancla_tipo: anclaTipo,
-        ancla_id: anclaId.trim(),
-        tipo,
-        componente,
-        monto_clp: montoClp,
-        fecha_efectiva: fecha.trim(),
-        movimiento_origen_id: tipo === 'reembolso' ? origenId.trim() : null,
-        motivo: motivo.trim(),
-        confirmar_sobrepago: confirmarSobrepago,
-      });
+      onConfirmarCobro(edicionBloqueada && cobroInicial ? cobroInicial : construirCuerpoCobro(camposCobro));
       return;
     }
     onConfirmarCosto({

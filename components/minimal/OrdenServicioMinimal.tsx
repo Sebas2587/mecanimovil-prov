@@ -894,6 +894,9 @@ export function OrdenServicioMinimal({
         <CobroCitaCajaSheet
           visible={cobroSheetAbierto}
           citaId={cita.id}
+          vehiculo={[cita.detalle?.vehiculo_marca, cita.detalle?.vehiculo_modelo].filter(Boolean).join(' ') || undefined}
+          patente={patente || undefined}
+          folio={folio}
           cobro={cobroCaja}
           onCerrar={() => setCobroSheetAbierto(false)}
           onRegistrado={onCobroRegistrado}
