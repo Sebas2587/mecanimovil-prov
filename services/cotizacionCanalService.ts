@@ -166,6 +166,8 @@ export interface LineaPendientePrecio {
 }
 
 export interface RepuestoCotizacion {
+  requerimiento_vehiculo?: { estado?: string; litros?: number | null; litros_encontrados?: number[]; viscosidad?: string; fuentes?: { url?: string }[]; origen?: string } | null;
+  alternativas_busqueda?: { nombre_producto?: string; precio_unitario_clp?: number; url?: string }[];
   /** Precio del envase en la tienda enlazada, sin margen (solo taller). */
   precio_tienda_clp?: number | null;
   precio_tienda_unitario_clp?: number | null;
@@ -1001,6 +1003,17 @@ class CotizacionCanalService {
   ): Promise<{ cotizacion: CotizacionCanal }> {
     const response = await api.post(
       `/ordenes/cotizaciones-canal/${id}/definir-especificacion/`,
+      payload,
+    );
+    return response.data as { cotizacion: CotizacionCanal };
+  }
+
+  async definirLitrosRequeridos(
+    id: number,
+    payload: { repuesto_id: string; litros: number },
+  ): Promise<{ cotizacion: CotizacionCanal }> {
+    const response = await api.post(
+      '/ordenes/cotizaciones-canal/' + id + '/definir-litros-requeridos/',
       payload,
     );
     return response.data as { cotizacion: CotizacionCanal };

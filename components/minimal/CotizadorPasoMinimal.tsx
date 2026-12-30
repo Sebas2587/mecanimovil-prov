@@ -356,6 +356,14 @@ export function textoTransparenciaPrecio(rep: RepuestoCotizacion): string {
       envases.forEach((e) => cuenta.set(Number(e.litros), (cuenta.get(Number(e.litros)) || 0) + 1));
       const detalle = Array.from(cuenta.entries()).map(([l, n]) => `${n} × ${l} L`).join(' + ');
       partes.push(`Requiere ${req} L: ${detalle}`);
+      const origenReq = String(rep.litros_requeridos_origen || '');
+      const fuenteReq = (rep.requerimiento_vehiculo?.fuentes || []).map((f) => String(f?.url || '')).filter(Boolean)[0] || '';
+      let dominioFuente = fuenteReq;
+      try { dominioFuente = fuenteReq ? new URL(fuenteReq).hostname.replace(/^www\./, '') : ''; } catch { dominioFuente = fuenteReq; }
+      const etiquetaOrigen = origenReq === 'taller' ? 'indicado por el taller'
+        : origenReq === 'pedido' ? 'escrito en el pedido'
+        : dominioFuente ? 'fuente: ' + dominioFuente : '';
+      if (etiquetaOrigen) partes.push('Litros ' + etiquetaOrigen);
     } else {
       partes.push('Litros requeridos por confirmar');
     }
@@ -464,6 +472,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   const [omitirAclaracion, setOmitirAclaracion] = useState(false);
   const [especificacionTexto, setEspecificacionTexto] = useState('');
   const [accionBusy, setAccionBusy] = useState(false);
+  const [litrosTaller, setLitrosTaller] = useState<Record<string, string>>({});
   const [edicion, setEdicion] = useState<EdicionItem>(null);
   const [datosSheet, setDatosSheet] = useState(false);
   const [accionDatos, setAccionDatos] = useState<'enviar' | 'guardar'>('enviar');
@@ -881,6 +890,27 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
       }
     },
     [accionBusy, cotizacionId, onCotizacionChange],
+  );
+
+  const handleDefinirLitros = useCallback(
+    async (rep: RepuestoCotizacion) => {
+      const litros = Number(String(litrosTaller[String(rep.id)] || '').replace(',', '.'));
+      if (!cotizacionId || !rep.id || !(litros > 0) || accionBusy) return;
+      setAccionBusy(true);
+      try {
+        const res = await cotizacionCanalService.definirLitrosRequeridos(cotizacionId, {
+          repuesto_id: String(rep.id),
+          litros,
+        });
+        onCotizacionChange(res.cotizacion);
+        haptics.exito();
+      } catch {
+        showAlert('No se pudieron guardar los litros', 'Intenta de nuevo.');
+      } finally {
+        setAccionBusy(false);
+      }
+    },
+    [accionBusy, cotizacionId, litrosTaller, onCotizacionChange],
   );
 
   const handleDefinirEspecificacion = useCallback(
@@ -1917,6 +1947,29 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                                 <TextoMinimal size={12} color={MINIMAL.apagado} style={styles.desglosePrecio} testID={`cotizador-minimal-transparencia-${key}`}>
                                   {textoTransparenciaPrecio(rep)}
                                 </TextoMinimal>
+                              ) : null}
+                              {Number(rep.formato_venta_litros || 0) > 0 && !(Number(rep.litros_requeridos || 0) > 0) && editable ? (
+                                <View style={styles.litrosTallerRow}>
+                                  <TextInput
+                                    value={litrosTaller[String(rep.id)] ?? ''}
+                                    onChangeText={(t) => setLitrosTaller((prev) => ({ ...prev, [String(rep.id)]: t.replace(/[^0-9.,]/g, '') }))}
+                                    placeholder="Litros requeridos"
+                                    placeholderTextColor={MINIMAL.apagado}
+                                    keyboardType="decimal-pad"
+                                    style={[styles.campoInput, styles.flex, { minWidth: 150 }]}
+                                    accessibilityLabel={'Litros requeridos para ' + (rep.nombre || 'repuesto')}
+                                    testID={'cotizador-minimal-litros-' + key}
+                                  />
+                                  <Pressable
+                                    onPress={() => void handleDefinirLitros(rep)}
+                                    disabled={accionBusy}
+                                    style={styles.inlineBtnGuardar}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={'Guardar litros de ' + (rep.nombre || 'repuesto')}
+                                  >
+                                    <TextoMinimal peso="semi" size={14} color={MINIMAL.sobreBlanco}>Guardar litros</TextoMinimal>
+                                  </Pressable>
+                                </View>
                               ) : null}
                             </Pressable>
                           );
@@ -3161,6 +3214,14 @@ const styles = StyleSheet.create({
   },
   itemRowConDesglose: {
     flexWrap: 'wrap',
+  },
+  litrosTallerRow: {
+    width: '100%',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
   },
   desglosePrecio: {
     width: '100%',
