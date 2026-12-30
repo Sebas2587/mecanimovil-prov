@@ -33,7 +33,7 @@ const sinContorno = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object)
 export default function AceptarInvitacionScreen() {
   const router = useRouter();
   const inter = useFuenteMinimal();
-  const { applyDirectSession } = useAuth();
+  const { applyDirectSession, isAuthenticated, usuario } = useAuth();
   const params = useLocalSearchParams<{ token?: string }>();
   const token = typeof params.token === 'string' ? params.token : '';
 
@@ -75,8 +75,18 @@ export default function AceptarInvitacionScreen() {
     };
   }, [token]);
 
+  const cuentaExistente = Boolean(detalle && !detalle.requiere_crear_cuenta);
+  const correoSesion = String(usuario?.email || '').trim().toLowerCase();
+  const correoInvitacion = String(detalle?.email || '').trim().toLowerCase();
+  const sesionCoincide = Boolean(isAuthenticated && correoSesion && correoSesion === correoInvitacion);
+  const debeIniciarSesion = cuentaExistente && !sesionCoincide;
+
   const handleAceptar = async () => {
     if (!detalle || submitting) return;
+    if (debeIniciarSesion) {
+      router.push('/(auth)/login');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -101,6 +111,31 @@ export default function AceptarInvitacionScreen() {
 
   const esMecanico = detalle?.rol === 'mecanico';
   const rolEtiqueta = esMecanico ? 'Mecánico' : 'Supervisor';
+  // Solo accesos que existen hoy en la app para ese rol y esos permisos.
+  const permisosSupervisor: { key: keyof NonNullable<DetalleInvitacionPublica['permisos']>; titulo: string }[] = [
+    { key: 'servicios', titulo: 'Servicios del taller' },
+    { key: 'mecanicos', titulo: 'Equipo y mecánicos' },
+    { key: 'horarios', titulo: 'Horarios' },
+    { key: 'agenda', titulo: 'Agenda y órdenes' },
+    { key: 'zonas_cobertura', titulo: 'Zonas de cobertura' },
+    { key: 'finanzas', titulo: 'Finanzas y créditos' },
+    { key: 'cotizaciones', titulo: 'Cotizaciones e historial' },
+    { key: 'cobros', titulo: 'Cobros y caja' },
+  ];
+  const accesos: { titulo: string; detalle?: string }[] = esMecanico
+    ? [
+        { titulo: 'Tus trabajos asignados', detalle: 'Ver la orden y marcar avances' },
+        { titulo: 'Guías de reparación', detalle: 'Consultar y guardar guías' },
+      ]
+    : permisosSupervisor
+        .filter((p) => Boolean(detalle?.permisos?.[p.key]))
+        .map((p) => ({ titulo: p.titulo }));
+  if (!esMecanico && accesos.length === 0) {
+    accesos.push({ titulo: 'Sin permisos de gestión asignados', detalle: 'El administrador puede asignarlos después' });
+  }
+  const bloqueados: { titulo: string; detalle?: string }[] = esMecanico
+    ? [{ titulo: 'Sin acceso a precios ni cobros', detalle: 'El equipo y los ajustes los administra el taller' }]
+    : [{ titulo: 'Ajustes y costos internos', detalle: 'Solo el dueño edita los datos del taller y los costos internos' }];
 
   return (
     <FuenteMinimalContext.Provider value={inter}>
@@ -183,6 +218,16 @@ export default function AceptarInvitacionScreen() {
                   ) : null}
                 </View>
 
+                {!aceptada && debeIniciarSesion ? (
+                  <View style={s.errorBox}>
+                    <TextoMinimal size={14} color={MINIMAL.secundario}>
+                      {isAuthenticated
+                        ? `Tienes una sesión con otro correo. Inicia sesión con ${detalle.email} para aceptar esta invitación.`
+                        : `Este correo ya tiene una cuenta. Inicia sesión con ${detalle.email} y vuelve a abrir este enlace para aceptar.`}
+                    </TextoMinimal>
+                  </View>
+                ) : null}
+
                 {!aceptada && detalle.requiere_crear_cuenta ? (
                   <View style={s.campo}>
                     <TextoMinimal peso="medio" size={14} color={MINIMAL.secundario}>Tu nombre</TextoMinimal>
@@ -205,38 +250,28 @@ export default function AceptarInvitacionScreen() {
                 </View>
 
                 <View style={s.tarjetaLista}>
-                  <View style={[s.itemAcceso, s.itemBorde]}>
-                    <Check size={17} color={MINIMAL.tinta} strokeWidth={2} />
-                    <View style={{ flex: 1 }}>
-                      <TextoMinimal peso="medio" size={15}>
-                        {esMecanico ? 'Tus trabajos asignados' : 'Operación del taller'}
-                      </TextoMinimal>
-                      <TextoMinimal size={13} color={MINIMAL.tenue}>
-                        {esMecanico
-                          ? 'Ver la orden y marcar avances'
-                          : 'Acceso según los permisos configurados por el administrador'}
-                      </TextoMinimal>
+                  {accesos.map((item, idx) => (
+                    <View key={item.titulo} style={[s.itemAcceso, idx < accesos.length - 1 || bloqueados.length > 0 ? s.itemBorde : null]}>
+                      <Check size={17} color={MINIMAL.tinta} strokeWidth={2} />
+                      <View style={{ flex: 1 }}>
+                        <TextoMinimal peso="medio" size={15}>{item.titulo}</TextoMinimal>
+                        {item.detalle ? (
+                          <TextoMinimal size={13} color={MINIMAL.tenue}>{item.detalle}</TextoMinimal>
+                        ) : null}
+                      </View>
                     </View>
-                  </View>
-                  <View style={[s.itemAcceso, s.itemBorde]}>
-                    <Check size={17} color={MINIMAL.tinta} strokeWidth={2} />
-                    <View style={{ flex: 1 }}>
-                      <TextoMinimal peso="medio" size={15}>Fotos y guía con cámara</TextoMinimal>
+                  ))}
+                  {bloqueados.map((item, idx) => (
+                    <View key={item.titulo} style={[s.itemAcceso, idx < bloqueados.length - 1 ? s.itemBorde : null]}>
+                      <Lock size={17} color={MINIMAL.tenue} strokeWidth={1.8} />
+                      <View style={{ flex: 1 }}>
+                        <TextoMinimal peso="medio" size={15} color={MINIMAL.secundario}>{item.titulo}</TextoMinimal>
+                        {item.detalle ? (
+                          <TextoMinimal size={13} color={MINIMAL.tenue}>{item.detalle}</TextoMinimal>
+                        ) : null}
+                      </View>
                     </View>
-                  </View>
-                  <View style={s.itemAcceso}>
-                    <Lock size={17} color={MINIMAL.tenue} strokeWidth={1.8} />
-                    <View style={{ flex: 1 }}>
-                      <TextoMinimal peso="medio" size={15} color={MINIMAL.secundario}>
-                        {esMecanico ? 'Sin acceso a precios ni cobros' : 'Ajustes y costos del taller'}
-                      </TextoMinimal>
-                      <TextoMinimal size={13} color={MINIMAL.tenue}>
-                        {esMecanico
-                          ? 'El equipo y los ajustes los administra el taller'
-                          : 'Solo el administrador edita datos del taller y costos internos'}
-                      </TextoMinimal>
-                    </View>
-                  </View>
+                  ))}
                 </View>
 
                 <View style={s.acciones}>
@@ -259,7 +294,7 @@ export default function AceptarInvitacionScreen() {
                     >
                       {submitting ? <ActivityIndicator color={MINIMAL.sobreBlanco} /> : null}
                       <TextoMinimal peso="semi" size={16} color={MINIMAL.sobreBlanco}>
-                        {submitting ? 'Aceptando…' : 'Aceptar invitación'}
+                        {submitting ? 'Aceptando…' : debeIniciarSesion ? 'Iniciar sesión para aceptar' : 'Aceptar invitación'}
                       </TextoMinimal>
                     </Pressable>
                   )}

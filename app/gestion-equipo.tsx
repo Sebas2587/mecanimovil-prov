@@ -13,6 +13,7 @@ import {
   Modal,
   Image,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, router } from 'expo-router';
@@ -129,6 +130,7 @@ export default function GestionEquipoScreen() {
   const { esSupervisor, puede } = useAuth();
   const [tabActiva, setTabActiva] = useState<TabEquipo>('equipo');
   const inter = useFuenteMinimal();
+  const { width: anchoVentana } = useWindowDimensions();
   const [menuMiembro, setMenuMiembro] = useState<MiembroTaller | null>(null);
 
   const ejecutarAccionMenu = (accion: (m: MiembroTaller) => void) => {
@@ -595,8 +597,10 @@ export default function GestionEquipoScreen() {
 
           {(!esSupervisor || puede('mecanicos')) && (
             <View style={styles.invSection}>
-              <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionMini}>Invitaciones pendientes ({invitaciones.length})</Text>
+              <View style={[styles.sectionHeaderRow, anchoVentana < 480 && styles.invHeaderApilado]}>
+                <Text accessibilityRole="header" style={[styles.seccionTitulo, styles.sectionKickerFlush, anchoVentana < 480 && styles.invTituloApilado]}>
+                  Invitaciones pendientes ({invitaciones.length})
+                </Text>
                 <TouchableOpacity
                   style={styles.agregar}
                   onPress={abrirModalInvitar}
@@ -1166,7 +1170,9 @@ const styles = StyleSheet.create({
   modalBtnGhostText: { color: I.text, fontFamily: FF.semibold },
   modalBtnPrimary: { backgroundColor: I.primary },
   modalBtnPrimaryText: { color: I.white, fontFamily: FF.semibold },
-  invSection: { marginTop: E.xxl },
+  invSection: { marginTop: 0 },
+  invHeaderApilado: { flexDirection: 'column', alignItems: 'flex-start', gap: E.md },
+  invTituloApilado: { flex: 0 },
   invAvatarText: { color: MINIMAL.secundario, fontFamily: FF.semibold, fontSize: 13 },
   invActions: { flexDirection: 'row', gap: E.sm, marginTop: E.lg },
   invActionBtn: { flex: 1, minHeight: M.controlMinimo, borderRadius: R.pildora, backgroundColor: MINIMAL.elevado, alignItems: 'center', justifyContent: 'center', paddingHorizontal: E.md },
