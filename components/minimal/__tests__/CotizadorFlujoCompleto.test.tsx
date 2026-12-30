@@ -292,7 +292,7 @@ describe('Cotizador flujo completo (orden, vehículo, explicación, sin precio, 
     expect(mensajeErrorMicrofono({ name: 'NotAllowedError' })).toContain('Permite el acceso al micrófono');
   });
 
-  it('dictado: detecta MediaRecorder en iPhone (Safari/Chrome iOS) y SpeechRecognition en Android/Desktop', () => {
+  it('dictado: 100% gratuito (teclado iOS en Chrome iPhone, SpeechRecognition en Safari iOS y Android/Desktop)', () => {
     const { Platform } = require('react-native');
     const origOs = Platform.OS;
     const origWindow = global.window;
@@ -300,17 +300,21 @@ describe('Cotizador flujo completo (orden, vehículo, explicación, sin precio, 
     try {
       Platform.OS = 'web';
       (global as unknown as Record<string, unknown>).window = {
-        MediaRecorder: function MockRecorder() {},
+        webkitSpeechRecognition: function MockSpeech() {},
         SpeechRecognition: function MockSpeech() {},
       };
       (global as unknown as Record<string, unknown>).navigator = {
         mediaDevices: { getUserMedia: jest.fn() },
       };
-      // En iOS (Safari y Chrome) prefiere MediaRecorder + backend transcribir-audio
+      // Chrome en iPhone (WKWebView) va directo al dictado gratuito del teclado
       expect(
         detectarModoDictadoWeb('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) CriOS/131.0'),
-      ).toBe('media_recorder');
-      // En Android Chrome / Desktop usa SpeechRecognition cuando está disponible
+      ).toBe('teclado_ios');
+      // Safari en iPhone usa webkitSpeechRecognition gratuito
+      expect(
+        detectarModoDictadoWeb('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'),
+      ).toBe('speech');
+      // Android Chrome / Desktop usa SpeechRecognition gratuito
       expect(
         detectarModoDictadoWeb('Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/131.0'),
       ).toBe('speech');
