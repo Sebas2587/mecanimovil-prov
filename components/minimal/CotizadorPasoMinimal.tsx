@@ -264,9 +264,37 @@ function subtotalGrupoCotizador(
 
 /** Resultado del segundo plano: parte del remoto (incluye líneas nuevas) y
  * respeta lo que el taller cambió o borró en pantalla. */
+
+/** Texto cuando la consulta automática se detuvo y la búsqueda sigue pendiente. */
+export function textoBusquedaDetenida(cotizacion: CotizacionCanal | null, pendientes: number): string {
+  const falta = ((cotizacion?.metadata as { completitud?: { que_falta?: string[] } } | undefined)?.completitud?.que_falta ?? [])
+    .filter((x) => typeof x === 'string' && x.trim());
+  // Sin detalle del servidor: nombrar lo que falta según lo que hay en pantalla.
+  const enPantalla: string[] = [];
+  if (!falta.length && cotizacion) {
+    for (const l of resolverManoObraLineas(cotizacion)) {
+      const monto = (l as { monto_clp?: number | null }).monto_clp;
+      if ((l as { precio_pendiente?: boolean }).precio_pendiente || monto == null || Number(monto) <= 0) {
+        enPantalla.push('mano de obra de ' + String(l.nombre || 'servicio'));
+      }
+    }
+    for (const r of cotizacion.repuestos ?? []) {
+      if (String(r.origen || '') === 'sugerencia' && String(r.estado_sugerencia || '') !== 'aceptada') continue;
+      const rr = r as { precio_por_confirmar?: boolean; precio_a_consultar?: boolean; precio_estimado?: boolean };
+      if (rr.precio_por_confirmar || rr.precio_a_consultar || rr.precio_estimado || !(Number(r.precio_unitario_clp || 0) > 0)) {
+        enPantalla.push('precio de ' + String(r.nombre || 'repuesto'));
+      }
+    }
+  }
+  const lista = falta.length ? falta : enPantalla;
+  const detalle = lista.length ? lista.join(' · ') : (pendientes === 1 ? '1 precio por confirmar' : pendientes + ' precios por confirmar');
+  return 'La búsqueda automática se detuvo. Falta: ' + detalle + '. Puedes confirmarlo a mano con «Confirmar precios».';
+}
+
 export function fusionarResultadoSegundoPlano(
   local: RepuestoCotizacion[],
   remoto: RepuestoCotizacion[],
+  borradasPorTaller: ReadonlySet<string> = new Set<string>(),
 ): RepuestoCotizacion[] {
   const localById = new Map(local.filter((r) => r.id).map((r) => [String(r.id), r]));
   const remotoIds = new Set(remoto.filter((r) => r.id).map((r) => [String(r.id)][0]));
@@ -274,11 +302,12 @@ export function fusionarResultadoSegundoPlano(
   const out: RepuestoCotizacion[] = [];
   for (const rem of remoto) {
     const id = rem.id ? String(rem.id) : '';
-    if (id && localIds.size > 0 && !localById.has(id) && remotoIds.has(id)) {
-      // El taller la borró en pantalla y aún no se guardó: no revivirla.
-      const loc = local.find((l) => l.id && String(l.id) === id);
-      if (!loc) continue;
+    if (id && !localById.has(id) && borradasPorTaller.has(id)) {
+      // El taller la borró en pantalla: no revivirla.
+      continue;
     }
+    // Si no está en pantalla y no la borró el taller, es una línea nueva del
+    // servidor: se muestra (un adicional llega como sugerencia pendiente).
     const loc = id ? localById.get(id) : undefined;
     if (loc) {
       const certeza = String((loc as { certeza?: string }).certeza || '');
@@ -737,6 +766,8 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   const buscandoFondo = Boolean(cotizacion && busquedaWebPendiente(cotizacion));
 
   const cotizacionId = cotizacion?.id;
+  const borradasRef = useRef<Set<string>>(new Set<string>());
+  const [consultaAgotada, setConsultaAgotada] = useState(false);
 
   // Segundo plano: mientras la búsqueda sigue, consulta el avance y aplica el
   // resultado sola. Se detiene al terminar (estado distinto de pendiente).
@@ -746,12 +777,16 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   onChangeRef.current = onCotizacionChange;
   useEffect(() => {
     if (!cotizacionId || !buscandoFondo) return undefined;
+    setConsultaAgotada(false);
     let activo = true;
     const inicio = Date.now();
     const timer = setInterval(() => {
       if (!activo) return;
       if (Date.now() - inicio > 5 * 60_000) {
         clearInterval(timer);
+        // No dejar la pantalla en «Seguimos buscando…»: mostrar qué falta
+        // y permitir confirmarlo a mano.
+        setConsultaAgotada(true);
         return;
       }
       void cotizacionCanalService
@@ -769,7 +804,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
           }
           onChangeRef.current({
             ...fresca,
-            repuestos: fusionarResultadoSegundoPlano(local.repuestos ?? [], fresca.repuestos ?? []),
+            repuestos: fusionarResultadoSegundoPlano(local.repuestos ?? [], fresca.repuestos ?? [], borradasRef.current),
           });
         })
         .catch(() => undefined);
@@ -989,6 +1024,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   const eliminarRep = useCallback(
     (id: string) => {
       if (!cotizacion) return;
+      borradasRef.current.add(String(id));
       const nextReps = repuestos.filter((r, i) => String(r.id || `rep-${i}`) !== id);
       onCotizacionChange({ ...cotizacion, repuestos: nextReps });
       setEdicion(null);
@@ -1450,7 +1486,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                     {(totalPendientes > 0 && avisosAgrupados.length === 0) || buscandoFondo ? (
                       <View style={styles.avisoCard}>
                         <TextoMinimal size={14} color="#E2C27A">
-                          {buscandoFondo ? 'Seguimos buscando…' : textoRespaldoPrecios(cotizacion, totalPendientes)}
+                          {buscandoFondo && !consultaAgotada ? 'Seguimos buscando…' : consultaAgotada && buscandoFondo ? textoBusquedaDetenida(cotizacion, totalPendientes) : textoRespaldoPrecios(cotizacion, totalPendientes)}
                         </TextoMinimal>
                       </View>
                     ) : null}
