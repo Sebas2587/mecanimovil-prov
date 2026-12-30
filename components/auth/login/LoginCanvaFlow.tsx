@@ -16,7 +16,15 @@ import { FuenteMinimalContext, TextoMinimal } from '@/components/minimal/base';
 import { useFuenteMinimal } from '@/components/minimal/fuente';
 import ConsentimientoMinimal from '@/components/minimal/ConsentimientoMinimal';
 import EncabezadoMinimal from '@/components/minimal/EncabezadoMinimal';
-import { MINIMAL_ESPACIO as E, MINIMAL_MEDIDA as M, MINIMAL_RADIO as R, MINIMAL_TEXTO as T, MINIMAL, MINIMAL_ESTADO, MINIMAL_FUENTE } from '@/components/minimal/tokens';
+import {
+  MINIMAL_ESPACIO as E,
+  MINIMAL_MEDIDA as M,
+  MINIMAL_RADIO as R,
+  MINIMAL_TEXTO as T,
+  MINIMAL,
+  MINIMAL_ESTADO,
+  MINIMAL_FUENTE,
+} from '@/components/minimal/tokens';
 
 const LOGO = require('@/assets/images/logo_blanco_mecanimovil.png');
 
@@ -33,20 +41,29 @@ function Cabecera({ title, subtitle, onBack }: { title: string; subtitle: string
   );
 }
 
-export type LoginStep = 'accounts' | 'methods' | 'email';
+export type LoginStep = 'accounts' | 'methods' | 'email' | 'code';
+export type EmailAuthMode = 'code' | 'password';
 
 type Props = {
   step: LoginStep;
+  emailMode?: EmailAuthMode;
+  onEmailModeChange?: (mode: EmailAuthMode) => void;
   connectedAccounts: ConnectedGoogleAccount[];
   googleLoading: boolean;
   emailLoading: boolean;
+  codeLoading?: boolean;
   email: string;
   password: string;
+  otpCode?: string;
+  resendCooldown?: number;
   emailError?: string;
   passwordError?: string;
+  codeError?: string;
   loginError?: string;
+  infoMessage?: string;
   onEmailChange: (v: string) => void;
   onPasswordChange: (v: string) => void;
+  onOtpCodeChange?: (v: string) => void;
   onAccountTap: (email: string) => void;
   onUseAnotherGoogle: () => void;
   onGoMethods: () => void;
@@ -54,6 +71,9 @@ type Props = {
   onGoEmail: () => void;
   onClearGoogleAccounts: () => void;
   onEmailLogin: () => void;
+  onRequestEmailCode?: () => void;
+  onVerifyEmailCode?: () => void;
+  onResendEmailCode?: () => void;
   onGoRegister: (email?: string) => void;
   acceptTerms: boolean;
   onToggleAcceptTerms: () => void;
@@ -128,6 +148,7 @@ function Campo({
   placeholder,
   error,
   secure,
+  keyboardType,
   inter,
 }: {
   label: string;
@@ -136,6 +157,7 @@ function Campo({
   placeholder: string;
   error?: string;
   secure?: boolean;
+  keyboardType?: 'default' | 'email-address' | 'number-pad';
   inter: boolean;
 }) {
   return (
@@ -150,6 +172,7 @@ function Campo({
         autoCapitalize="none"
         autoCorrect={false}
         secureTextEntry={secure}
+        keyboardType={keyboardType}
         accessibilityLabel={label}
         style={[s.input, error ? s.inputError : null, inter ? { fontFamily: MINIMAL_FUENTE.regular } : null, sinContorno]}
       />
@@ -170,16 +193,24 @@ export function LoginCanvaFlow(props: Props) {
   const inter = useFuenteMinimal();
   const {
     step,
+    emailMode = 'code',
+    onEmailModeChange,
     connectedAccounts,
     googleLoading,
     emailLoading,
+    codeLoading = false,
     email,
     password,
+    otpCode = '',
+    resendCooldown = 0,
     emailError,
     passwordError,
+    codeError,
     loginError,
+    infoMessage,
     onEmailChange,
     onPasswordChange,
+    onOtpCodeChange,
     onAccountTap,
     onUseAnotherGoogle,
     onGoMethods,
@@ -187,6 +218,9 @@ export function LoginCanvaFlow(props: Props) {
     onGoEmail,
     onClearGoogleAccounts,
     onEmailLogin,
+    onRequestEmailCode,
+    onVerifyEmailCode,
+    onResendEmailCode,
     onGoRegister,
     acceptTerms,
     onToggleAcceptTerms,
@@ -254,7 +288,7 @@ export function LoginCanvaFlow(props: Props) {
           accessibilityLabel="Quitar las cuentas"
         >
           <UserMinus size={15} color={MINIMAL.tenue} strokeWidth={1.7} />
-          <TextoMinimal size={14} color={MINIMAL.tenue}>Quitar las cuentas</TextoMinimal>
+          <TextoMinimal size={14} color={MINIMAL.tenue}>Quitar las cuentas de este dispositivo</TextoMinimal>
         </Pressable>
       </>
     );
@@ -262,8 +296,8 @@ export function LoginCanvaFlow(props: Props) {
     cuerpo = (
       <>
         <Cabecera
-          title="Inicia sesión o regístrate"
-          subtitle="Elige cómo quieres acceder a tu cuenta."
+          title="Inicia sesión en tu taller"
+          subtitle="Elige cómo quieres entrar a MecaniMóvil Proveedores."
           onBack={connectedAccounts.length > 0 ? onGoAccounts : undefined}
         />
 
@@ -303,7 +337,7 @@ export function LoginCanvaFlow(props: Props) {
             </View>
             <View style={s.filaTexto}>
               <TextoMinimal peso="medio" size={16}>Usar correo electrónico</TextoMinimal>
-              <TextoMinimal size={14} color={MINIMAL.tenue}>Inicia sesión o crea tu cuenta</TextoMinimal>
+              <TextoMinimal size={14} color={MINIMAL.tenue}>Código al correo o contraseña</TextoMinimal>
             </View>
             <ChevronRight size={18} color={MINIMAL.apagado} strokeWidth={1.7} />
           </Pressable>
@@ -312,10 +346,149 @@ export function LoginCanvaFlow(props: Props) {
         <Terminos checked={acceptTerms} onToggle={onToggleAcceptTerms} error={termsError} />
       </>
     );
-  } else {
+  } else if (step === 'code') {
+    const digitos = otpCode.replace(/\D/g, '').slice(0, 6);
+    const cajas = Array.from({ length: 6 }, (_, i) => digitos[i] || '');
     cuerpo = (
       <>
-        <Cabecera title="Inicia sesión" subtitle="Usa tu usuario o correo del taller." onBack={onGoMethods} />
+        <Cabecera
+          title="Revisa tu correo"
+          subtitle="Escribe los 6 dígitos que te enviamos."
+          onBack={onGoEmail}
+        />
+
+        <View style={s.correoCard}>
+          <Mail size={18} color={MINIMAL.secundario} strokeWidth={1.7} />
+          <View style={s.filaTexto}>
+            <TextoMinimal size={13} color={MINIMAL.tenue}>Enviado a</TextoMinimal>
+            <TextoMinimal peso="medio" size={15} numberOfLines={1}>{email}</TextoMinimal>
+          </View>
+        </View>
+
+        {loginError || codeError ? (
+          <View style={s.error}>
+            <TextoMinimal size={15} color={MINIMAL_ESTADO.rechazada.texto}>
+              {codeError || loginError}
+            </TextoMinimal>
+          </View>
+        ) : null}
+
+        {infoMessage ? (
+          <View style={s.infoBox}>
+            <TextoMinimal size={14} color={MINIMAL.secundario}>{infoMessage}</TextoMinimal>
+          </View>
+        ) : null}
+
+        <View style={s.otpWrap}>
+          <View style={s.otpCajas} pointerEvents="none">
+            {cajas.map((ch, idx) => (
+              <View
+                key={idx}
+                style={[
+                  s.otpCaja,
+                  idx === digitos.length && s.otpCajaActiva,
+                  ch ? s.otpCajaLlena : null,
+                ]}
+              >
+                <TextoMinimal peso="semi" size={22}>{ch}</TextoMinimal>
+              </View>
+            ))}
+          </View>
+          <TextInput
+            value={digitos}
+            onChangeText={(txt) => onOtpCodeChange?.(txt.replace(/\D/g, '').slice(0, 6))}
+            keyboardType="number-pad"
+            maxLength={6}
+            autoComplete="one-time-code"
+            textContentType="oneTimeCode"
+            placeholder="000000"
+            placeholderTextColor="transparent"
+            accessibilityLabel="Código de 6 dígitos"
+            style={[s.otpInputOverlay, sinContorno]}
+          />
+        </View>
+
+        <View style={s.otpEnlaces}>
+          <Pressable
+            onPress={onResendEmailCode}
+            disabled={resendCooldown > 0 || codeLoading}
+            accessibilityRole="button"
+            accessibilityLabel={resendCooldown > 0 ? `Reenviar código en ${resendCooldown} segundos` : 'Reenviar código'}
+            style={({ pressed }) => [
+              s.botonEnlace,
+              (resendCooldown > 0 || codeLoading) && s.apagado,
+              pressed && s.presionado,
+              webCursor,
+            ]}
+          >
+            <TextoMinimal size={14} color={MINIMAL.tenue}>
+              {resendCooldown > 0 ? `¿No llegó? Reenviar en ${resendCooldown}s` : '¿No llegó? '}
+            </TextoMinimal>
+            {resendCooldown <= 0 ? (
+              <TextoMinimal peso="semi" size={14} color={MINIMAL.tinta}>Reenviar código</TextoMinimal>
+            ) : null}
+          </Pressable>
+
+          <Pressable
+            onPress={onGoEmail}
+            accessibilityRole="button"
+            accessibilityLabel="Cambiar correo"
+            style={({ pressed }) => [s.botonEnlace, pressed && s.presionado, webCursor]}
+          >
+            <TextoMinimal peso="semi" size={14} color={MINIMAL.tinta}>Cambiar correo</TextoMinimal>
+          </Pressable>
+
+          <TextoMinimal size={13} color={MINIMAL.tenue} style={s.ayudaCentro}>
+            Revisa también la carpeta de correo no deseado.
+          </TextoMinimal>
+        </View>
+
+        <View style={s.acciones}>
+          <BotonBlanco
+            label={codeLoading ? 'Verificando…' : 'Entrar'}
+            onPress={() => onVerifyEmailCode?.()}
+            loading={codeLoading}
+            disabled={digitos.length !== 6}
+          />
+        </View>
+      </>
+    );
+  } else {
+    const modoCodigo = emailMode === 'code';
+    cuerpo = (
+      <>
+        <Cabecera
+          title={modoCodigo ? 'Entra con tu correo' : 'Inicia sesión'}
+          subtitle={
+            modoCodigo
+              ? 'Sirve para el administrador del taller y para sus mecánicos.'
+              : 'Usa tu usuario o correo del taller.'
+          }
+          onBack={onGoMethods}
+        />
+
+        <View style={s.selectorModo} accessibilityRole="tablist">
+          <Pressable
+            onPress={() => onEmailModeChange?.('code')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: modoCodigo }}
+            style={[s.tabModo, modoCodigo && s.tabModoActivo, webCursor]}
+          >
+            <TextoMinimal peso={modoCodigo ? 'semi' : 'medio'} size={14} color={modoCodigo ? MINIMAL.tinta : MINIMAL.tenue}>
+              Código al correo
+            </TextoMinimal>
+          </Pressable>
+          <Pressable
+            onPress={() => onEmailModeChange?.('password')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: !modoCodigo }}
+            style={[s.tabModo, !modoCodigo && s.tabModoActivo, webCursor]}
+          >
+            <TextoMinimal peso={!modoCodigo ? 'semi' : 'medio'} size={14} color={!modoCodigo ? MINIMAL.tinta : MINIMAL.tenue}>
+              Contraseña
+            </TextoMinimal>
+          </Pressable>
+        </View>
 
         {loginError ? (
           <View style={s.error}>
@@ -324,31 +497,48 @@ export function LoginCanvaFlow(props: Props) {
         ) : null}
 
         <Campo
-          label="Usuario o correo"
+          label={modoCodigo ? 'Correo electrónico' : 'Usuario o correo'}
           value={email}
           onChangeText={onEmailChange}
-          placeholder="usuario o ejemplo@correo.com"
+          placeholder={modoCodigo ? 'sebastian@example.com' : 'usuario o ejemplo@correo.com'}
           error={emailError}
-          inter={inter}
-        />
-        <Campo
-          label="Contraseña"
-          value={password}
-          onChangeText={onPasswordChange}
-          placeholder="••••••••"
-          error={passwordError}
-          secure
+          keyboardType="email-address"
           inter={inter}
         />
 
-        <View style={s.acciones}>
-          <BotonBlanco
-            label={emailLoading ? 'Entrando…' : 'Iniciar sesión'}
-            onPress={onEmailLogin}
-            loading={emailLoading}
-            disabled={!acceptTerms}
+        {modoCodigo ? (
+          <TextoMinimal size={14} color={MINIMAL.tenue} style={s.notaCodigo}>
+            Te enviaremos un código de 6 dígitos. Al entrar, verás lo que corresponde a tu cuenta.
+          </TextoMinimal>
+        ) : (
+          <Campo
+            label="Contraseña"
+            value={password}
+            onChangeText={onPasswordChange}
+            placeholder="••••••••"
+            error={passwordError}
+            secure
+            inter={inter}
           />
-          <BotonOscuro label="Regístrate aquí" onPress={() => onGoRegister(email)} />
+        )}
+
+        <View style={s.acciones}>
+          {modoCodigo ? (
+            <BotonBlanco
+              label={codeLoading ? 'Enviando…' : 'Enviar código'}
+              onPress={() => onRequestEmailCode?.()}
+              loading={codeLoading}
+              disabled={!acceptTerms}
+            />
+          ) : (
+            <BotonBlanco
+              label={emailLoading ? 'Entrando…' : 'Iniciar sesión'}
+              onPress={onEmailLogin}
+              loading={emailLoading}
+              disabled={!acceptTerms}
+            />
+          )}
+          <BotonOscuro label="Registrar mi taller" onPress={() => onGoRegister(email)} />
         </View>
 
         <Terminos checked={acceptTerms} onToggle={onToggleAcceptTerms} error={termsError} />
@@ -356,7 +546,11 @@ export function LoginCanvaFlow(props: Props) {
     );
   }
 
-  return <FuenteMinimalContext.Provider value={inter}><View style={[s.flujo, ancho && s.flujoAncho]}>{cuerpo}</View></FuenteMinimalContext.Provider>;
+  return (
+    <FuenteMinimalContext.Provider value={inter}>
+      <View style={[s.flujo, ancho && s.flujoAncho]}>{cuerpo}</View>
+    </FuenteMinimalContext.Provider>
+  );
 }
 
 const s = StyleSheet.create({
@@ -398,6 +592,27 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  selectorModo: {
+    flexDirection: 'row',
+    backgroundColor: MINIMAL.tarjeta,
+    borderRadius: R.pildora,
+    padding: 4,
+    gap: 4,
+    marginBottom: E.lg,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
+  },
+  tabModo: {
+    flex: 1,
+    minHeight: M.controlMinimo,
+    borderRadius: R.pildora,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: E.md,
+  },
+  tabModoActivo: {
+    backgroundColor: MINIMAL.elevado,
+  },
   campo: { gap: E.sm, marginBottom: E.entreCampos },
   input: {
     minHeight: M.control,
@@ -405,11 +620,81 @@ const s = StyleSheet.create({
     paddingHorizontal: E.lg,
     paddingVertical: E.md,
     ...T.cuerpo,
+    fontSize: 16,
     backgroundColor: MINIMAL.tarjeta,
     borderWidth: 1,
     borderColor: MINIMAL.bordeChip,
+    color: MINIMAL.tinta,
   },
   inputError: { borderColor: MINIMAL_ESTADO.rechazada.texto },
+  notaCodigo: {
+    marginTop: -E.sm,
+    marginBottom: E.lg,
+    lineHeight: 20,
+  },
+  correoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: E.md,
+    backgroundColor: MINIMAL.tarjeta,
+    borderRadius: R.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
+    paddingHorizontal: E.lg,
+    paddingVertical: E.md,
+    marginBottom: E.lg,
+  },
+  otpWrap: {
+    position: 'relative',
+    marginBottom: E.lg,
+  },
+  otpCajas: {
+    flexDirection: 'row',
+    gap: E.sm,
+    justifyContent: 'space-between',
+  },
+  otpCaja: {
+    flex: 1,
+    minHeight: 56,
+    borderRadius: R.control,
+    backgroundColor: MINIMAL.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.bordeChip,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  otpCajaActiva: {
+    borderColor: MINIMAL.tinta,
+  },
+  otpCajaLlena: {
+    backgroundColor: MINIMAL.elevado,
+  },
+  otpInputOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    opacity: 0.02,
+    fontSize: 16,
+    color: MINIMAL.tinta,
+  },
+  otpEnlaces: {
+    alignItems: 'center',
+    gap: E.xs,
+    marginBottom: E.lg,
+  },
+  botonEnlace: {
+    minHeight: M.controlMinimo,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: E.md,
+  },
+  ayudaCentro: {
+    textAlign: 'center',
+    marginTop: E.xs,
+  },
   acciones: { gap: E.md, marginTop: E.md, marginBottom: E.lg },
   botonBlanco: {
     minHeight: M.control,
@@ -437,6 +722,14 @@ const s = StyleSheet.create({
     backgroundColor: MINIMAL_ESTADO.rechazada.fondo,
     borderRadius: R.control,
     padding: E.lg,
+    marginBottom: E.entreCampos,
+  },
+  infoBox: {
+    backgroundColor: MINIMAL.tarjeta,
+    borderRadius: R.control,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
+    padding: E.md,
     marginBottom: E.entreCampos,
   },
   terminos: { flexGrow: 1, justifyContent: 'flex-end', paddingTop: E.xxl },

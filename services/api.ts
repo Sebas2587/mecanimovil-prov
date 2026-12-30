@@ -127,6 +127,10 @@ const setupInterceptors = (api: any) => {
         '/usuarios/login/', // login (usuarios)
         '/usuarios/login-proveedor/', // login (proveedores)
         '/usuarios/google-login-proveedor/', // Google login proveedores
+        '/usuarios/login-codigo/solicitar/', // OTP email request
+        '/usuarios/login-codigo/verificar/', // OTP email verify
+        '/usuarios/invitaciones/validar/', // validar invitación equipo
+        '/usuarios/invitaciones/aceptar/', // aceptar invitación equipo
         '/usuarios/vapid-public-key/', // Web Push: la clave es pública (AllowAny)
       ];
 
@@ -337,6 +341,8 @@ export interface PermisosSupervisor {
   agenda?: boolean;
   zonas_cobertura?: boolean;
   finanzas?: boolean;
+  cotizaciones?: boolean;
+  cobros?: boolean;
 }
 
 export interface EstadoProveedor {

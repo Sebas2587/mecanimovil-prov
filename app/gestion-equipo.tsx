@@ -36,6 +36,7 @@ import equipoTallerService, {
   type RolMiembro,
   type CrearMiembroData,
   type PermisosSupervisor,
+  type InvitacionMiembroTaller,
 } from '@/services/equipoTallerService';
 import { useAuth } from '@/context/AuthContext';
 import { useEquipoTallerQuery } from '@/hooks/useEquipoTallerQuery';
@@ -77,6 +78,8 @@ const PERMISOS_OPCIONES: { key: keyof PermisosSupervisor; label: string; descrip
   { key: 'agenda', label: 'Agenda y órdenes', descripcion: 'Gestionar la agenda y asignar mecánicos a las órdenes' },
   { key: 'zonas_cobertura', label: 'Zonas de cobertura', descripcion: 'Definir zonas (solo si atienden a domicilio)' },
   { key: 'finanzas', label: 'Finanzas y créditos', descripcion: 'Ver finanzas y consumir créditos (no comprar)' },
+  { key: 'cotizaciones', label: 'Cotizaciones e historial', descripcion: 'Crear, editar y ver historial de cotizaciones' },
+  { key: 'cobros', label: 'Cobros y caja', descripcion: 'Registrar cobros y consultar caja (sin costos internos)' },
 ];
 
 const DEFAULT_PERMISOS: PermisosSupervisor = {
@@ -86,6 +89,8 @@ const DEFAULT_PERMISOS: PermisosSupervisor = {
   agenda: true,
   zonas_cobertura: true,
   finanzas: true,
+  cotizaciones: true,
+  cobros: true,
 };
 
 type FormState = {
@@ -167,6 +172,97 @@ export default function GestionEquipoScreen() {
   const abrirCrearMecanico = () => {
     setForm({ ...EMPTY_FORM, rol: 'mecanico' });
     setModalVisible(true);
+  };
+
+
+  // Invitaciones por correo
+  const [invitaciones, setInvitaciones] = useState<InvitacionMiembroTaller[]>([]);
+  const [invModalVisible, setInvModalVisible] = useState(false);
+  const [invEmail, setInvEmail] = useState('');
+  const [invNombre, setInvNombre] = useState('');
+  const [invRol, setInvRol] = useState<'mecanico' | 'supervisor'>('mecanico');
+  const [invPermisos, setInvPermisos] = useState<PermisosSupervisor>({ ...DEFAULT_PERMISOS });
+  const [invSending, setInvSending] = useState(false);
+  const [invError, setInvError] = useState<string | null>(null);
+  const [invBusyId, setInvBusyId] = useState<number | null>(null);
+
+  const cargarInvitaciones = useCallback(async () => {
+    if (esSupervisor && !puede('mecanicos')) return;
+    try {
+      const lista = await equipoTallerService.listarInvitaciones('pendiente');
+      setInvitaciones(Array.isArray(lista) ? lista : []);
+    } catch {
+      // Silencioso si el rol no tiene permiso o endpoint no disponible
+    }
+  }, [esSupervisor, puede]);
+
+  useEffect(() => {
+    void cargarInvitaciones();
+  }, [cargarInvitaciones]);
+
+  const abrirModalInvitar = () => {
+    setInvEmail('');
+    setInvNombre('');
+    setInvRol('mecanico');
+    setInvPermisos({ ...DEFAULT_PERMISOS });
+    setInvError(null);
+    setInvModalVisible(true);
+  };
+
+  const enviarInvitacion = async () => {
+    const cleanEmail = invEmail.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setInvError('Ingresa un correo electrónico válido.');
+      return;
+    }
+    setInvError(null);
+    setInvSending(true);
+    try {
+      await equipoTallerService.crearInvitacion({
+        email: cleanEmail,
+        nombre: invNombre.trim(),
+        rol: esSupervisor ? 'mecanico' : invRol,
+        permisos: !esSupervisor && invRol === 'supervisor' ? invPermisos : undefined,
+      });
+      setInvModalVisible(false);
+      await cargarInvitaciones();
+    } catch (err: any) {
+      const data = err?.response?.data;
+      const msg =
+        data?.email?.[0] ||
+        data?.rol?.[0] ||
+        data?.detail ||
+        data?.error ||
+        'No se pudo enviar la invitación.';
+      setInvError(String(msg));
+    } finally {
+      setInvSending(false);
+    }
+  };
+
+  const handleReenviarInvitacion = async (inv: InvitacionMiembroTaller) => {
+    setInvBusyId(inv.id);
+    try {
+      await equipoTallerService.reenviarInvitacion(inv.id);
+      await cargarInvitaciones();
+      Alert.alert('Invitación reenviada', `Se reenvió la invitación a ${inv.email}.`);
+    } catch (err: any) {
+      Alert.alert('Error', err?.response?.data?.detail || 'No se pudo reenviar la invitación.');
+    } finally {
+      setInvBusyId(null);
+    }
+  };
+
+  const handleRevocarInvitacion = async (inv: InvitacionMiembroTaller) => {
+    setInvBusyId(inv.id);
+    try {
+      await equipoTallerService.revocarInvitacion(inv.id);
+      await cargarInvitaciones();
+    } catch (err: any) {
+      Alert.alert('Error', err?.response?.data?.detail || 'No se pudo revocar la invitación.');
+    } finally {
+      setInvBusyId(null);
+    }
   };
 
   const abrirCrearSupervisor = () => {
@@ -496,6 +592,78 @@ export default function GestionEquipoScreen() {
           ) : (
             mecanicos.map(renderMecanico)
           )}
+
+          {(!esSupervisor || puede('mecanicos')) && (
+            <View style={styles.invSection}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionMini}>Invitaciones pendientes ({invitaciones.length})</Text>
+                <TouchableOpacity
+                  style={styles.agregar}
+                  onPress={abrirModalInvitar}
+                  accessibilityRole="button"
+                  accessibilityLabel="Invitar por correo"
+                >
+                  <InstitutionalIcon name="mail" size={16} color={MINIMAL.secundario} strokeWidth={ICON_STROKE_WIDTH} />
+                  <Text style={styles.agregarTexto}>Invitar por correo</Text>
+                </TouchableOpacity>
+              </View>
+
+              {invitaciones.length === 0 ? (
+                <Text style={styles.emptyText}>
+                  No hay invitaciones pendientes. Invita a un mecánico o supervisor por correo.
+                </Text>
+              ) : (
+                invitaciones.map((inv) => {
+                  const busy = invBusyId === inv.id;
+                  const ini = (inv.nombre || inv.email).slice(0, 2).toUpperCase();
+                  return (
+                    <Card key={inv.id} style={[styles.memberCard, styles.cardOscura]}>
+                      <View style={styles.cardHeader}>
+                        <View style={styles.cardHeaderLeft}>
+                          <View style={styles.avatarPlaceholder}>
+                            <Text style={styles.invAvatarText}>{ini}</Text>
+                          </View>
+                          <View style={{ flex: 1, marginLeft: E.md }}>
+                            <Text style={styles.cardTitle} numberOfLines={1}>
+                              {inv.nombre || inv.email}
+                            </Text>
+                            <Text style={styles.cardSubtitle} numberOfLines={1}>
+                              {inv.email} · Pendiente
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={styles.chipReadonly}>
+                          <Text style={styles.chipReadonlyText}>
+                            {inv.rol === 'supervisor' ? 'Supervisor' : 'Mecánico'}
+                          </Text>
+                        </View>
+                      </View>
+                      <View style={styles.invActions}>
+                        <TouchableOpacity
+                          style={[styles.invActionBtn, busy && { opacity: 0.5 }]}
+                          disabled={busy}
+                          onPress={() => handleReenviarInvitacion(inv)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Reenviar invitación a ${inv.email}`}
+                        >
+                          <Text style={styles.invActionText}>Reenviar</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.invActionBtn, styles.invActionDanger, busy && { opacity: 0.5 }]}
+                          disabled={busy}
+                          onPress={() => handleRevocarInvitacion(inv)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Revocar invitación a ${inv.email}`}
+                        >
+                          <Text style={[styles.invActionText, { color: I.danger }]}>Revocar</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </Card>
+                  );
+                })
+              )}
+            </View>
+          )}
         </ScrollView>
       )}
 
@@ -750,6 +918,121 @@ export default function GestionEquipoScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Modal de invitar por correo */}
+      <Modal visible={invModalVisible} animationType="slide" transparent onRequestClose={() => setInvModalVisible(false)}>
+        <View style={styles.modalOverlay} pointerEvents="box-none">
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setInvModalVisible(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar invitación"
+          />
+          <View style={styles.modalCard} pointerEvents="auto">
+            <Text style={styles.modalTitle}>Invitar por correo</Text>
+            <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false}>
+              {invError ? (
+                <View style={styles.invErrorBox}>
+                  <Text style={styles.invErrorText}>{invError}</Text>
+                </View>
+              ) : null}
+
+              <Text style={styles.label}>Correo electrónico</Text>
+              <TextInput
+                style={styles.input}
+                value={invEmail}
+                onChangeText={(v) => { setInvEmail(v); setInvError(null); }}
+                placeholder="matias@example.com"
+                placeholderTextColor={MINIMAL.apagado}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                accessibilityLabel="Correo electrónico del invitado"
+              />
+
+              <Text style={styles.label}>Nombre (opcional)</Text>
+              <TextInput
+                style={styles.input}
+                value={invNombre}
+                onChangeText={setInvNombre}
+                placeholder="Ej. Matías Soto"
+                placeholderTextColor={MINIMAL.apagado}
+                accessibilityLabel="Nombre del invitado"
+              />
+
+              {!esSupervisor && (
+                <>
+                  <Text style={styles.label}>Rol en el taller</Text>
+                  <View style={styles.invRoleRow}>
+                    <TouchableOpacity
+                      style={[styles.chip, invRol === 'mecanico' && styles.chipSelected]}
+                      onPress={() => setInvRol('mecanico')}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: invRol === 'mecanico' }}
+                    >
+                      <Text style={[styles.chipText, invRol === 'mecanico' && styles.chipTextSelected]}>Mecánico</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.chip, invRol === 'supervisor' && styles.chipSelected]}
+                      onPress={() => setInvRol('supervisor')}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: invRol === 'supervisor' }}
+                    >
+                      <Text style={[styles.chipText, invRol === 'supervisor' && styles.chipTextSelected]}>Supervisor</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              )}
+
+              {invRol === 'mecanico' ? (
+                <Text style={styles.helperText}>
+                  Entrará como mecánico y verá solo sus trabajos asignados.
+                </Text>
+              ) : !esSupervisor ? (
+                <View style={{ marginTop: E.md }}>
+                  <Text style={styles.label}>Permisos del supervisor</Text>
+                  {PERMISOS_OPCIONES.map((op) => (
+                    <View key={op.key} style={styles.permRow}>
+                      <View style={{ flex: 1, paddingRight: E.md }}>
+                        <Text style={styles.permLabel}>{op.label}</Text>
+                        <Text style={styles.permDesc}>{op.descripcion}</Text>
+                      </View>
+                      <HostSwitch
+                        value={Boolean(invPermisos[op.key])}
+                        onValueChange={(val) =>
+                          setInvPermisos((prev) => ({ ...prev, [op.key]: val }))
+                        }
+                      />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </ScrollView>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.modalCancelar]}
+                onPress={() => setInvModalVisible(false)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.modalCancelarTexto}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.modalGuardar, invSending && { opacity: 0.6 }]}
+                onPress={enviarInvitacion}
+                disabled={invSending}
+                accessibilityRole="button"
+              >
+                {invSending ? (
+                  <ActivityIndicator color="#0A0A0B" />
+                ) : (
+                  <Text style={styles.modalGuardarTexto}>Enviar invitación</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
     </FuenteMinimalContext.Provider>
   );
@@ -883,5 +1166,14 @@ const styles = StyleSheet.create({
   modalBtnGhostText: { color: I.text, fontFamily: FF.semibold },
   modalBtnPrimary: { backgroundColor: I.primary },
   modalBtnPrimaryText: { color: I.white, fontFamily: FF.semibold },
+  invSection: { marginTop: E.xxl },
+  invAvatarText: { color: MINIMAL.secundario, fontFamily: FF.semibold, fontSize: 13 },
+  invActions: { flexDirection: 'row', gap: E.sm, marginTop: E.lg },
+  invActionBtn: { flex: 1, minHeight: M.controlMinimo, borderRadius: R.pildora, backgroundColor: MINIMAL.elevado, alignItems: 'center', justifyContent: 'center', paddingHorizontal: E.md },
+  invActionDanger: { borderWidth: 1, borderColor: 'rgba(229, 138, 138, 0.25)' },
+  invActionText: { color: MINIMAL.tinta, fontFamily: FF.semibold, fontSize: 14 },
+  invRoleRow: { flexDirection: 'row', gap: E.sm, marginBottom: E.md },
+  invErrorBox: { backgroundColor: 'rgba(229, 138, 138, 0.14)', borderRadius: R.control, padding: E.md, marginBottom: E.md },
+  invErrorText: { color: I.danger, fontSize: 14, fontFamily: FF.regular },
   contenido: { width: '100%', maxWidth: M.anchoContenido, alignSelf: 'center', paddingHorizontal: E.margen, paddingTop: E.xxl, paddingBottom: E.entreSecciones },
 });

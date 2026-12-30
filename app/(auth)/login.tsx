@@ -20,7 +20,8 @@ import {
   getConnectedGoogleAccountsAsync,
   clearConnectedGoogleAccountsAsync,
 } from '@/hooks/auth/useGoogleSignInFlow';
-import { LoginCanvaFlow, type LoginStep } from '@/components/auth/login/LoginCanvaFlow';
+import { LoginCanvaFlow, type EmailAuthMode, type LoginStep } from '@/components/auth/login/LoginCanvaFlow';
+import { solicitarCodigoCorreo } from '@/services/auth/emailCodeAuth';
 import { navigateAfterLogin } from '@/utils/auth/navigateAfterLogin';
 import { COLORS, SPACING } from '@/app/design-system/tokens';
 import { hostScreenStyles } from '@/app/design-system/components';
@@ -29,7 +30,7 @@ import { hostScreenStyles } from '@/app/design-system/components';
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { login, loginWithGoogle } = useAuth();
+  const { login, loginWithGoogle, loginWithEmailCode } = useAuth();
 
   const [connectedAccounts, setConnectedAccounts] = useState<
     Awaited<ReturnType<typeof getConnectedGoogleAccountsAsync>>
@@ -37,7 +38,13 @@ export default function LoginScreen() {
   const [accountsLoaded, setAccountsLoaded] = useState(false);
   const [step, setStep] = useState<LoginStep | null>(null);
 
+  const [emailMode, setEmailMode] = useState<EmailAuthMode>('code');
   const [email, setEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [codeLoading, setCodeLoading] = useState(false);
+  const [codeError, setCodeError] = useState<string | undefined>();
+  const [infoMessage, setInfoMessage] = useState<string | undefined>();
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [password, setPassword] = useState('');
   const [emailLoading, setEmailLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
@@ -134,6 +141,86 @@ export default function LoginScreen() {
     return true;
   };
 
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  const handleRequestEmailCode = async () => {
+    if (!ensureAcceptTerms()) return;
+    const clean = email.trim().toLowerCase();
+    if (!clean || !clean.includes('@')) {
+      setErrors({ email: 'Ingresa un correo electrónico válido' });
+      return;
+    }
+    setErrors({});
+    setLoginError(null);
+    setCodeError(undefined);
+    setInfoMessage(undefined);
+    setCodeLoading(true);
+    try {
+      await solicitarCodigoCorreo(clean);
+      setOtpCode('');
+      setResendCooldown(60);
+      setStep('code');
+    } catch (error: any) {
+      const msg =
+        error?.response?.data?.detail ||
+        error?.response?.data?.email?.[0] ||
+        'No se pudo enviar el código. Intenta nuevamente.';
+      setLoginError(msg);
+    } finally {
+      setCodeLoading(false);
+    }
+  };
+
+  const handleResendEmailCode = async () => {
+    if (resendCooldown > 0 || codeLoading) return;
+    setCodeError(undefined);
+    setInfoMessage(undefined);
+    setCodeLoading(true);
+    try {
+      await solicitarCodigoCorreo(email.trim().toLowerCase());
+      setResendCooldown(60);
+      setInfoMessage('Enviamos un nuevo código a tu correo.');
+    } catch (error: any) {
+      const msg =
+        error?.response?.data?.detail ||
+        'No se pudo reenviar el código. Intenta en unos momentos.';
+      setCodeError(msg);
+    } finally {
+      setCodeLoading(false);
+    }
+  };
+
+  const handleVerifyEmailCode = async () => {
+    const cleanCode = otpCode.replace(/\D/g, '').slice(0, 6);
+    if (cleanCode.length !== 6) {
+      setCodeError('Ingresa los 6 dígitos del código.');
+      return;
+    }
+    setCodeError(undefined);
+    setLoginError(null);
+    setCodeLoading(true);
+    try {
+      const result = await loginWithEmailCode(email.trim().toLowerCase(), cleanCode, true);
+      if (result.success) {
+        const navigated = navigateAfterLogin(router, result.estadoProveedor);
+        if (!navigated) router.replace('/');
+      } else {
+        setCodeError(result.error || 'Código inválido o expirado.');
+      }
+    } catch (error: any) {
+      setCodeError(error?.message || 'Error al verificar el código.');
+    } finally {
+      setCodeLoading(false);
+    }
+  };
+
   const handleEmailLogin = async () => {
     if (!ensureAcceptTerms()) return;
     if (!validateLoginForm()) return;
@@ -189,11 +276,29 @@ export default function LoginScreen() {
       ) : (
         <LoginCanvaFlow
           step={step}
+          emailMode={emailMode}
+          onEmailModeChange={(mode) => {
+            setEmailMode(mode);
+            setLoginError(null);
+            setErrors({});
+          }}
           connectedAccounts={connectedAccounts}
           googleLoading={googleLoading}
           emailLoading={emailLoading}
+          codeLoading={codeLoading}
           email={email}
           password={password}
+          otpCode={otpCode}
+          resendCooldown={resendCooldown}
+          codeError={codeError}
+          infoMessage={infoMessage}
+          onOtpCodeChange={(v) => {
+            setOtpCode(v);
+            setCodeError(undefined);
+          }}
+          onRequestEmailCode={handleRequestEmailCode}
+          onVerifyEmailCode={handleVerifyEmailCode}
+          onResendEmailCode={handleResendEmailCode}
           emailError={errors.email}
           passwordError={errors.password}
           loginError={loginError ?? undefined}
