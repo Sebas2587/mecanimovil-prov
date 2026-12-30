@@ -38,6 +38,7 @@ import {
 } from '@/components/chats/VehiculoPatenteSection';
 import { PatentePasoMinimal } from '@/components/minimal/PatentePasoMinimal';
 import { CotizadorPasoMinimal } from '@/components/minimal/CotizadorPasoMinimal';
+import { resolverVehiculoAlSeleccionarContacto } from '@/utils/cotizadorMinimal';
 import { nombreContactoAgendable } from '@/utils/nombreContactoAgendable';
 import type { ChannelSlug } from '@/utils/channelVisuals';
 import { channelRespondLabel } from '@/components/chats/ChannelBadge';
@@ -364,14 +365,11 @@ export function CotizacionLibreModal({
     setClienteNombre(nombreContactoAgendable(c.nombre));
     setClienteTelefono(c.telefono || '');
     setErrorIa(null);
-    const patente = (c.patente || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (patente.length >= 5) {
-      setVehiculo({ ...VEHICULO_PATENTE_VACIO, patente });
-      setPatenteDesdeChat({ patente, nonce: Date.now() });
-      return;
-    }
-    setVehiculo(VEHICULO_PATENTE_VACIO);
-    setPatenteDesdeChat(null);
+    setVehiculo((prev) => {
+      const res = resolverVehiculoAlSeleccionarContacto(prev, c.patente);
+      setPatenteDesdeChat(res.patenteDesdeChat ? { patente: res.patenteDesdeChat, nonce: Date.now() } : null);
+      return res.vehiculo;
+    });
   }, []);
 
   const limpiarContacto = useCallback(() => {
@@ -397,29 +395,32 @@ export function CotizacionLibreModal({
   }, [clienteModo, contactoSeleccionado, clienteTelefono]);
 
   const validarAntesGenerar = useCallback((): string | null => {
-    if (clienteModo === 'mensajes' && !contactoSeleccionado) {
-      return 'Elige un cliente de tus mensajes o cambia a “Cliente nuevo”.';
-    }
-    if (!nombreClienteEfectivo) return 'Ingresa el nombre del cliente.';
-    if (clienteModo === 'manual') {
-      const telErr = getChilePhoneError(
-        extraerNueveDigitosDesdeGuardado(clienteTelefono),
-        false,
-      );
-      if (telErr) return telErr;
-    }
     if (!vehiculo.marca.trim() || !vehiculo.modelo.trim()) {
       return 'Completa los datos del vehículo (patente o marca y modelo).';
     }
     if (!servicioNombre.trim()) return 'Ingresa el nombre del servicio.';
-    if (modalidad === 'domicilio') {
-      if (!direccion.trim()) return 'Ingresa la dirección para servicio a domicilio.';
-      if (!direccionValidada) {
-        return 'Selecciona una dirección válida de la lista de sugerencias.';
+    if (!pasoPatenteMinimal) {
+      if (clienteModo === 'mensajes' && !contactoSeleccionado) {
+        return 'Elige un cliente de tus mensajes o cambia a “Cliente nuevo”.';
+      }
+      if (!nombreClienteEfectivo) return 'Ingresa el nombre del cliente.';
+      if (clienteModo === 'manual') {
+        const telErr = getChilePhoneError(
+          extraerNueveDigitosDesdeGuardado(clienteTelefono),
+          false,
+        );
+        if (telErr) return telErr;
+      }
+      if (modalidad === 'domicilio') {
+        if (!direccion.trim()) return 'Ingresa la dirección para servicio a domicilio.';
+        if (!direccionValidada) {
+          return 'Selecciona una dirección válida de la lista de sugerencias.';
+        }
       }
     }
     return null;
   }, [
+    pasoPatenteMinimal,
     clienteModo,
     contactoSeleccionado,
     nombreClienteEfectivo,
@@ -430,6 +431,45 @@ export function CotizacionLibreModal({
     direccion,
     direccionValidada,
   ]);
+
+  const handleGuardarClienteYModalidad = useCallback(
+    async (overrides?: {
+      modalidad?: 'taller' | 'domicilio';
+      direccion?: string;
+    }): Promise<CotizacionCanal | null> => {
+      const actual = draftRef.current || cotizacion;
+      if (!actual?.id) return null;
+      const nextModalidad = overrides?.modalidad ?? modalidad;
+      const nextDir = (
+        overrides?.direccion ?? (nextModalidad === 'domicilio' ? (direccionValidada?.line ?? direccion) : '')
+      ).trim();
+      try {
+        const updated = await cotizacionCanalService.actualizar(actual.id, {
+          conversation_id: clienteModo === 'mensajes' && conversationId != null ? conversationId : null,
+          cliente_nombre: nombreClienteEfectivo,
+          cliente_telefono: telefonoClienteEfectivo,
+          modalidad: nextModalidad,
+          direccion_servicio: nextModalidad === 'domicilio' ? nextDir : '',
+        });
+        setCotizacion(updated);
+        draftRef.current = updated;
+        return updated;
+      } catch (err) {
+        setErrorIa(extractApiError(err, 'No se pudieron guardar los datos del cliente.'));
+        return null;
+      }
+    },
+    [
+      cotizacion,
+      clienteModo,
+      conversationId,
+      nombreClienteEfectivo,
+      telefonoClienteEfectivo,
+      modalidad,
+      direccion,
+      direccionValidada,
+    ],
+  );
 
   const payloadIntake = useCallback((): GenerarCotizacionIaPayload => ({
     conversation_id:
@@ -862,6 +902,7 @@ export function CotizacionLibreModal({
           onCrearEnBlanco={() => void handleCrearBorrador()}
           onCancelarBusqueda={() => void handleCancelarBusqueda()}
           onCotizacionChange={(next) => void persistirCotizacion(next)}
+          onGuardarClienteYModalidad={handleGuardarClienteYModalidad}
           onPedirEnviar={(tipo) => pedirVistaPrevia(tipo)}
           onCompartirLink={(url, cot) => void compartirLink(url, cot)}
           onDescartarBorrador={handleDescartarBorrador}

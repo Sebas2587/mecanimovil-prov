@@ -20,6 +20,31 @@ import { busquedaWebPendiente, resumenPreciosRepuestos } from '@/utils/cotizacio
 export type FaseGeneracionMinimal = 'idle' | 'generando' | 'precios' | 'listo';
 
 /**
+ * Al elegir un contacto desde Mensajes, nunca borra un vehículo ya cargado.
+ * Solo autocompleta la patente del contacto si todavía no hay datos del vehículo.
+ */
+export function resolverVehiculoAlSeleccionarContacto<T extends VehiculoPatenteDatos>(
+  vehiculoActual: T,
+  patenteContacto?: string | null,
+): { vehiculo: T; patenteDesdeChat: string | null } {
+  const yaTieneVehiculo = Boolean(
+    vehiculoActual.patente.trim()
+    || (vehiculoActual.marca.trim() && vehiculoActual.modelo.trim()),
+  );
+  if (yaTieneVehiculo) {
+    return { vehiculo: vehiculoActual, patenteDesdeChat: null };
+  }
+  const patente = (patenteContacto || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (patente.length >= 5) {
+    return {
+      vehiculo: { ...vehiculoActual, patente },
+      patenteDesdeChat: patente,
+    };
+  }
+  return { vehiculo: vehiculoActual, patenteDesdeChat: null };
+}
+
+/**
  * Convierte el pedido libre del campo tipo chat en servicio_nombre + descripcion_problema
  * para el contrato actual del backend sin exigir dos campos separados.
  */

@@ -30,6 +30,26 @@ export type LineaProgresoBusquedaWeb = {
   precio_clp?: number | null;
 };
 
+export interface ExplicacionCotizacion {
+  resumen: string;
+  mano_obra_detalle: string;
+  origen_precios: {
+    con_tienda: number;
+    catalogo_o_historial: number;
+    manual_taller: number;
+    sin_precio: number;
+  };
+}
+
+export interface PlanPedidoPrevio {
+  servicio_interpretado: string;
+  mano_obra_prevista: string[];
+  repuestos_a_buscar: string[];
+  sugerencias_posibles: Array<{ nombre: string; motivo: string }>;
+  dudas_iniciales: string[];
+  vehiculo_resumen: string;
+}
+
 export type ProgresoBusquedaWeb = {
   paso?: string;
   detalle?: string;
@@ -357,6 +377,7 @@ export interface CotizacionCanal {
   enviada_en?: string | null;
   aceptada_en?: string | null;
   rechazada_en?: string | null;
+  explicacion_cotizacion?: ExplicacionCotizacion | null;
   creado_en?: string;
   actualizado_en?: string;
   metadata?: {
@@ -827,6 +848,38 @@ class CotizacionCanalService {
     return last;
   }
 
+  async interpretarPedido(payload: {
+    servicio_nombre: string;
+    descripcion_problema?: string;
+    vehiculo?: {
+      marca?: string;
+      modelo?: string;
+      patente?: string;
+      anio?: number;
+      cilindraje?: string;
+    };
+  }): Promise<PlanPedidoPrevio> {
+    const response = await api.post('/ordenes/cotizaciones-canal/interpretar-pedido/', payload, {
+      timeout: 15000,
+    });
+    return response.data as PlanPedidoPrevio;
+  }
+
+  async transcribirAudio(
+    audioBlob: Blob,
+    mimeType = 'audio/webm',
+  ): Promise<{ disponible: boolean; texto: string; error?: string }> {
+    const form = new FormData();
+    const ext = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('ogg') ? 'ogg' : 'webm';
+    form.append('audio', audioBlob, `dictado.${ext}`);
+    form.append('mime_type', mimeType);
+    const response = await api.post('/ordenes/cotizaciones-canal/transcribir-audio/', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 35000,
+    });
+    return response.data as { disponible: boolean; texto: string; error?: string };
+  }
+
   async generarIa(payload: GenerarCotizacionIaPayload): Promise<GenerarCotizacionIaResponse> {
     const response = await api.post('/ordenes/cotizaciones-canal/generar-ia/', payload, {
       timeout: 90000,
@@ -877,7 +930,10 @@ class CotizacionCanalService {
     };
   }
 
-  async actualizar(id: number, patch: Partial<CotizacionCanal>): Promise<CotizacionCanal> {
+  async actualizar(
+    id: number,
+    patch: Partial<CotizacionCanal> & { conversation_id?: number | null },
+  ): Promise<CotizacionCanal> {
     const response = await api.patch(`/ordenes/cotizaciones-canal/${id}/`, patch);
     return hidratarCotizacion(response.data as CotizacionCanal);
   }
