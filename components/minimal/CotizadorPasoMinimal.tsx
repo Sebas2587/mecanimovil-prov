@@ -91,6 +91,7 @@ import {
   resumenPreciosRepuestos,
 } from '@/utils/cotizacionPreciosWeb';
 import { formatearMontoCLP, redondearCLP } from '@/utils/formatearMontoCLP';
+import { tiendaPrecioLinea } from '@/utils/referenciaTienda';
 import {
   resumenMargenRepuestos,
   TEXTO_SIN_COSTO,
@@ -331,6 +332,112 @@ export function fusionarResultadoSegundoPlano(
   return out;
 }
 
+/** Desglose para el taller: precio en tienda, formato, cantidad, margen y precio final. */
+export function textoTransparenciaPrecio(rep: RepuestoCotizacion): string {
+  if (!rep || !rep.url_producto || !(Number(rep.precio_tienda_clp || 0) > 0)) return '';
+  const fmt = (n: number) => formatearMontoCLP(Math.round(n));
+  const partes: string[] = [];
+  const formato = Number(rep.formato_venta_litros || 0);
+  const envases = Array.isArray(rep.envases) ? rep.envases : [];
+  const formatos = new Set(envases.map((e) => Number(e.litros)));
+  const mixtos = formatos.size > 1;
+  const cantidad = Math.max(1, Number(rep.cantidad) || 1);
+  if (mixtos) {
+    const detalleTienda = envases.map((e) => `${e.litros} L a ${fmt(Number(e.precio_tienda_clp || 0))}`).join(' + ');
+    const sumaTienda = envases.reduce((acc, e) => acc + Number(e.precio_tienda_clp || 0), 0);
+    partes.push(`En tienda: ${detalleTienda} = ${fmt(sumaTienda)}`);
+  } else {
+    const unico = envases.length === cantidad && envases[0] ? envases[0] : null;
+    const tienda = unico ? Number(unico.precio_tienda_clp || 0) : Number(rep.precio_tienda_unitario_clp || rep.precio_tienda_clp || 0);
+    const litrosUnico = unico ? Number(unico.litros || 0) : formato;
+    partes.push(`En tienda: ${fmt(tienda)}${litrosUnico > 0 ? ` por envase de ${litrosUnico} L` : ' por unidad'}`);
+  }
+  if (formato > 0) {
+    const req = Number(rep.litros_requeridos || 0);
+    if (req > 0 && envases.length) {
+      const cuenta = new Map<number, number>();
+      envases.forEach((e) => cuenta.set(Number(e.litros), (cuenta.get(Number(e.litros)) || 0) + 1));
+      const detalle = Array.from(cuenta.entries()).map(([l, n]) => `${n} × ${l} L`).join(' + ');
+      partes.push(`Requiere ${req} L: ${detalle}`);
+      const origenReq = String(rep.litros_requeridos_origen || '');
+      const fuenteReq = (rep.requerimiento_vehiculo?.fuentes || []).map((f) => String(f?.url || '')).filter(Boolean)[0] || '';
+      let dominioFuente = fuenteReq;
+      try { dominioFuente = fuenteReq ? new URL(fuenteReq).hostname.replace(/^www\./, '') : ''; } catch { dominioFuente = fuenteReq; }
+      const etiquetaOrigen = origenReq === 'taller' ? 'indicado por el taller'
+        : origenReq === 'pedido' ? 'escrito en el pedido'
+        : dominioFuente ? 'fuente: ' + dominioFuente : '';
+      if (etiquetaOrigen) partes.push('Litros ' + etiquetaOrigen);
+    } else {
+      partes.push('Litros requeridos por confirmar');
+    }
+  }
+  const margen = Number(rep.margen_aplicado_pct || 0);
+  if (margen > 0) partes.push(`Margen ${margen}%`);
+  const unitario = Number(rep.precio_unitario_clp || 0);
+  if (mixtos) {
+    partes.push(`Final al cliente: ${fmt(unitario * cantidad)} por ${describirEnvases(rep)}`);
+  } else {
+    partes.push(`Final al cliente: ${fmt(unitario)} por ${formato > 0 ? 'envase' : 'unidad'}`);
+  }
+  partes.push(rep.precio_tienda_verificado ? 'Precio verificado en la ficha' : 'Precio de tienda sin verificar');
+  if (formato <= 0 && rep.compatibilidad_producto === 'cumple') {
+    const req = rep.requerimiento_vehiculo;
+    const fuente = req?.fuentes?.[0];
+    if (fuente?.url && req?.estado === 'con_fuente') {
+      let dominio = fuente.url;
+      try { dominio = new URL(fuente.url).hostname.replace(/^www\./, ''); } catch { /* se muestra la URL */ }
+      partes.push(`Compatibilidad con fuente: ${fuente.cita ? `«${fuente.cita}» (` + dominio + ')' : dominio}`);
+    }
+  }
+  const motivos = (rep.motivos_por_confirmar || []).filter((m) => typeof m === 'string' && m.trim());
+  if (motivos.length) partes.push(`Por confirmar: ${motivos.join(' ')}`);
+  return partes.join(' · ');
+}
+
+type GrupoEnvase = { litros: number; precio: number; url: string; n: number };
+
+export function gruposEnvases(rep: RepuestoCotizacion): GrupoEnvase[] {
+  const envases = Array.isArray(rep.envases) ? rep.envases : [];
+  const grupos: GrupoEnvase[] = [];
+  for (const e of envases) {
+    const litros = Number(e.litros || 0);
+    const precio = Number(e.precio_tienda_clp || 0);
+    const url = String(e.url || '');
+    const previo = grupos.find((g) => g.litros === litros && g.precio === precio && g.url === url);
+    if (previo) previo.n += 1;
+    else grupos.push({ litros, precio, url, n: 1 });
+  }
+  return grupos.sort((a, b) => b.litros - a.litros);
+}
+
+function describirEnvases(rep: RepuestoCotizacion): string {
+  const grupos = gruposEnvases(rep);
+  const lt = (n: number) => String(n).replace('.', ',');
+  const total = grupos.reduce((acc, g) => acc + g.litros * g.n, 0);
+  return lt(total) + ' L (' + grupos.map((g) => g.n + ' × ' + lt(g.litros) + ' L').join(' + ') + ')';
+}
+
+export function estadoAprobacionLinea(rep: RepuestoCotizacion): string {
+  const motivos = (rep.motivos_por_confirmar || []).filter((m) => typeof m === 'string' && m.trim());
+  if (motivos.length) return `Por confirmar: ${motivos.join(' ')}`;
+  if (rep.especificacion_pendiente) return 'Por confirmar: falta definir la variante.';
+  const enFicha = Boolean(rep.url_producto && rep.precio_tienda_verificado && !rep.precio_por_confirmar);
+  const mixtos = new Set((rep.envases || []).map((e) => Number(e.litros))).size > 1;
+  const base = enFicha
+    ? 'Precio verificado en la ficha. Falta la aprobación del taller para enviar.'
+    : 'Precio sin verificar en una ficha. Revísalo antes de enviar.';
+  return mixtos
+    ? base + ' Total de ' + describirEnvases(rep) + ': ' + formatearMontoCLP(Number(rep.precio_unitario_clp || 0) * Math.max(1, Number(rep.cantidad) || 1)) + '.'
+    : base;
+}
+
+/** Cantidad en envases cuando la línea se vende por formato (p. ej. bidón de 4 L). */
+export function etiquetaCantidadRepuesto(rep: RepuestoCotizacion): string {
+  const n = Math.max(1, redondearCLP(rep.cantidad) || 1);
+  if (Number(rep.formato_venta_litros || 0) > 0) return n === 1 ? '1 envase' : `${n} envases`;
+  return n === 1 ? '1 unidad' : `${n} unidades`;
+}
+
 export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   const {
     visible,
@@ -414,6 +521,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   const [omitirAclaracion, setOmitirAclaracion] = useState(false);
   const [especificacionTexto, setEspecificacionTexto] = useState('');
   const [accionBusy, setAccionBusy] = useState(false);
+  const [litrosTaller, setLitrosTaller] = useState<Record<string, string>>({});
   const [edicion, setEdicion] = useState<EdicionItem>(null);
   const [datosSheet, setDatosSheet] = useState(false);
   const [accionDatos, setAccionDatos] = useState<'enviar' | 'guardar'>('enviar');
@@ -831,6 +939,27 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
       }
     },
     [accionBusy, cotizacionId, onCotizacionChange],
+  );
+
+  const handleDefinirLitros = useCallback(
+    async (rep: RepuestoCotizacion) => {
+      const litros = Number(String(litrosTaller[String(rep.id)] || '').replace(',', '.'));
+      if (!cotizacionId || !rep.id || !(litros > 0) || accionBusy) return;
+      setAccionBusy(true);
+      try {
+        const res = await cotizacionCanalService.definirLitrosRequeridos(cotizacionId, {
+          repuesto_id: String(rep.id),
+          litros,
+        });
+        onCotizacionChange(res.cotizacion);
+        haptics.exito();
+      } catch {
+        showAlert('No se pudieron guardar los litros', 'Intenta de nuevo.');
+      } finally {
+        setAccionBusy(false);
+      }
+    },
+    [accionBusy, cotizacionId, litrosTaller, onCotizacionChange],
   );
 
   const handleDefinirEspecificacion = useCallback(
@@ -1811,7 +1940,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                                 });
                               }}
                               disabled={!editable}
-                              style={styles.itemRow}
+                              style={[styles.itemRow, textoTransparenciaPrecio(rep) ? styles.itemRowConDesglose : null]}
                               accessibilityRole={editable ? 'button' : 'text'}
                               accessibilityLabel={`${rep.nombre}, ${sub != null ? formatearMontoCLP(sub) : 'Sin precio'}`}
                               testID={`cotizador-minimal-rep-${key}`}
@@ -1821,12 +1950,10 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                                   {rep.nombre || 'Repuesto'}
                                 </TextoMinimal>
                                 <TextoMinimal size={13} color={MINIMAL.apagado} style={styles.unidad}>
-                                  {Math.max(1, redondearCLP(rep.cantidad) || 1) === 1
-                                    ? '1 unidad'
-                                    : `${Math.max(1, redondearCLP(rep.cantidad) || 1)} unidades`}
+                                  {etiquetaCantidadRepuesto(rep)}
                                   {rep.url_producto
-                                    ? (rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml
-                                        ? ` · ${rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml}`
+                                    ? (tiendaPrecioLinea(rep)
+                                        ? ` · ${tiendaPrecioLinea(rep)}`
                                         : '')
                                     : ' · Por confirmar (sin enlace de tienda)'}
                                 </TextoMinimal>
@@ -1837,12 +1964,37 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                                       : `Estimación referencial sin enlace${rep.tienda_sugerida_consulta ? ` · consultar en ${rep.tienda_sugerida_consulta}` : ''}`}
                                   </TextoMinimal>
                                 ) : null}
-                                {rep.url_producto ? (
+                                {rep.url_producto && gruposEnvases(rep).length > 0
+                                  && (gruposEnvases(rep).length > 1
+                                    || (gruposEnvases(rep)[0].url && gruposEnvases(rep)[0].url !== rep.url_producto)) ? (
+                                  gruposEnvases(rep).map((g, i) => {
+                                    const etiqueta = g.n + ' × ' + String(g.litros).replace('.', ',') + ' L · ' + formatearMontoCLP(g.precio) + (g.n > 1 ? ' c/u' : '') + ' en tienda';
+                                    return g.url ? (
+                                      <Pressable
+                                        key={g.url + '-' + i}
+                                        onPress={() => abrirEnlaceVerificable(g.url)}
+                                        style={[styles.enlaceTiendaRow, { minHeight: 32, maxWidth: '100%' }]}
+                                        accessibilityLabel={'Ver ' + etiqueta + ' en ' + (tiendaPrecioLinea(rep) || 'tienda')}
+                                        accessibilityRole="link"
+                                        testID={`cotizador-minimal-rep-envase-${key}-${i}`}
+                                      >
+                                        <ExternalLink size={12} color={MINIMAL.secundario} />
+                                        <TextoMinimal size={12} color={MINIMAL.secundario} style={{ flexShrink: 1 }}>
+                                          {etiqueta}
+                                        </TextoMinimal>
+                                      </Pressable>
+                                    ) : (
+                                      <TextoMinimal key={i} size={12} color={MINIMAL.apagado}>
+                                        {etiqueta} · sin enlace guardado
+                                      </TextoMinimal>
+                                    );
+                                  })
+                                ) : rep.url_producto ? (
                                   <Pressable
                                     onPress={() => abrirEnlaceVerificable(rep.url_producto || '')}
                                     style={styles.enlaceTiendaRow}
                                     accessibilityRole="link"
-                                    accessibilityLabel={`Ver precio en ${rep.casa_repuesto_nombre || rep.proveedor_nombre || 'tienda'}`}
+                                    accessibilityLabel={`Ver precio en ${tiendaPrecioLinea(rep) || 'tienda'}`}
                                     testID={`cotizador-minimal-rep-link-${key}`}
                                   >
                                     <ExternalLink size={12} color={MINIMAL.secundario} />
@@ -1865,6 +2017,34 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                               >
                                 {sub == null || sub <= 0 ? 'Sin precio' : formatearMontoCLP(sub)}
                               </TextoMinimal>
+                              {textoTransparenciaPrecio(rep) ? (
+                                <TextoMinimal size={12} color={MINIMAL.apagado} style={styles.desglosePrecio} testID={`cotizador-minimal-transparencia-${key}`}>
+                                  {textoTransparenciaPrecio(rep)}
+                                </TextoMinimal>
+                              ) : null}
+                              {Number(rep.formato_venta_litros || 0) > 0 && !(Number(rep.litros_requeridos || 0) > 0) && editable ? (
+                                <View style={styles.litrosTallerRow}>
+                                  <TextInput
+                                    value={litrosTaller[String(rep.id)] ?? ''}
+                                    onChangeText={(t) => setLitrosTaller((prev) => ({ ...prev, [String(rep.id)]: t.replace(/[^0-9.,]/g, '') }))}
+                                    placeholder="Litros requeridos"
+                                    placeholderTextColor={MINIMAL.apagado}
+                                    keyboardType="decimal-pad"
+                                    style={[styles.campoInput, styles.flex, { minWidth: 150 }]}
+                                    accessibilityLabel={'Litros requeridos para ' + (rep.nombre || 'repuesto')}
+                                    testID={'cotizador-minimal-litros-' + key}
+                                  />
+                                  <Pressable
+                                    onPress={() => void handleDefinirLitros(rep)}
+                                    disabled={accionBusy}
+                                    style={styles.inlineBtnGuardar}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={'Guardar litros de ' + (rep.nombre || 'repuesto')}
+                                  >
+                                    <TextoMinimal peso="semi" size={14} color={MINIMAL.sobreBlanco}>Guardar litros</TextoMinimal>
+                                  </Pressable>
+                                </View>
+                              ) : null}
                             </Pressable>
                           );
                         })
@@ -2101,11 +2281,11 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                         (ocupado || accionBusy) && styles.btnDeshabilitado,
                       ]}
                       accessibilityRole="button"
-                      accessibilityLabel="Confirmar precios"
+                      accessibilityLabel="Aprobar para enviar"
                       testID="cotizador-minimal-confirmar-precios"
                     >
                       <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
-                        Confirmar precios ({totalPendientes})
+                        Aprobar para enviar ({totalPendientes})
                       </TextoMinimal>
                     </Pressable>
                   )
@@ -2504,12 +2684,15 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
             />
             <View style={[styles.sheetCard, { paddingBottom: Math.max(insets.bottom, 20) }]}>
               <View style={styles.sheetHeader}>
-                <TextoMinimal peso="semi" size={17}>Confirmar precios</TextoMinimal>
+                <TextoMinimal peso="semi" size={17}>Aprobar antes de enviar</TextoMinimal>
                 <BotonIconoMinimal onPress={() => setConfirmarPreciosSheet(false)} label="Cerrar">
                   <X size={18} color={MINIMAL.tinta} />
                 </BotonIconoMinimal>
               </View>
               <ScrollView style={styles.sheetScroll} keyboardShouldPersistTaps="handled">
+                <TextoMinimal size={13} color={MINIMAL.apagado} style={{ marginBottom: 10 }}>
+                  El taller aprueba cada precio antes de enviar una cotización firme. Sin esta aprobación se envía como estimación.
+                </TextoMinimal>
                 {moPendientes.map((mo, idx) => {
                   const id = String(mo.id || 'mo-' + idx);
                   const val = preciosMoManual[id] ?? '';
@@ -2550,6 +2733,14 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                   return (
                     <View key={String(p.id)} style={styles.confirmRow}>
                       <TextoMinimal peso="medio" size={15}>{p.nombre}</TextoMinimal>
+                      <TextoMinimal size={12} color={MINIMAL.apagado}>
+                        {estadoAprobacionLinea(rep)}
+                      </TextoMinimal>
+                      {gruposEnvases(rep).length > 1 ? (
+                        <TextoMinimal size={12} color={MINIMAL.apagado}>
+                          Precio unitario de cálculo: se multiplica por la cantidad de envases.
+                        </TextoMinimal>
+                      ) : null}
                       <View style={styles.confirmInputs}>
                         <TextInput
                           value={val}
@@ -3105,6 +3296,21 @@ const styles = StyleSheet.create({
   catLabel: {
     marginTop: 14,
     marginBottom: 4,
+  },
+  itemRowConDesglose: {
+    flexWrap: 'wrap',
+  },
+  litrosTallerRow: {
+    width: '100%',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
+  desglosePrecio: {
+    width: '100%',
+    marginTop: 4,
   },
   itemRow: {
     minHeight: 48,

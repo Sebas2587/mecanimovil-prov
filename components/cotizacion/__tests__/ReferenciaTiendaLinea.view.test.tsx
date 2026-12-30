@@ -5,7 +5,7 @@ import { ReferenciaTiendaLinea } from '@/components/cotizacion/ReferenciaTiendaL
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 
 describe('ReferenciaTiendaLinea', () => {
-  it('pinta Imaparts junto al enlace y Adriazola como casa sugerida', async () => {
+  it('pinta Imaparts junto al enlace y omite Adriazola', async () => {
     const view = await render(
       <ReferenciaTiendaLinea
         rep={{
@@ -20,7 +20,6 @@ describe('ReferenciaTiendaLinea', () => {
     );
     expect(view.getByLabelText('Ver en Imaparts')).toBeTruthy();
     expect(view.getAllByLabelText(/Ver en/).length).toBe(1);
-    expect(view.getByText(/Casa sugerida: Adriazola/)).toBeTruthy();
-    expect(view.getByText(/Casa sugerida: Adriazola\. Precio referencial de Imaparts/)).toBeTruthy();
+    expect(view.queryByText(/Adriazola/)).toBeNull();
   });
 });

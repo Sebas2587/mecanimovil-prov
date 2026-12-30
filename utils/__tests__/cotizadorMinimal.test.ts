@@ -66,7 +66,7 @@ describe('cotizadorMinimal utils', () => {
     expect(dudasPendientesCotizacion(cot)).toHaveLength(1);
     expect(sugerenciasPendientesCotizacion(cot)).toHaveLength(1);
     expect(textoRespaldoPrecios(cot, 0)).toBe('Precios del taller y repuestos verificados');
-    expect(textoRespaldoPrecios(cot, 1)).toBe('1 precio por confirmar antes de enviar');
+    expect(textoRespaldoPrecios(cot, 1)).toBe('1 línea espera la aprobación del taller para enviar');
   });
 
   it('formatea la píldora de vehículo con patente y ficha', () => {

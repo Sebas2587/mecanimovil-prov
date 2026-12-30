@@ -166,6 +166,21 @@ export interface LineaPendientePrecio {
 }
 
 export interface RepuestoCotizacion {
+  requerimiento_vehiculo?: { estado?: string; litros?: number | null; litros_encontrados?: number[]; viscosidad?: string; fuentes?: { url?: string; cita?: string }[]; origen?: string } | null;
+  alternativas_busqueda?: { nombre_producto?: string; precio_unitario_clp?: number; url?: string }[];
+  /** Precio del envase en la tienda enlazada, sin margen (solo taller). */
+  precio_tienda_clp?: number | null;
+  precio_tienda_unitario_clp?: number | null;
+  precio_tienda_verificado?: boolean;
+  precio_verificado_en?: string;
+  formato_venta_litros?: number | null;
+  litros_requeridos?: number | null;
+  litros_requeridos_origen?: string;
+  envases?: { litros: number; precio_tienda_clp: number; url?: string }[];
+  tienda_ficha?: string;
+  compatibilidad_producto?: string;
+  margen_aplicado_pct?: number | null;
+  motivos_por_confirmar?: string[];
   id?: string;
   nombre: string;
   cantidad: number;
@@ -990,6 +1005,17 @@ class CotizacionCanalService {
   ): Promise<{ cotizacion: CotizacionCanal }> {
     const response = await api.post(
       `/ordenes/cotizaciones-canal/${id}/definir-especificacion/`,
+      payload,
+    );
+    return response.data as { cotizacion: CotizacionCanal };
+  }
+
+  async definirLitrosRequeridos(
+    id: number,
+    payload: { repuesto_id: string; litros: number },
+  ): Promise<{ cotizacion: CotizacionCanal }> {
+    const response = await api.post(
+      '/ordenes/cotizaciones-canal/' + id + '/definir-litros-requeridos/',
       payload,
     );
     return response.data as { cotizacion: CotizacionCanal };
