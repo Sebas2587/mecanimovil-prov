@@ -17,7 +17,17 @@ export type LineaRepuestoTotal = {
 };
 
 export type LineaManoObraTotal = {
+  id?: string | number | null;
+  nombre?: string | null;
   monto_clp?: number | string | null;
+  precio_pendiente?: boolean | null;
+  origen?: string | null;
+  estado_sugerencia?: string | null;
+  horas_estimadas?: number | null;
+  tarifa_hora_clp?: number | null;
+  origen_tarifa?: string | null;
+  explicacion_mano_obra?: string | null;
+  solape_aplicado?: boolean | null;
 };
 
 export type TotalesLineas = {
@@ -134,10 +144,14 @@ export function totalesDesdeLineas(input: {
     costo += cantidad * aEnteroClp(rep.precio_unitario_clp);
   });
   let mano = 0;
-  (input.manoObraLineas || []).forEach((linea) => {
-    if (linea && typeof linea === 'object' && precioPresente(linea.monto_clp)) {
-      mano += aEnteroClp(linea.monto_clp);
+  (input.manoObraLineas || []).forEach((linea, indice) => {
+    if (!linea || typeof linea !== 'object') return;
+    if (linea.origen === 'sugerencia' && linea.estado_sugerencia !== 'aceptada') return;
+    if (linea.precio_pendiente === true || !precioPresente(linea.monto_clp)) {
+      faltantes.push(String(linea.nombre || linea.id || `mo-${indice}`));
+      return;
     }
+    mano += aEnteroClp(linea.monto_clp);
   });
   const desc = calcularDescuentoAplicado({
     costoRepuestosClp: costo,

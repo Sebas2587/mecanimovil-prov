@@ -619,10 +619,18 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
     [cotizacion],
   );
 
+  const dudasBloqueantes = useMemo(
+    () => dudasPendientes.filter((d) => d.bloqueante !== false),
+    [dudasPendientes],
+  );
+  const avisosAgrupados = useMemo(
+    () => dudasPendientes.filter((d) => d.bloqueante === false),
+    [dudasPendientes],
+  );
   const mostrarAclaracion = Boolean(
     cotizacion
       && !omitirAclaracion
-      && (dudasPendientes.length > 0 || specsPendientes.length > 0),
+      && (dudasBloqueantes.length > 0 || specsPendientes.length > 0),
   );
   const pasoNumero = cotizacion && !mostrarAclaracion ? 3 : 2;
   const pildoraVehiculo = useMemo(
@@ -1290,7 +1298,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                       </View>
                     ) : null}
 
-                    {dudasPendientes.length > 0 ? (
+                    {dudasBloqueantes.length > 0 ? (
                       <Pressable
                         onPress={() => setOmitirAclaracion(false)}
                         style={styles.avisoCard}
@@ -1298,12 +1306,27 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                         accessibilityLabel="Resolver aclaración pendiente"
                       >
                         <TextoMinimal size={14} color="#E2C27A" style={styles.flex}>
-                          Falta confirmar {dudasPendientes.length} aviso(s) antes de enviar.
+                          Falta confirmar {dudasBloqueantes.length} aviso(s) antes de enviar.
                         </TextoMinimal>
                         <TextoMinimal peso="semi" size={14} color={MINIMAL.tinta}>
                           Resolver
                         </TextoMinimal>
                       </Pressable>
+                    ) : null}
+
+                    {avisosAgrupados.length > 0 ? (
+                      <View style={styles.avisoCard} testID="cotizador-minimal-avisos-agrupados">
+                        <View style={styles.flex}>
+                          <TextoMinimal peso="medio" size={13} color="#E2C27A">
+                            Avisos por revisar ({avisosAgrupados.length})
+                          </TextoMinimal>
+                          {avisosAgrupados.map((av) => (
+                            <TextoMinimal key={av.id} size={13} color={MINIMAL.servicio}>
+                              · {av.texto}
+                            </TextoMinimal>
+                          ))}
+                        </View>
+                      </View>
                     ) : null}
 
                     {pendientesPrecio > 0 || busquedaWebPendiente(cotizacion) ? (
@@ -1347,6 +1370,11 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                                   {sug.motivo_sugerencia}
                                 </TextoMinimal>
                               ) : null}
+                              <TextoMinimal size={12} color={MINIMAL.apagado}>
+                                {Number(sug.mano_obra_sugerida_clp || 0) > 0
+                                  ? `Mano de obra adicional: ${formatearMontoCLP(Number(sug.mano_obra_sugerida_clp))}`
+                                  : 'Sin mano de obra adicional (mismo desmontaje)'}
+                              </TextoMinimal>
                               {editable ? (
                                 <View style={styles.sugAcciones}>
                                   <Pressable
@@ -1470,11 +1498,29 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                             accessibilityLabel={`${mo.nombre}, ${formatearMontoCLP(mo.monto_clp)}`}
                             testID={`cotizador-minimal-mo-${mo.id}`}
                           >
-                            <TextoMinimal size={16} color={MINIMAL.tintaSuave} style={styles.flex}>
-                              {mo.nombre}
-                            </TextoMinimal>
-                            <TextoMinimal peso="medio" size={16} style={styles.tabular}>
-                              {formatearMontoCLP(mo.monto_clp)}
+                            <View style={styles.flex}>
+                              <TextoMinimal size={16} color={MINIMAL.tintaSuave}>
+                                {mo.nombre}
+                              </TextoMinimal>
+                              {(mo as { explicacion_mano_obra?: string; horas_estimadas?: number }).explicacion_mano_obra ? (
+                                <TextoMinimal size={12} color={MINIMAL.apagado}>
+                                  {(mo as { explicacion_mano_obra?: string }).explicacion_mano_obra}
+                                </TextoMinimal>
+                              ) : null}
+                            </View>
+                            <TextoMinimal
+                              peso="medio"
+                              size={16}
+                              color={
+                                (mo as { precio_pendiente?: boolean }).precio_pendiente || !mo.monto_clp || mo.monto_clp <= 0
+                                  ? '#E2C27A'
+                                  : MINIMAL.tinta
+                              }
+                              style={styles.tabular}
+                            >
+                              {(mo as { precio_pendiente?: boolean }).precio_pendiente || !mo.monto_clp || mo.monto_clp <= 0
+                                ? 'Por confirmar'
+                                : formatearMontoCLP(mo.monto_clp)}
                             </TextoMinimal>
                           </Pressable>
                         );
@@ -1624,10 +1670,19 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                                   {Math.max(1, redondearCLP(rep.cantidad) || 1) === 1
                                     ? '1 unidad'
                                     : `${Math.max(1, redondearCLP(rep.cantidad) || 1)} unidades`}
-                                  {rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml
-                                    ? ` · ${rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml}`
-                                    : ''}
+                                  {rep.url_producto
+                                    ? (rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml
+                                        ? ` · ${rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml}`
+                                        : '')
+                                    : ' · Por confirmar (sin enlace de tienda)'}
                                 </TextoMinimal>
+                                {!rep.url_producto && sub != null && sub > 0 ? (
+                                  <TextoMinimal size={12} color="#E2C27A" style={styles.sinPrecioMotivo}>
+                                    {rep.origen_precio === 'historial_taller'
+                                      ? `Referencia historial del taller${rep.tienda_sugerida_consulta ? ` · consultar en ${rep.tienda_sugerida_consulta}` : ''}`
+                                      : `Estimación referencial sin enlace${rep.tienda_sugerida_consulta ? ` · consultar en ${rep.tienda_sugerida_consulta}` : ''}`}
+                                  </TextoMinimal>
+                                ) : null}
                                 {rep.url_producto ? (
                                   <Pressable
                                     onPress={() => abrirEnlaceVerificable(rep.url_producto || '')}

@@ -308,7 +308,7 @@ export function DesgloseCotizacionMinimal({
       {verMontos && !soloGrupos ? (
         <View style={[s.totales, { borderTopColor: p.borde }]} testID={`${testID}-totales`}>
           {d.subtotal != null && (d.descuentoClp > 0 || d.grupos.length > 1) ? (
-            <FilaMonto etiqueta="Subtotal" valor={formatearMontoCLP(d.subtotal)} p={p} testID={`${testID}-subtotal`} />
+            <FilaMonto etiqueta="Subtotal (IVA incl.)" valor={formatearMontoCLP(d.subtotal)} p={p} testID={`${testID}-subtotal`} />
           ) : null}
           {d.descuentoClp > 0 && d.descuentoEtiqueta ? (
             <FilaMonto

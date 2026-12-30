@@ -34,6 +34,7 @@ export type DudaCotizador = {
   id: string;
   texto?: string;
   confirmada?: boolean;
+  bloqueante?: boolean;
 };
 
 export type LineaDecision = {
