@@ -1,11 +1,12 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React from 'react';
 import { View, Text } from 'react-native';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 type Props = {
   children: React.ReactNode;

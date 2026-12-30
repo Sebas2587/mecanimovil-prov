@@ -26,7 +26,7 @@ import { navigateAfterLogin } from '@/utils/auth/navigateAfterLogin';
 import { COLORS, SPACING } from '@/app/design-system/tokens';
 import { hostScreenStyles } from '@/app/design-system/components';
 
-const LOGO = require('@/assets/images/Group 27logo_negro_mecanimovil.png');
+const LOGO = require('@/assets/images/logo_blanco_mecanimovil.png');
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -189,7 +189,7 @@ export default function LoginScreen() {
 
       {step === null ? (
         <View style={styles.loaderWrap}>
-          <ActivityIndicator size="large" color={COLORS.institutional.primary} />
+          <ActivityIndicator size="large" color="#A1A1A6" />
         </View>
       ) : (
         <LoginCanvaFlow
@@ -239,7 +239,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.flex}
@@ -259,7 +259,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.institutional.canvas,
+    backgroundColor: '#0A0A0B',
   },
   flex: {
     flex: 1,

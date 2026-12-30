@@ -1,3 +1,4 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -13,7 +14,7 @@ import { InstitutionalSectionHeader } from '@/app/design-system/components/Insti
 import { Card } from '@/app/design-system/components';
 import { COLORS } from '@/app/design-system/tokens';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 export default function RevisionScreen() {
   const { tipo } = useLocalSearchParams();
@@ -41,7 +42,7 @@ export default function RevisionScreen() {
         </Text>
       </View>
 
-      <Card elevated padding="host">
+      <Card elevated padding="host" style={{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }}>
         <InfoRow icon="time" color={I.primary} title="Tiempo de revisión">
           Nuestro equipo revisará tu solicitud en 24–48 horas hábiles.
         </InfoRow>
@@ -56,7 +57,7 @@ export default function RevisionScreen() {
         </InfoRow>
       </Card>
 
-      <Card elevated padding="host" style={styles.stepsPanel}>
+      <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.stepsPanel]}>
         <InstitutionalSectionHeader title="Próximos pasos" />
         <Step n={1}>Mantén tu correo activo para recibir notificaciones.</Step>
         <Step n={2}>
@@ -163,7 +164,7 @@ const styles = StyleSheet.create({
     marginRight: 10,
     marginTop: 1,
   },
-  stepBadgeText: { color: I.onPrimary, fontSize: 12, fontWeight: '700' },
+  stepBadgeText: { color: '#0A0A0B', fontSize: 12, fontWeight: '700' },
   stepText: { flex: 1, fontSize: 14, color: I.body, lineHeight: 20 },
   contactEmail: { color: I.primary, fontWeight: '600' },
 });

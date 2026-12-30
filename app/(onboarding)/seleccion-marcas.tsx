@@ -1,3 +1,4 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
@@ -19,13 +20,13 @@ import {
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS, BORDERS, SPACING, TYPOGRAPHY } from '@/app/design-system/tokens';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { buildOnboardingHref, mergeRouteParamsIntoDraft } from '@/utils/onboardingDraftParams';
 import { marcasIdsKeyFromParam, normalizeMarcasIds, readRouteParam } from '@/utils/extractApiList';
 import { showAlert } from '@/utils/platformAlert';
 import logger from '@/utils/logger';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 const MAX_MARCAS = 5;
 
 export default function SeleccionMarcasScreen() {

@@ -1,3 +1,4 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState } from 'react';
 import {
   View,
@@ -15,11 +16,11 @@ import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
 import { Card } from '@/app/design-system/components';
 import { institutionalStatusColors } from '@/app/design-system/styles/institutionalSemantic';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
-import { InstitutionalButton } from '@/app/design-system/components/InstitutionalButton';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
+import OnboardingPrimaryButton from '@/components/onboarding/OnboardingPrimaryButton';
 import logger from '@/utils/logger';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 interface EstadisticasDocumentos {
   totalSubidos: number;
@@ -170,7 +171,7 @@ export default function CuentaEnRevisionScreen() {
     const icono = obtenerEstadoIcono(estado);
     
     return (
-      <Card elevated padding="host" style={[styles.estadoCard, { borderLeftColor: color }]}>
+      <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.estadoCard, { borderLeftColor: color }]}>
         <View style={styles.estadoHeader}>
           <InstitutionalIcon name={icono as any} size={32} color={color}  strokeWidth={ICON_STROKE_WIDTH} />
           <View style={styles.estadoInfo}>
@@ -199,7 +200,7 @@ export default function CuentaEnRevisionScreen() {
     const nombre = estadoProveedor?.nombre || 'Tu negocio';
     
     return (
-      <Card elevated padding="host" style={styles.infoCard}>
+      <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.infoCard]}>
         <View style={styles.infoHeader}>
           <InstitutionalIcon 
             name={tipoProveedor === 'taller' ? 'business-outline' : 'person-outline'} 
@@ -239,7 +240,7 @@ export default function CuentaEnRevisionScreen() {
     const docColor = documentosEnProceso ? I.semanticUp : institutionalStatusColors('warning').icon;
 
     return (
-      <Card elevated padding="host" style={styles.documentosCard}>
+      <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.documentosCard]}>
         <View style={styles.documentosHeader}>
           <InstitutionalIcon 
             name="document-text-outline" 
@@ -264,15 +265,9 @@ export default function CuentaEnRevisionScreen() {
         </View>
         
         {!documentosEnProceso && (
-          <InstitutionalButton
+          <OnboardingPrimaryButton
             label="Subir Documentos"
             onPress={irASubirDocumentos}
-            variant="primary"
-            size="compact"
-            leading={
-              <InstitutionalIcon name="cloud-upload-outline" size={20} color={I.onPrimary} strokeWidth={ICON_STROKE_WIDTH} />
-            }
-            style={{ alignSelf: 'stretch' }}
           />
         )}
       </Card>
@@ -285,14 +280,9 @@ export default function CuentaEnRevisionScreen() {
     return (
       <View style={styles.accionesContainer}>
         {cuentaAprobada ? (
-          <InstitutionalButton
+          <OnboardingPrimaryButton
             label="Ir a la Aplicación"
             onPress={irAInicio}
-            variant="success"
-            leading={
-              <InstitutionalIcon name="home-outline" size={20} color={I.onPrimary} strokeWidth={ICON_STROKE_WIDTH} />
-            }
-            style={{ width: '100%' }}
           />
         ) : (
           <View style={styles.accionesDisponibles}>
@@ -338,7 +328,7 @@ export default function CuentaEnRevisionScreen() {
         {renderDocumentosStatus()}
         {renderAcciones()}
 
-        <Card elevated padding="host" style={styles.ayudaContainer}>
+        <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.ayudaContainer]}>
           <InstitutionalIcon name="help-circle-outline" size={24} color={I.mutedSoft} strokeWidth={ICON_STROKE_WIDTH} />
           <Text style={styles.ayudaTitulo}>¿Necesitas ayuda?</Text>
           <Text style={styles.ayudaTexto}>

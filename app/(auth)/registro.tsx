@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   SafeAreaView,
   KeyboardAvoidingView,
@@ -9,29 +8,23 @@ import {
   ScrollView,
   Image,
   StatusBar,
-  TouchableOpacity,
+  Pressable,
+  TextInput,
+  ActivityIndicator,
   TouchableWithoutFeedback,
   Keyboard,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft } from 'lucide-react-native';
+import { Check, ChevronLeft } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { showAlert } from '@/utils/platformAlert';
-import {
-  HostPaperSection,
-  InstitutionalButton,
-  hostScreenStyles,
-} from '@/app/design-system/components';
-import { InstitutionalField } from '@/components/forms/InstitutionalField';
-import LegalAcceptanceRow from '@/components/legal/LegalAcceptanceRow';
-import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
-import { COLORS, SPACING, TYPOGRAPHY, BORDERS } from '@/app/design-system/tokens';
+import LegalFooterLinks from '@/components/legal/LegalFooterLinks';
+import { FuenteMinimalContext, TextoMinimal } from '@/components/minimal/base';
+import { MINIMAL, MINIMAL_ESTADO, MINIMAL_FUENTE } from '@/components/minimal/tokens';
+import { useFuenteMinimal } from '@/components/minimal/fuente';
 
-const LOGO = require('@/assets/images/Group 27logo_negro_mecanimovil.png');
-const I = COLORS.institutional;
-const FF = TYPOGRAPHY.fontFamily;
-const TS = TYPOGRAPHY.styles;
+const LOGO = require('@/assets/images/logo_blanco_mecanimovil.png');
 
 const ERROR_MESSAGES: { [key: string]: string } = {
   'A user with that username already exists.':
@@ -215,242 +208,242 @@ export default function RegistroScreen() {
     router.replace('/(auth)/login');
   };
 
+  const inter = useFuenteMinimal();
+
+  const campo = (
+    label: string,
+    field: keyof typeof formData,
+    placeholder: string,
+    extra?: object,
+  ) => (
+    <View style={styles.campo}>
+      <TextoMinimal peso="medio" size={14} color={MINIMAL.secundario}>{label}</TextoMinimal>
+      <TextInput
+        value={formData[field]}
+        onChangeText={(v) => handleInputChange(field, v)}
+        placeholder={placeholder}
+        placeholderTextColor={MINIMAL.apagado}
+        selectionColor={MINIMAL.tinta}
+        editable={!isLoading}
+        accessibilityLabel={label}
+        style={[styles.input, inter ? { fontFamily: MINIMAL_FUENTE.regular } : null, sinContorno]}
+        {...extra}
+      />
+    </View>
+  );
+
   const scrollContent = (
     <ScrollView
-      style={hostScreenStyles.scroll}
+      style={styles.flex}
       contentContainerStyle={[
-        hostScreenStyles.scrollInner,
         styles.scrollInner,
         {
-          paddingTop: insets.top + SPACING.sm,
-          paddingBottom: insets.bottom + SPACING.md,
+          paddingTop: insets.top + 12,
+          paddingBottom: insets.bottom + 28,
           flexGrow: 1,
-          justifyContent: 'center',
         },
       ]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'web' ? undefined : 'on-drag'}
       showsVerticalScrollIndicator={false}
-      bounces={false}
     >
       <View style={styles.logoWrap}>
         <Image source={LOGO} style={styles.logo} resizeMode="contain" />
       </View>
 
-      <View style={styles.heading}>
-        <TouchableOpacity
-          onPress={goToLogin}
-          style={[styles.backRow, webCursor]}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Volver a iniciar sesión"
-        >
-          <ChevronLeft size={18} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.backText}>Volver</Text>
-        </TouchableOpacity>
-        <Text style={styles.h1}>Crear cuenta</Text>
-        <Text style={styles.subtitle}>
-          Únete como proveedor.{' '}
-          <Text style={styles.link} onPress={goToLogin}>
-            Inicia sesión
-          </Text>
-        </Text>
-      </View>
+      <Pressable
+        onPress={goToLogin}
+        style={styles.volver}
+        accessibilityRole="button"
+        accessibilityLabel="Volver a iniciar sesión"
+      >
+        <ChevronLeft size={22} color={MINIMAL.tinta} strokeWidth={1.8} />
+      </Pressable>
 
-      <HostPaperSection style={styles.paper}>
-        {errorMessage ? (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorBannerText}>{errorMessage}</Text>
-          </View>
-        ) : null}
+      <TextoMinimal peso="semi" size={32} style={styles.titulo} accessibilityRole="header">Crear cuenta</TextoMinimal>
+      <TextoMinimal size={16} color={MINIMAL.tenue} style={styles.bajada}>
+        Únete como proveedor.
+      </TextoMinimal>
 
-        <InstitutionalField
-          compact
-          label="Nombre completo"
-          value={formData.nombre}
-          onChangeText={(v) => handleInputChange('nombre', v)}
-          placeholder="Tu nombre"
-          autoCapitalize="words"
-          editable={!isLoading}
-        />
+      {errorMessage ? (
+        <View style={styles.error}>
+          <TextoMinimal size={15} color={MINIMAL_ESTADO.rechazada.texto}>{errorMessage}</TextoMinimal>
+        </View>
+      ) : null}
 
-        <View style={styles.fieldGap} />
+      {campo('Nombre completo', 'nombre', 'Tu nombre', { autoCapitalize: 'words' })}
+      {campo('Correo electrónico', 'correo', 'ejemplo@correo.com', {
+        autoCapitalize: 'none',
+        autoCorrect: false,
+        keyboardType: 'email-address',
+      })}
+      {campo('Contraseña', 'contrasena', 'Mínimo 8 caracteres', {
+        autoCapitalize: 'none',
+        autoCorrect: false,
+        secureTextEntry: true,
+        autoComplete: 'new-password',
+        textContentType: 'newPassword',
+      })}
+      {campo('Confirmar contraseña', 'confirmarContrasena', 'Repite tu contraseña', {
+        autoCapitalize: 'none',
+        autoCorrect: false,
+        secureTextEntry: true,
+        autoComplete: 'new-password',
+        textContentType: 'newPassword',
+      })}
 
-        <InstitutionalField
-          compact
-          label="Correo electrónico"
-          value={formData.correo}
-          onChangeText={(v) => handleInputChange('correo', v)}
-          placeholder="ejemplo@correo.com"
-          autoCapitalize="none"
-          editable={!isLoading}
-          textInputProps={{
-            autoCorrect: false,
-            keyboardType: 'email-address',
-          }}
-        />
-
-        <View style={styles.fieldGap} />
-
-        <InstitutionalField
-          compact
-          label="Contraseña"
-          value={formData.contrasena}
-          onChangeText={(v) => handleInputChange('contrasena', v)}
-          placeholder="Mínimo 8 caracteres"
-          autoCapitalize="none"
-          editable={!isLoading}
-          textInputProps={{
-            secureTextEntry: true,
-            autoCorrect: false,
-            autoComplete: 'new-password',
-            textContentType: 'newPassword',
-          }}
-        />
-
-        <View style={styles.fieldGap} />
-
-        <InstitutionalField
-          compact
-          label="Confirmar contraseña"
-          value={formData.confirmarContrasena}
-          onChangeText={(v) => handleInputChange('confirmarContrasena', v)}
-          placeholder="Repite tu contraseña"
-          autoCapitalize="none"
-          editable={!isLoading}
-          textInputProps={{
-            secureTextEntry: true,
-            autoCorrect: false,
-            autoComplete: 'new-password',
-            textContentType: 'newPassword',
-          }}
-        />
-
-        <View style={styles.termsGap} />
-
-        <LegalAcceptanceRow
-          checked={acceptTerms}
-          onToggle={() => {
+      <View style={styles.terminosFila}>
+        <Pressable
+          testID="legal-consent-checkbox"
+          onPress={() => {
             setAcceptTerms((v) => !v);
             if (termsError) setTermsError(undefined);
           }}
-          error={termsError}
-        />
+          accessibilityRole="checkbox"
+          accessibilityLabel="Acepto los términos de uso y la política de privacidad"
+          accessibilityState={{ checked: acceptTerms }}
+          style={styles.casillaToque}
+        >
+          <View style={[styles.casilla, acceptTerms && styles.casillaMarcada]}>
+            {acceptTerms ? <Check size={14} color={MINIMAL.sobreBlanco} strokeWidth={2.4} /> : null}
+          </View>
+        </Pressable>
+        <LegalFooterLinks variant="register" textStyle={styles.terminosTexto} linkStyle={styles.terminosEnlace} />
+      </View>
+      {termsError ? (
+        <TextoMinimal size={14} color={MINIMAL_ESTADO.rechazada.texto} style={styles.termsError}>{termsError}</TextoMinimal>
+      ) : null}
 
-        <View style={styles.ctaGap} />
+      <Pressable
+        onPress={handleRegister}
+        disabled={isLoading || !acceptTerms}
+        accessibilityRole="button"
+        accessibilityLabel="Crear cuenta"
+        accessibilityState={{ disabled: isLoading || !acceptTerms, busy: isLoading }}
+        style={({ pressed }) => [
+          styles.botonBlanco,
+          (isLoading || !acceptTerms) && styles.apagado,
+          pressed && styles.presionado,
+        ]}
+      >
+        {isLoading ? <ActivityIndicator color={MINIMAL.sobreBlanco} /> : null}
+        <TextoMinimal peso="semi" size={16} color={MINIMAL.sobreBlanco}>
+          {isLoading ? 'Creando cuenta…' : 'Crear cuenta'}
+        </TextoMinimal>
+      </Pressable>
 
-        <InstitutionalButton
-          label={isLoading ? 'Creando cuenta…' : 'Crear cuenta'}
-          variant="primary"
-          size="compact"
-          loading={isLoading}
-          disabled={isLoading || !acceptTerms}
-          onPress={handleRegister}
-        />
-      </HostPaperSection>
+      <Pressable onPress={goToLogin} style={styles.botonOscuro} accessibilityRole="button" accessibilityLabel="Inicia sesión">
+        <TextoMinimal peso="medio" size={16}>Inicia sesión</TextoMinimal>
+      </Pressable>
     </ScrollView>
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.flex}
-      >
-        {Platform.OS === 'web' ? (
-          scrollContent
-        ) : (
-          <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-            {scrollContent}
-          </TouchableWithoutFeedback>
-        )}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <FuenteMinimalContext.Provider value={inter}>
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.flex}
+        >
+          {Platform.OS === 'web' ? (
+            scrollContent
+          ) : (
+            <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+              {scrollContent}
+            </TouchableWithoutFeedback>
+          )}
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </FuenteMinimalContext.Provider>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: I.canvas,
-  },
-  flex: {
-    flex: 1,
-  },
+  container: { flex: 1, backgroundColor: MINIMAL.fondo },
+  flex: { flex: 1 },
   scrollInner: {
     maxWidth: 440,
     width: '100%',
     alignSelf: 'center',
+    paddingHorizontal: 22,
   },
-  logoWrap: {
+  logoWrap: { alignItems: 'center', marginBottom: 8 },
+  logo: { width: 148, height: 38 },
+  volver: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
-    marginBottom: SPACING.fixed.sm,
+    justifyContent: 'center',
+    backgroundColor: MINIMAL.tarjeta,
+    marginBottom: 16,
+    marginLeft: -6,
   },
-  logo: {
-    width: 132,
-    height: 34,
+  titulo: { lineHeight: 38, letterSpacing: -0.6 },
+  bajada: { marginTop: 10, lineHeight: 23, marginBottom: 24 },
+  campo: { gap: 8, marginBottom: 14 },
+  input: {
+    minHeight: 52,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: MINIMAL.tinta,
+    backgroundColor: MINIMAL.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.bordeChip,
   },
-  backRow: {
+  error: {
+    backgroundColor: MINIMAL_ESTADO.rechazada.fondo,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 16,
+  },
+  terminosFila: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 4, marginBottom: 8 },
+  casillaToque: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: -10,
+    marginTop: -10,
+  },
+  casilla: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  casillaMarcada: { backgroundColor: MINIMAL.blanco, borderColor: MINIMAL.blanco },
+  terminosTexto: { flex: 1, color: MINIMAL.tenue, fontSize: 14, lineHeight: 20 },
+  terminosEnlace: { color: MINIMAL.tinta, fontSize: 14 },
+  termsError: { marginBottom: 8 },
+  botonBlanco: {
+    minHeight: 52,
+    borderRadius: 26,
+    backgroundColor: MINIMAL.blanco,
+    alignItems: 'center',
+    justifyContent: 'center',
     flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  botonOscuro: {
+    minHeight: 52,
+    borderRadius: 26,
+    backgroundColor: MINIMAL.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.bordeChip,
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginBottom: SPACING.fixed.xxs,
-    gap: 2,
+    justifyContent: 'center',
+    marginTop: 12,
   },
-  backText: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontFamily: FF.sansMedium,
-    color: I.ink,
-  },
-  heading: {
-    marginBottom: SPACING.fixed.md,
-    gap: 2,
-  },
-  h1: {
-    fontSize: TS.h3.fontSize,
-    lineHeight: Math.round(TS.h3.fontSize * 1.15),
-    fontFamily: FF.sansSemiBold,
-    color: I.ink,
-    letterSpacing: TS.h3.letterSpacing ?? 0,
-  },
-  subtitle: {
-    fontSize: TS.caption.fontSize,
-    lineHeight: Math.round(TS.caption.fontSize * 1.35),
-    fontFamily: FF.sansRegular,
-    color: I.body,
-  },
-  link: {
-    color: I.primary,
-    fontFamily: FF.sansSemiBold,
-  },
-  paper: {
-    marginBottom: 0,
-    gap: 0,
-  },
-  fieldGap: {
-    height: SPACING.fixed.sm,
-  },
-  termsGap: {
-    height: SPACING.fixed.md,
-  },
-  ctaGap: {
-    height: SPACING.fixed.sm,
-  },
-  errorBanner: {
-    backgroundColor: I.surfaceStrong,
-    borderRadius: BORDERS.radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: I.semanticDown,
-    padding: SPACING.fixed.sm,
-    marginBottom: SPACING.fixed.sm,
-  },
-  errorBannerText: {
-    fontFamily: FF.sansRegular,
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    color: I.semanticDown,
-    lineHeight: 18,
-  },
+  apagado: { opacity: 0.45 },
+  presionado: { opacity: 0.75 },
 });
 
-const webCursor = Platform.OS === 'web' ? ({ cursor: 'pointer' } as const) : null;
+const sinContorno = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;

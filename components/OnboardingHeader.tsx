@@ -1,3 +1,4 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -5,7 +6,7 @@ import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS, SPACING, TYPOGRAPHY, BORDERS, withOpacity } from '@/app/design-system/tokens';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 const FF = TYPOGRAPHY.fontFamily;
 
 interface OnboardingHeaderProps {

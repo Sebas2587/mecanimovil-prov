@@ -1,3 +1,4 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
@@ -25,11 +26,11 @@ import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
 import { Card } from '@/app/design-system/components';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { showAlert, showAlertButtons, showConfirm } from '@/utils/platformAlert';
 import logger from '@/utils/logger';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 interface DocumentoInfo {
   nombre: string;
@@ -609,7 +610,7 @@ export default function SubirDocumentosScreen() {
     ).length;
 
     return (
-      <Card elevated padding="host" style={styles.progresoContainer}>
+      <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.progresoContainer]}>
         <Text style={styles.progresoTitulo}>Progreso de Documentación</Text>
         
         <View style={styles.progresoItem}>
@@ -743,7 +744,7 @@ export default function SubirDocumentosScreen() {
 
         {renderProgreso()}
 
-        <Card elevated padding="host" style={styles.seccionContainer}>
+        <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.seccionContainer]}>
           <View style={styles.seccionHeader}>
             <InstitutionalIcon name="alert-circle" size={24} color={I.semanticDown}  strokeWidth={ICON_STROKE_WIDTH} />
             <Text style={styles.seccionTitulo}>Documentos Obligatorios</Text>
@@ -754,7 +755,7 @@ export default function SubirDocumentosScreen() {
           {getDocumentosObligatorios().map(renderDocumento)}
         </Card>
 
-        <Card elevated padding="host" style={styles.seccionContainer}>
+        <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.seccionContainer]}>
           <View style={styles.seccionHeader}>
             <InstitutionalIcon name="information-circle" size={24} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
             <Text style={styles.seccionTitulo}>Documentos Opcionales</Text>
@@ -938,7 +939,7 @@ const styles = StyleSheet.create({
     backgroundColor: I.semanticDown,
   },
   subirButtonTexto: {
-    color: I.onPrimary,
+    color: '#0A0A0B',
     fontSize: 14,
     fontWeight: 'bold',
     marginLeft: 8,
@@ -953,7 +954,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   completarButtonTexto: {
-    color: I.onPrimary,
+    color: '#0A0A0B',
     fontSize: 16,
     fontWeight: 'bold',
   },

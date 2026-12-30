@@ -1,3 +1,4 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
@@ -20,9 +21,9 @@ import {
 } from '@/components/onboarding';
 import { COLORS } from '@/app/design-system/tokens';
 import { Card } from '@/app/design-system/components';
-import { onboardingInputPlaceholder, onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingInputPlaceholder, onboardingStyles } from '@/components/minimal/onboardingOscuro';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 import { authAPI } from '@/services/api';
 import {
   mergeRutCompactInput,
@@ -542,6 +543,7 @@ export default function InformacionBasicaScreen() {
         validated={direccionValidada}
         onChangeText={(value) => handleInputChange('direccion', value)}
         onValidatedChange={setDireccionValidada}
+        oscuro
       />
 
       {renderTelefonoInput()}
@@ -643,7 +645,7 @@ export default function InformacionBasicaScreen() {
         icon="business-outline"
       />
 
-      <Card elevated padding="host">
+      <Card elevated padding="host" style={{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }}>
         <OnboardingNotice>
           {soloDomicilio
             ? 'Los campos con * son obligatorios. La dirección es opcional porque atiendes solo a domicilio.'

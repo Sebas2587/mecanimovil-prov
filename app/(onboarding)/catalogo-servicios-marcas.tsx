@@ -1,3 +1,4 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
@@ -18,7 +19,7 @@ import {
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { showAlert, showConfirm } from '@/utils/platformAlert';
 import { catalogoStep } from '@/utils/onboardingNavigation';
 import {
@@ -36,7 +37,7 @@ import {
 } from '@/utils/extractApiList';
 import logger from '@/utils/logger';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 type ServicioCatalogo = {
   id: number;
@@ -434,7 +435,7 @@ export default function CatalogoServiciosMarcasScreen() {
                     <InstitutionalIcon
                       name={serviciosGenericos.every((s) => seleccionadosGenericos.has(s.id)) ? 'checkbox' : 'square-outline'}
                       size={16}
-                      color={serviciosGenericos.every((s) => seleccionadosGenericos.has(s.id)) ? I.onPrimary : I.body}
+                      color={serviciosGenericos.every((s) => seleccionadosGenericos.has(s.id)) ? '#0A0A0B' : I.body}
                       strokeWidth={ICON_STROKE_WIDTH}
                     />
                     <Text style={[
@@ -512,7 +513,7 @@ export default function CatalogoServiciosMarcasScreen() {
                         <InstitutionalIcon
                           name={todosSeleccionados ? 'checkbox' : algunoSeleccionado ? 'remove-circle-outline' : 'square-outline'}
                           size={16}
-                          color={todosSeleccionados ? I.onPrimary : algunoSeleccionado ? I.primary : I.muted}
+                          color={todosSeleccionados ? '#0A0A0B' : algunoSeleccionado ? I.primary : I.muted}
                          strokeWidth={ICON_STROKE_WIDTH} />
                         <Text
                           style={[
@@ -621,7 +622,7 @@ const styles = StyleSheet.create({
     borderColor: I.primary,
   },
   toggleTodoBtnText: { fontSize: 13, color: I.muted, fontWeight: '500' },
-  toggleTodoBtnTextActive: { color: I.onPrimary },
+  toggleTodoBtnTextActive: { color: '#0A0A0B' },
   sinServicios: { fontSize: 14, color: I.mutedSoft, fontStyle: 'italic' },
   servicioRow: {
     flexDirection: 'row',

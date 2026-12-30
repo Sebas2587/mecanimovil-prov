@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, SPACING, TYPOGRAPHY, BORDERS, SHADOWS } from '@/app/design-system/tokens';
-import { InstitutionalButton } from '@/app/design-system/components/InstitutionalButton';
 import {
   registerPlatformAlertHost,
   type PlatformAlertRequest,
@@ -123,13 +122,14 @@ export function PlatformAlertHost() {
             ]}
           >
             {isConfirm && !isButtons ? (
-              <InstitutionalButton
-                label={request.kind === 'confirm' ? (request.cancelText ?? 'Cancelar') : 'Cancelar'}
-                variant="outline"
-                size="compact"
-                style={stackActions ? styles.btnStack : styles.btnRow}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={request.kind === 'confirm' ? (request.cancelText ?? 'Cancelar') : 'Cancelar'}
+                style={[styles.alertaBtn, styles.alertaSec, stackActions ? styles.btnStack : styles.btnRow]}
                 onPress={() => close(false)}
-              />
+              >
+                <Text style={styles.alertaSecTexto}>{request.kind === 'confirm' ? (request.cancelText ?? 'Cancelar') : 'Cancelar'}</Text>
+              </Pressable>
             ) : null}
             {buttons.map((btn, index) => {
               const isCancel = btn.style === 'cancel';
@@ -143,14 +143,16 @@ export function PlatformAlertHost() {
                     ? 'primary'
                     : 'secondary';
               return (
-                <InstitutionalButton
+                <Pressable
                   key={`${btn.text}-${index}`}
                   testID={isPrimary ? 'platform-alert-primary' : undefined}
-                  label={btn.text}
-                  variant={variant}
-                  size="compact"
-                  autoFocus={isPrimary}
-                  style={stackActions ? styles.btnStack : styles.btnRow}
+                  accessibilityRole="button"
+                  accessibilityLabel={btn.text}
+                  style={[
+                    styles.alertaBtn,
+                    isPrimary ? styles.alertaPri : styles.alertaSec,
+                    stackActions ? styles.btnStack : styles.btnRow,
+                  ]}
                   onPress={() => {
                     if (request.kind === 'buttons') {
                       queueRef.current = dequeueAlert(queueRef.current);
@@ -160,7 +162,9 @@ export function PlatformAlertHost() {
                       close(true);
                     }
                   }}
-                />
+                >
+                  <Text style={isPrimary ? styles.alertaPriTexto : isDestructive ? styles.alertaPeligro : styles.alertaSecTexto}>{btn.text}</Text>
+                </Pressable>
               );
             })}
           </View>
@@ -171,6 +175,13 @@ export function PlatformAlertHost() {
 }
 
 const styles = StyleSheet.create({
+  alertaBtn: { minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  alertaPri: { backgroundColor: '#F5F5F7' },
+  alertaSec: { backgroundColor: '#1F1F23' },
+  alertaPriTexto: { color: '#0A0A0B', fontSize: 16, fontWeight: '600' },
+  alertaSecTexto: { color: '#F5F5F7', fontSize: 16, fontWeight: '500' },
+  alertaPeligro: { color: '#E58A8A', fontSize: 16, fontWeight: '500' },
+
   backdrop: {
     flex: 1,
     backgroundColor: COLORS.background.overlay,
@@ -181,23 +192,23 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 420,
-    backgroundColor: COLORS.background.paper,
+    backgroundColor: '#141416',
     borderRadius: BORDERS.radius.modal.xl,
     borderWidth: BORDERS.width.thin,
-    borderColor: I.hairline,
+    borderColor: 'rgba(255,255,255,0.09)',
     padding: SPACING.fixed.lg,
     ...SHADOWS.sm,
   },
   title: {
     fontSize: TYPOGRAPHY.fontSize.lg,
     fontFamily: FF.sansSemiBold,
-    color: I.ink,
+    color: '#F5F5F7',
     marginBottom: SPACING.fixed.sm,
   },
   message: {
     fontSize: TYPOGRAPHY.fontSize.base,
     fontFamily: FF.sansRegular,
-    color: I.body,
+    color: '#C7C7CC',
     lineHeight: Math.round(TYPOGRAPHY.fontSize.base * TYPOGRAPHY.lineHeight.normal),
   },
   messageScroll: {

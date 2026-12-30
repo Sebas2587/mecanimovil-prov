@@ -1,3 +1,4 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   View,
@@ -20,7 +21,7 @@ import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
 import { Card } from '@/app/design-system/components';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { showAlert, showAlertButtons } from '@/utils/platformAlert';
 import { appendOnboardingParams, finalizarBasicoStep } from '@/utils/onboardingNavigation';
 import {
@@ -30,7 +31,7 @@ import {
 } from '@/utils/onboardingDraftParams';
 import logger from '@/utils/logger';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 export default function FinalizarBasicoScreen() {
   const rawParams = useLocalSearchParams();
@@ -496,7 +497,7 @@ export default function FinalizarBasicoScreen() {
         />
 
         <View style={styles.resumenContainer}>
-          <Card elevated padding="host" style={styles.seccionResumen}>
+          <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.seccionResumen]}>
             <View style={styles.seccionHeader}>
               <InstitutionalIcon 
                 name={datosCompletos.tipo === 'taller' ? 'business' : 'person'} 
@@ -552,7 +553,7 @@ export default function FinalizarBasicoScreen() {
             )}
           </Card>
 
-          <Card elevated padding="host" style={styles.seccionResumen}>
+          <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.seccionResumen]}>
             <View style={styles.seccionHeader}>
               <InstitutionalIcon name="construct" size={24} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
               <Text style={styles.seccionTitulo}>Servicios del catálogo</Text>
@@ -578,7 +579,7 @@ export default function FinalizarBasicoScreen() {
             )}
           </Card>
 
-          <Card elevated padding="host" style={styles.seccionResumen}>
+          <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.seccionResumen]}>
             <View style={styles.seccionHeader}>
               <InstitutionalIcon name="car" size={24} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
               <Text style={styles.seccionTitulo}>Cobertura de Marcas</Text>
@@ -595,7 +596,7 @@ export default function FinalizarBasicoScreen() {
             )}
           </Card>
 
-          <Card elevated padding="host" style={styles.seccionResumen}>
+          <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.seccionResumen]}>
             <View style={styles.seccionHeader}>
               <InstitutionalIcon name="build" size={24} color={I.semanticUp} strokeWidth={ICON_STROKE_WIDTH} />
               <Text style={styles.seccionTitulo}>Especialidades</Text>

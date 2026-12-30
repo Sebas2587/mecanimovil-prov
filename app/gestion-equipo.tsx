@@ -16,7 +16,8 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Header from '@/components/Header';
+import { ChevronLeft } from 'lucide-react-native';
+import { StatusBar } from 'expo-status-bar';
 import { COLORS, SPACING, TYPOGRAPHY, BORDERS, withOpacity } from '@/app/design-system/tokens';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import {
@@ -44,13 +45,13 @@ type TabEquipo = 'equipo' | 'rendimiento';
 
 const INST = COLORS.institutional;
 const I = {
-  primary: INST.primary,
-  white: INST.onPrimary,
-  text: INST.ink,
-  muted: INST.muted,
-  background: INST.canvas,
-  danger: INST.semanticDown,
-  paper: COLORS.background.paper,
+  primary: '#F5F5F7',
+  white: '#F5F5F7',
+  text: '#F5F5F7',
+  muted: '#A1A1A6',
+  background: '#0A0A0B',
+  danger: '#E58A8A',
+  paper: '#141416',
 };
 const FF = {
   regular: TYPOGRAPHY.fontFamily.regular,
@@ -319,7 +320,7 @@ export default function GestionEquipoScreen() {
   };
 
   const renderMecanico = (m: MiembroTaller) => (
-    <Card key={m.id} elevated padding="host" style={[styles.memberCard, !m.activo && styles.cardInactiva]}>
+    <Card key={m.id} elevated padding="host" style={[styles.memberCard, styles.cardOscura, !m.activo && styles.cardInactiva]}>
       <View style={styles.cardHeader}>
         <View style={styles.cardHeaderLeft}>
           {m.foto_url ? (
@@ -373,7 +374,14 @@ export default function GestionEquipoScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <Stack.Screen options={{ headerShown: false }} />
-      <Header title="Gestión de Equipo" showBack onBackPress={() => navigateBack('/(tabs)')} />
+      <StatusBar style="light" />
+      <View style={styles.barra}>
+        <TouchableOpacity onPress={() => navigateBack('/(tabs)')} accessibilityRole="button" accessibilityLabel="Volver" style={styles.volver}>
+          <ChevronLeft size={22} color="#F5F5F7" strokeWidth={1.8} />
+        </TouchableOpacity>
+        <Text style={styles.barraTitulo}>Equipo del taller</Text>
+        <View style={styles.volver} />
+      </View>
 
       <View style={[hostScreenStyles.gutterX, styles.tabsWrap]}>
         <InstitutionalScreenTabs<TabEquipo>
@@ -403,7 +411,7 @@ export default function GestionEquipoScreen() {
             <>
               <HostSectionKicker label="Supervisor" />
               {supervisor ? (
-                <Card elevated padding="host" style={styles.memberCard}>
+                <Card elevated padding="host" style={[styles.memberCard, styles.cardOscura]}>
                   <View style={styles.cardHeader}>
                     <View style={styles.cardHeaderLeft}>
                       <InstitutionalIcon name="shield-checkmark" size={22} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
@@ -446,13 +454,9 @@ export default function GestionEquipoScreen() {
           <View style={styles.sectionHeaderRow}>
             <HostSectionKicker label={`Mecánicos (${mecanicos.length})`} style={styles.sectionKickerFlush} />
             {(!esSupervisor || puede('mecanicos')) && (
-              <InstitutionalButton
-                label="Agregar"
-                variant="primary"
-                size="compact"
-                onPress={abrirCrearMecanico}
-                leading={<InstitutionalIcon name="add" size={18} color={I.white} strokeWidth={ICON_STROKE_WIDTH} />}
-              />
+              <TouchableOpacity style={styles.agregar} onPress={abrirCrearMecanico} accessibilityRole="button" accessibilityLabel="Agregar">
+                <Text style={styles.agregarTexto}>Agregar</Text>
+              </TouchableOpacity>
             )}
           </View>
 
@@ -674,22 +678,23 @@ export default function GestionEquipoScreen() {
             </ScrollView>
 
             <View style={styles.modalActions}>
-              <InstitutionalButton
-                label="Cancelar"
-                variant="outline"
+              <TouchableOpacity
                 onPress={() => setModalVisible(false)}
                 disabled={saving}
-                style={styles.modalBtn}
-              />
-              <InstitutionalButton
-                label="Guardar"
-                variant="primary"
+                accessibilityRole="button"
+                style={[styles.modalBtn, styles.modalCancelar]}
+              >
+                <Text style={styles.modalCancelarTexto}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
                 onPress={guardar}
                 disabled={saving || !form.nombre.trim()}
-                loading={saving}
+                accessibilityRole="button"
                 testID="equipo-guardar-cta"
-                style={styles.modalBtn}
-              />
+                style={[styles.modalBtn, styles.modalGuardar, (saving || !form.nombre.trim()) && { opacity: 0.45 }]}
+              >
+                <Text style={styles.modalGuardarTexto}>{saving ? 'Guardando…' : 'Guardar'}</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>
@@ -699,7 +704,10 @@ export default function GestionEquipoScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background.default },
+  safe: { flex: 1, backgroundColor: '#0A0A0B' },
+  barra: { minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  volver: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#141416' },
+  barraTitulo: { color: '#F5F5F7', fontSize: 17, fontFamily: FF.semibold },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   tabsWrap: {
     paddingTop: SPACING.sm,
@@ -739,6 +747,7 @@ const styles = StyleSheet.create({
   memberCard: {
     marginBottom: SPACING.sm,
   },
+  cardOscura: { backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' },
   cardInactiva: { opacity: 0.6 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardHeaderLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
@@ -786,6 +795,8 @@ const styles = StyleSheet.create({
   cardSubtitle: { fontFamily: FF.regular, fontSize: 12, color: I.muted, marginTop: 2 },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: SPACING.sm },
   chip: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
     borderRadius: BORDERS.radius.full,
@@ -796,7 +807,7 @@ const styles = StyleSheet.create({
   },
   chipSelected: { backgroundColor: I.primary, borderColor: I.primary },
   chipText: { color: I.primary, fontFamily: FF.regular, fontSize: 13 },
-  chipTextSelected: { color: I.white, fontFamily: FF.semibold },
+  chipTextSelected: { color: '#0A0A0B', fontFamily: FF.semibold },
   chipReadonly: {
     paddingHorizontal: SPACING.md,
     paddingVertical: 4,
@@ -821,8 +832,8 @@ const styles = StyleSheet.create({
   },
   permLabel: { fontFamily: FF.semibold, fontSize: 14, color: I.text },
   permDesc: { fontFamily: FF.regular, fontSize: 12, color: I.muted, marginTop: 2 },
-  actionBtn: { flexDirection: 'row', alignItems: 'center', marginRight: SPACING.lg },
-  actionBtnText: { color: COLORS.primary[700], fontFamily: FF.semibold, marginLeft: 4, fontSize: 13 },
+  actionBtn: { flexDirection: 'row', alignItems: 'center', marginRight: SPACING.lg, minHeight: 44 },
+  actionBtnText: { color: '#F5F5F7', fontFamily: FF.semibold, marginLeft: 4, fontSize: 13 },
   emptyText: { color: I.muted, fontFamily: FF.regular, fontSize: 14, paddingVertical: SPACING.md },
   modalOverlay: {
     flex: 1,
@@ -833,7 +844,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.4)',
   },
   modalCard: {
-    backgroundColor: I.white,
+    backgroundColor: '#141416',
     borderTopLeftRadius: BORDERS.radius.lg,
     borderTopRightRadius: BORDERS.radius.lg,
     padding: SPACING.lg,
@@ -843,15 +854,24 @@ const styles = StyleSheet.create({
   label: { fontFamily: FF.semibold, fontSize: 13, color: I.text, marginTop: SPACING.md, marginBottom: SPACING.xs },
   input: {
     borderWidth: 1,
-    borderColor: withOpacity(I.text, 0.15),
-    borderRadius: BORDERS.radius.md,
+    borderColor: 'rgba(255,255,255,0.09)',
+    borderRadius: 16,
     paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
+    paddingVertical: 12,
+    minHeight: 52,
+    fontSize: 16,
     fontFamily: FF.regular,
     color: I.text,
+    backgroundColor: '#1F1F23',
   },
+  agregar: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: '#F5F5F7', alignItems: 'center', justifyContent: 'center', marginTop: SPACING.md },
+  agregarTexto: { color: '#0A0A0B', fontSize: 15, fontFamily: FF.semibold },
   modalActions: { flexDirection: 'row', marginTop: SPACING.lg, gap: SPACING.sm },
-  modalBtn: { flex: 1, paddingVertical: SPACING.md, borderRadius: BORDERS.radius.md, alignItems: 'center' },
+  modalBtn: { flex: 1, minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  modalCancelar: { backgroundColor: '#1F1F23' },
+  modalCancelarTexto: { color: '#F5F5F7', fontSize: 16, fontFamily: FF.semibold },
+  modalGuardar: { backgroundColor: '#F5F5F7' },
+  modalGuardarTexto: { color: '#0A0A0B', fontSize: 16, fontFamily: FF.semibold },
   modalBtnGhost: { marginRight: SPACING.sm, backgroundColor: withOpacity(I.text, 0.06) },
   modalBtnGhostText: { color: I.text, fontFamily: FF.semibold },
   modalBtnPrimary: { backgroundColor: I.primary },
