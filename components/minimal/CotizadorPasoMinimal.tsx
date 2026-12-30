@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -27,6 +27,7 @@ import {
   ChevronRight,
   ChevronUp,
   Ellipsis,
+  ExternalLink,
   Mic,
   Plus,
   Search,
@@ -59,6 +60,7 @@ import cotizacionCanalService, {
   patchPrecioEscritoPorTaller,
   resolverManoObraLineas,
   type CotizacionCanal,
+  type PlanPedidoPrevio,
   type ProgresoBusquedaWeb,
   type RepuestoCotizacion,
 } from '@/services/cotizacionCanalService';
@@ -96,46 +98,29 @@ import {
 } from '@/utils/margenRepuestos';
 import { totalesDesdeLineas } from '@/utils/totalesCotizacion';
 import { DesgloseCotizacionMinimal, SeccionDesplegableMinimal } from '@/components/minimal/DesgloseCotizacionMinimal';
+import { CotizadorSkeletonMinimal } from '@/components/minimal/CotizadorSkeletonMinimal';
+import {
+  crearReconocimientoSpeech,
+  detectarModoDictadoWeb,
+  elegirMimeAudioGrabacion,
+  MENSAJE_DICTADO_NO_SOPORTADO,
+  mensajeErrorMicrofono,
+  soportaMediaRecorderWeb,
+  type SpeechRecognitionLike,
+} from '@/utils/dictadoVoz';
 import { desglosePrecioCotizacion } from '@/utils/desgloseCotizacionMinimal';
 import { alertasValidacionVisibles } from '@/utils/validacionCotizacion';
 import { haptics } from '@/utils/haptics';
 import { showAlert } from '@/utils/platformAlert';
 
-type SpeechChunk = { isFinal?: boolean; 0?: { transcript?: string } };
-type SpeechResult = { results: ArrayLike<SpeechChunk> };
-type SpeechRecognitionLike = {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  onresult: ((event: SpeechResult) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-};
-
-function crearReconocimientoVoz(): SpeechRecognitionLike | null {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
-  const w = window as Window & {
-    SpeechRecognition?: new () => SpeechRecognitionLike;
-    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-  };
-  const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-  if (!Ctor) return null;
-  const rec = new Ctor();
-  rec.lang = 'es-CL';
-  rec.interimResults = true;
-  rec.continuous = false;
-  return rec;
-}
-
-function soportaDictadoWeb(): boolean {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
-  const w = window as Window & {
-    SpeechRecognition?: unknown;
-    webkitSpeechRecognition?: unknown;
-  };
-  return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
+function abrirEnlaceVerificable(url: string) {
+  const limpio = url.trim();
+  if (!limpio) return;
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.open(limpio, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  void Linking.openURL(limpio);
 }
 
 function tonoDesdeEstadoVista(cot: CotizacionCanal): TonoEstadoMinimal {
@@ -237,6 +222,10 @@ export type CotizadorPasoMinimalProps = {
   onCrearEnBlanco: () => void;
   onCancelarBusqueda: () => void;
   onCotizacionChange: (next: CotizacionCanal) => void;
+  onGuardarClienteYModalidad?: (overrides?: {
+    modalidad?: 'taller' | 'domicilio';
+    direccion?: string;
+  }) => Promise<CotizacionCanal | null>;
   onPedirEnviar: (tipo?: 'estimacion' | 'cotizacion') => void;
   onCompartirLink: (url: string, cot?: CotizacionCanal | null) => void;
   onDescartarBorrador: () => void;
@@ -305,6 +294,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
     onCrearEnBlanco,
     onCancelarBusqueda,
     onCotizacionChange,
+    onGuardarClienteYModalidad,
     onPedirEnviar,
     onCompartirLink,
     onDescartarBorrador,
@@ -323,8 +313,17 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
 
   const [pedidoTexto, setPedidoTexto] = useState(() => descripcion || servicioNombre);
   const [escuchando, setEscuchando] = useState(false);
+  const [transcribiendo, setTranscribiendo] = useState(false);
+  const [errorDictado, setErrorDictado] = useState<string | null>(null);
+  const [planPrevio, setPlanPrevio] = useState<PlanPedidoPrevio | null>(null);
+  const [cargandoPlan, setCargandoPlan] = useState(false);
+  const [guardandoDatos, setGuardandoDatos] = useState(false);
   const reconocimientoRef = useRef<SpeechRecognitionLike | null>(null);
-  const dictadoDisponible = useMemo(() => soportaDictadoWeb(), []);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const modoDictado = useMemo(() => detectarModoDictadoWeb(), []);
+  const dictadoDisponible = modoDictado !== 'none';
 
   const [contactosSheet, setContactosSheet] = useState(false);
   const [accionesSheet, setAccionesSheet] = useState(false);
@@ -336,7 +335,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   const [accionBusy, setAccionBusy] = useState(false);
   const [edicion, setEdicion] = useState<EdicionItem>(null);
   const [datosSheet, setDatosSheet] = useState(false);
-  const [accionDatos, setAccionDatos] = useState<'generar' | 'blanco'>('generar');
+  const [accionDatos, setAccionDatos] = useState<'enviar' | 'guardar'>('enviar');
   const [menuPedido, setMenuPedido] = useState(false);
 
   const { data: inbox = [] } = useChatInboxQuery(visible && !cotizacion);
@@ -349,9 +348,58 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
       } catch {
         // noop
       }
+      try {
+        recorderRef.current?.stop();
+      } catch {
+        // noop
+      }
+      streamRef.current?.getTracks().forEach((t) => t.stop());
       reconocimientoRef.current = null;
+      recorderRef.current = null;
+      streamRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (cotizacion || faseIa !== 'idle') return;
+    const limpio = pedidoTexto.trim();
+    if (limpio.length < 4) {
+      setPlanPrevio(null);
+      setCargandoPlan(false);
+      return;
+    }
+    let cancelado = false;
+    const timer = setTimeout(() => {
+      if (typeof cotizacionCanalService.interpretarPedido !== 'function') return;
+      setCargandoPlan(true);
+      const { servicioNombre: serv, descripcion: desc } = dividirPedidoCotizador(limpio);
+      void cotizacionCanalService
+        .interpretarPedido({
+          servicio_nombre: serv,
+          descripcion_problema: desc,
+          vehiculo: {
+            marca: vehiculo.marca.trim(),
+            modelo: vehiculo.modelo.trim(),
+            patente: vehiculo.patente.trim().toUpperCase(),
+            anio: vehiculo.anio.trim() ? parseInt(vehiculo.anio.trim(), 10) : undefined,
+            cilindraje: vehiculo.cilindraje.trim(),
+          },
+        })
+        .then((plan) => {
+          if (!cancelado) setPlanPrevio(plan);
+        })
+        .catch(() => {
+          // No bloquea escribir ni cotizar si falla la vista previa
+        })
+        .finally(() => {
+          if (!cancelado) setCargandoPlan(false);
+        });
+    }, 350);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+  }, [cotizacion, faseIa, pedidoTexto, vehiculo]);
 
   const actualizarPedido = useCallback(
     (texto: string) => {
@@ -362,13 +410,91 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
     [onPedidoChange],
   );
 
+  const iniciarGrabacionAudio = useCallback(async () => {
+    if (!soportaMediaRecorderWeb()) {
+      setErrorDictado(MENSAJE_DICTADO_NO_SOPORTADO);
+      return;
+    }
+    setErrorDictado(null);
+    const base = pedidoTexto.trim();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const mimeType = elegirMimeAudioGrabacion();
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+        setEscuchando(false);
+        const blob = new Blob(audioChunksRef.current, { type: mimeType || 'audio/webm' });
+        audioChunksRef.current = [];
+        if (blob.size < 100) {
+          setErrorDictado('No se grabó audio. Habla unos segundos antes de detener.');
+          return;
+        }
+        setTranscribiendo(true);
+        void cotizacionCanalService
+          .transcribirAudio(blob, mimeType || 'audio/webm')
+          .then((res) => {
+            const txt = (res?.texto || '').trim();
+            if (!res?.disponible || !txt) {
+              setErrorDictado(res?.error || 'No se pudo transcribir el audio. Intenta de nuevo.');
+              return;
+            }
+            const combinado = base ? `${base} ${txt}` : txt;
+            actualizarPedido(combinado);
+          })
+          .catch(() => {
+            setErrorDictado('No se pudo transcribir el audio en este momento.');
+          })
+          .finally(() => {
+            setTranscribiendo(false);
+          });
+      };
+      recorderRef.current = recorder;
+      setEscuchando(true);
+      haptics.ligero();
+      recorder.start();
+    } catch (err) {
+      setEscuchando(false);
+      setErrorDictado(mensajeErrorMicrofono(err));
+    }
+  }, [actualizarPedido, pedidoTexto]);
+
   const toggleDictado = useCallback(() => {
+    setErrorDictado(null);
+    if (recorderRef.current) {
+      try {
+        recorderRef.current.stop();
+      } catch {
+        setEscuchando(false);
+        recorderRef.current = null;
+      }
+      return;
+    }
     if (reconocimientoRef.current) {
       reconocimientoRef.current.stop();
       return;
     }
-    const rec = crearReconocimientoVoz();
-    if (!rec) return;
+    const modo = detectarModoDictadoWeb();
+    if (modo === 'none') {
+      setErrorDictado(MENSAJE_DICTADO_NO_SOPORTADO);
+      return;
+    }
+    if (modo === 'media_recorder') {
+      void iniciarGrabacionAudio();
+      return;
+    }
+    const rec = crearReconocimientoSpeech();
+    if (!rec) {
+      void iniciarGrabacionAudio();
+      return;
+    }
     const base = pedidoTexto.trim();
     reconocimientoRef.current = rec;
     setEscuchando(true);
@@ -387,9 +513,14 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
       const combinado = base ? `${base} ${transcrito}` : transcrito;
       actualizarPedido(combinado);
     };
-    rec.onerror = () => {
+    rec.onerror = (ev) => {
       setEscuchando(false);
       reconocimientoRef.current = null;
+      if (ev?.error === 'service-not-allowed' && soportaMediaRecorderWeb()) {
+        void iniciarGrabacionAudio();
+        return;
+      }
+      setErrorDictado(mensajeErrorMicrofono(ev));
     };
     rec.onend = () => {
       setEscuchando(false);
@@ -397,11 +528,12 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
     };
     try {
       rec.start();
-    } catch {
+    } catch (err) {
       setEscuchando(false);
       reconocimientoRef.current = null;
+      setErrorDictado(mensajeErrorMicrofono(err));
     }
-  }, [actualizarPedido, pedidoTexto]);
+  }, [actualizarPedido, iniciarGrabacionAudio, pedidoTexto]);
 
   const dudasPendientes = useMemo(() => dudasPendientesCotizacion(cotizacion), [cotizacion]);
   const specsPendientes = useMemo(
@@ -723,27 +855,47 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
     direccionValidada,
   ]);
 
-  const pedirDatosOEjecutar = useCallback(
+  const ejecutarPedido = useCallback(
     (accion: 'generar' | 'blanco') => {
       Keyboard.dismiss();
       if (accion === 'generar' && !pedidoTexto.trim()) return;
-      if (faltanDatosCliente()) {
-        setAccionDatos(accion);
-        setDatosSheet(true);
-        return;
-      }
       if (accion === 'generar') onGenerarIa();
       else onCrearEnBlanco();
     },
-    [faltanDatosCliente, onCrearEnBlanco, onGenerarIa, pedidoTexto],
+    [onCrearEnBlanco, onGenerarIa, pedidoTexto],
   );
 
-  const confirmarDatos = useCallback(() => {
+  const clienteFaltanteParaEnviar = useMemo(() => {
+    if (cotizacion?.conversation || (cotizacion?.cliente_nombre || '').trim()) {
+      if (modalidad === 'domicilio' && !(cotizacion?.direccion_servicio || direccion).trim()) {
+        return 'Indica la dirección para servicio a domicilio.';
+      }
+      return null;
+    }
+    return faltanDatosCliente();
+  }, [cotizacion, direccion, faltanDatosCliente, modalidad]);
+
+  const abrirPasoCliente = useCallback((accion: 'enviar' | 'guardar') => {
+    setAccionDatos(accion);
+    setDatosSheet(true);
+  }, []);
+
+  const confirmarDatos = useCallback(async () => {
     if (faltanDatosCliente()) return;
-    setDatosSheet(false);
-    if (accionDatos === 'generar') onGenerarIa();
-    else onCrearEnBlanco();
-  }, [accionDatos, faltanDatosCliente, onCrearEnBlanco, onGenerarIa]);
+    setGuardandoDatos(true);
+    try {
+      if (onGuardarClienteYModalidad) {
+        const saved = await onGuardarClienteYModalidad();
+        if (!saved) return;
+      }
+      setDatosSheet(false);
+      if (accionDatos === 'enviar') {
+        onPedirEnviar('cotizacion');
+      }
+    } finally {
+      setGuardandoDatos(false);
+    }
+  }, [accionDatos, faltanDatosCliente, onGuardarClienteYModalidad, onPedirEnviar]);
 
   const vistaActual = !cotizacion
     ? (faseIa !== 'idle' ? 'generando' : 'pedido')
@@ -861,6 +1013,47 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                         </Pressable>
                       ))}
                     </View>
+                    {planPrevio && pedidoTexto.trim().length >= 4 ? (
+                      <View style={styles.planCard} testID="cotizador-minimal-plan-previo">
+                        <View style={styles.planHeader}>
+                          <TextoMinimal peso="medio" size={12} color={MINIMAL.apagado}>
+                            ESTO VOY A COTIZAR
+                          </TextoMinimal>
+                          {cargandoPlan ? (
+                            <TextoMinimal size={12} color={MINIMAL.apagado}>Actualizando…</TextoMinimal>
+                          ) : null}
+                        </View>
+                        <TextoMinimal peso="semi" size={16} color={MINIMAL.tinta}>
+                          {planPrevio.servicio_interpretado}
+                        </TextoMinimal>
+                        {planPrevio.mano_obra_prevista.length > 0 ? (
+                          <View style={styles.planFila}>
+                            <TextoMinimal size={12} color={MINIMAL.apagado}>Mano de obra</TextoMinimal>
+                            <TextoMinimal size={14} color={MINIMAL.secundario}>
+                              {planPrevio.mano_obra_prevista.join(' · ')}
+                            </TextoMinimal>
+                          </View>
+                        ) : null}
+                        {planPrevio.repuestos_a_buscar.length > 0 ? (
+                          <View style={styles.planFila}>
+                            <TextoMinimal size={12} color={MINIMAL.apagado}>Repuestos a buscar en tiendas</TextoMinimal>
+                            <TextoMinimal size={14} color={MINIMAL.secundario}>
+                              {planPrevio.repuestos_a_buscar.join(' · ')}
+                            </TextoMinimal>
+                          </View>
+                        ) : null}
+                        <TextoMinimal size={12} color={MINIMAL.apagado}>
+                          Puedes corregir el texto abajo antes de cotizar sin volver a empezar.
+                        </TextoMinimal>
+                      </View>
+                    ) : null}
+
+                    {errorDictado ? (
+                      <View style={styles.errorCard} testID="cotizador-minimal-dictado-error">
+                        <TextoMinimal size={14} color="#E2C27A">{errorDictado}</TextoMinimal>
+                      </View>
+                    ) : null}
+
                     {errorIa && !datosSheet ? (
                       <View style={styles.errorCard} testID="cotizador-minimal-error">
                         <TextoMinimal size={14} color="#E58A8A">{errorIa}</TextoMinimal>
@@ -870,30 +1063,14 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                 </AparicionMinimal>
               ) : null}
 
-              {/* ================= VISTA 2: GENERANDO ================= */}
+              {/* ================= VISTA 2: GENERANDO (SKELETON) ================= */}
               {vistaActual === 'generando' ? (
                 <AparicionMinimal key="vista-generando" reducir={reducir}>
-                  <View>
-                    {pedidoTexto.trim() ? (
-                      <View style={styles.burbujaPedido}>
-                        <TextoMinimal size={16} color={MINIMAL.tinta} style={styles.burbujaTexto}>
-                          {pedidoTexto.trim()}
-                        </TextoMinimal>
-                      </View>
-                    ) : null}
-                    <View
-                      style={styles.lineaGenerando}
-                      testID="cotizador-minimal-generando"
-                      accessibilityLiveRegion="polite"
-                    >
-                      <View style={styles.pulsoHalo}>
-                        <View style={styles.pulsoPunto} />
-                      </View>
-                      <TextoMinimal size={16} color={MINIMAL.tenue}>
-                        {textoEtapaGeneracion(faseIa, progresoIa)}
-                      </TextoMinimal>
-                    </View>
-                  </View>
+                  <CotizadorSkeletonMinimal
+                    pedidoTexto={pedidoTexto.trim()}
+                    etapaTexto={textoEtapaGeneracion(faseIa, progresoIa)}
+                    progreso={progresoIa}
+                  />
                 </AparicionMinimal>
               ) : null}
 
@@ -1022,6 +1199,22 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                     >
                       {cotizacion.servicio_nombre || 'Cotización'}
                     </TextoMinimal>
+
+                    {cotizacion.explicacion_cotizacion?.resumen ? (
+                      <View style={styles.explicacionCard} testID="cotizador-minimal-explicacion">
+                        <TextoMinimal peso="medio" size={12} color={MINIMAL.apagado}>
+                          POR QUÉ SE ARMÓ ASÍ
+                        </TextoMinimal>
+                        <TextoMinimal size={14} color={MINIMAL.secundario} style={styles.explicacionTxt}>
+                          {cotizacion.explicacion_cotizacion.resumen}
+                        </TextoMinimal>
+                        {cotizacion.explicacion_cotizacion.mano_obra_detalle ? (
+                          <TextoMinimal size={13} color={MINIMAL.apagado} testID="cotizador-minimal-mo-detalle">
+                            Mano de obra: {cotizacion.explicacion_cotizacion.mano_obra_detalle}
+                          </TextoMinimal>
+                        ) : null}
+                      </View>
+                    ) : null}
 
                     {dudasPendientes.length > 0 ? (
                       <Pressable
@@ -1357,15 +1550,37 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                                   {Math.max(1, redondearCLP(rep.cantidad) || 1) === 1
                                     ? '1 unidad'
                                     : `${Math.max(1, redondearCLP(rep.cantidad) || 1)} unidades`}
+                                  {rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml
+                                    ? ` · ${rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml}`
+                                    : ''}
                                 </TextoMinimal>
+                                {rep.url_producto ? (
+                                  <Pressable
+                                    onPress={() => abrirEnlaceVerificable(rep.url_producto || '')}
+                                    style={styles.enlaceTiendaRow}
+                                    accessibilityRole="link"
+                                    accessibilityLabel={`Ver precio en ${rep.casa_repuesto_nombre || rep.proveedor_nombre || 'tienda'}`}
+                                    testID={`cotizador-minimal-rep-link-${key}`}
+                                  >
+                                    <ExternalLink size={12} color={MINIMAL.secundario} />
+                                    <TextoMinimal size={12} color={MINIMAL.secundario}>
+                                      Ver enlace de tienda
+                                    </TextoMinimal>
+                                  </Pressable>
+                                ) : null}
+                                {(sub == null || sub <= 0) ? (
+                                  <TextoMinimal size={12} color="#E2C27A" style={styles.sinPrecioMotivo}>
+                                    {rep.motivo_sin_precio || 'No se encontró precio en tienda · toca para ingresar a mano'}
+                                  </TextoMinimal>
+                                ) : null}
                               </View>
                               <TextoMinimal
                                 peso="medio"
                                 size={16}
-                                color={sub == null ? '#E2C27A' : MINIMAL.tinta}
+                                color={sub == null || sub <= 0 ? '#E2C27A' : MINIMAL.tinta}
                                 style={styles.tabular}
                               >
-                                {sub == null ? 'Sin precio' : formatearMontoCLP(sub)}
+                                {sub == null || sub <= 0 ? 'Sin precio' : formatearMontoCLP(sub)}
                               </TextoMinimal>
                             </Pressable>
                           );
@@ -1428,10 +1643,12 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
             {vistaActual === 'pedido' ? (
               <View style={styles.composerDock}>
                 <View style={styles.composer}>
-                  {escuchando ? (
+                  {escuchando || transcribiendo ? (
                     <View style={styles.escuchandoRow}>
                       <View style={styles.pulsoPunto} />
-                      <TextoMinimal size={13} color={MINIMAL.tenue}>Escuchando…</TextoMinimal>
+                      <TextoMinimal size={13} color={MINIMAL.tenue}>
+                        {transcribiendo ? 'Transcribiendo audio…' : 'Escuchando…'}
+                      </TextoMinimal>
                     </View>
                   ) : null}
                   <TextInput
@@ -1446,32 +1663,43 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                     testID="cotizador-minimal-pedido-input"
                   />
                   <View style={styles.crow}>
-                    {dictadoDisponible ? (
-                      <Pressable
-                        onPress={toggleDictado}
-                        style={[styles.mic, escuchando && styles.micActivo]}
-                        accessibilityRole="button"
-                        accessibilityLabel={escuchando ? 'Detener dictado' : 'Dictar por voz'}
-                        testID="cotizador-minimal-dictar"
-                      >
-                        {escuchando ? (
-                          <Square size={16} color={MINIMAL.sobreBlanco} strokeWidth={2} />
-                        ) : (
-                          <Mic size={20} color={MINIMAL.tinta} strokeWidth={1.7} />
-                        )}
-                      </Pressable>
-                    ) : (
-                      <View style={styles.mic} />
-                    )}
-                    {dictadoDisponible ? (
-                      <TextoMinimal size={14} color="#9C9CA3" style={styles.miclbl}>
-                        {escuchando ? 'Detener' : 'Dictar'}
-                      </TextoMinimal>
-                    ) : null}
+                    <Pressable
+                      onPress={toggleDictado}
+                      disabled={transcribiendo}
+                      style={[
+                        styles.mic,
+                        escuchando && styles.micActivo,
+                        !dictadoDisponible && styles.micInactivo,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        !dictadoDisponible
+                          ? 'Dictado no disponible en este navegador'
+                          : escuchando
+                            ? 'Detener dictado'
+                            : 'Dictar por voz'
+                      }
+                      testID="cotizador-minimal-dictar"
+                    >
+                      {escuchando ? (
+                        <Square size={16} color={MINIMAL.sobreBlanco} strokeWidth={2} />
+                      ) : (
+                        <Mic size={20} color={dictadoDisponible ? MINIMAL.tinta : MINIMAL.apagado} strokeWidth={1.7} />
+                      )}
+                    </Pressable>
+                    <TextoMinimal size={14} color="#9C9CA3" style={styles.miclbl}>
+                      {transcribiendo
+                        ? 'Transcribiendo…'
+                        : escuchando
+                          ? 'Detener'
+                          : dictadoDisponible
+                            ? 'Dictar'
+                            : 'Sin micrófono'}
+                    </TextoMinimal>
                     <Pressable
                       onPress={() => {
                         haptics.medio();
-                        pedirDatosOEjecutar('generar');
+                        ejecutarPedido('generar');
                       }}
                       disabled={ocupado || !pedidoTexto.trim()}
                       style={[styles.gobtn, (ocupado || !pedidoTexto.trim()) && styles.btnDeshabilitado]}
@@ -1527,24 +1755,51 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                   </>
                 ) : puedeEnviar ? (
                   puedeEnviarFirme ? (
-                    <Pressable
-                      onPress={() => {
-                        haptics.medio();
-                        onPedirEnviar('cotizacion');
-                      }}
-                      disabled={ocupado || accionBusy}
-                      style={[
-                        styles.ctaBlanco,
-                        (ocupado || accionBusy) && styles.btnDeshabilitado,
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel="Enviar cotización"
-                      testID="cotizador-minimal-enviar"
-                    >
-                      <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
-                        {enviando ? 'Enviando…' : 'Enviar'}
-                      </TextoMinimal>
-                    </Pressable>
+                    <View style={styles.footerResultadoStack}>
+                      {cotizacion.cliente_nombre || cotizacion.conversation ? (
+                        <Pressable
+                          onPress={() => abrirPasoCliente('guardar')}
+                          style={styles.clienteResumenPill}
+                          accessibilityRole="button"
+                          accessibilityLabel="Cambiar cliente y modalidad"
+                          testID="cotizador-minimal-editar-cliente"
+                        >
+                          <UserRound size={15} color={MINIMAL.secundario} />
+                          <TextoMinimal size={13} color={MINIMAL.secundario} style={styles.flex} numberOfLines={1}>
+                            {(cotizacion.cliente_nombre || clienteNombre || 'Cliente de mensajes')} · {modalidad === 'domicilio' ? 'A domicilio' : 'En taller'}
+                          </TextoMinimal>
+                          <TextoMinimal size={13} color={MINIMAL.tinta} peso="medio">
+                            Cambiar
+                          </TextoMinimal>
+                        </Pressable>
+                      ) : null}
+                      <Pressable
+                        onPress={() => {
+                          haptics.medio();
+                          if (clienteFaltanteParaEnviar) {
+                            abrirPasoCliente('enviar');
+                            return;
+                          }
+                          onPedirEnviar('cotizacion');
+                        }}
+                        disabled={ocupado || accionBusy}
+                        style={[
+                          styles.ctaBlanco,
+                          (ocupado || accionBusy) && styles.btnDeshabilitado,
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={clienteFaltanteParaEnviar ? 'Continuar con cliente y modalidad' : 'Enviar cotización'}
+                        testID="cotizador-minimal-enviar"
+                      >
+                        <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
+                          {enviando
+                            ? 'Enviando…'
+                            : clienteFaltanteParaEnviar
+                              ? 'Elegir cliente y modalidad'
+                              : 'Enviar'}
+                        </TextoMinimal>
+                      </Pressable>
+                    </View>
                   ) : (
                     <Pressable
                       onPress={abrirSheetConfirmarPrecios}
@@ -1587,7 +1842,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
               <Pressable
                 onPress={() => {
                   setMenuPedido(false);
-                  pedirDatosOEjecutar('blanco');
+                  ejecutarPedido('blanco');
                 }}
                 style={styles.sheetItem}
                 accessibilityRole="button"
@@ -1608,7 +1863,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
             <View style={[styles.sheetCard, { paddingBottom: Math.max(insets.bottom, 20) }]}>
               <View style={styles.grab} />
               <View style={styles.sheetHeader}>
-                <TextoMinimal peso="semi" size={22} style={styles.sheetTitulo}>Datos del cliente</TextoMinimal>
+                <TextoMinimal peso="semi" size={22} style={styles.sheetTitulo}>Cliente y modalidad</TextoMinimal>
                 <BotonIconoMinimal onPress={() => setDatosSheet(false)} label="Cerrar">
                   <X size={18} color={MINIMAL.tinta} />
                 </BotonIconoMinimal>
@@ -1726,7 +1981,12 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                         </TextoMinimal>
                         <View style={styles.segmented}>
                           <Pressable
-                            onPress={() => onModalidadChange('taller')}
+                            onPress={() => {
+                              onModalidadChange('taller');
+                              if (cotizacion?.id && onGuardarClienteYModalidad) {
+                                void onGuardarClienteYModalidad({ modalidad: 'taller', direccion: '' });
+                              }
+                            }}
                             style={[
                               styles.segBtn,
                               modalidad === 'taller' && styles.segBtnOn,
@@ -1744,7 +2004,12 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                             </TextoMinimal>
                           </Pressable>
                           <Pressable
-                            onPress={() => onModalidadChange('domicilio')}
+                            onPress={() => {
+                              onModalidadChange('domicilio');
+                              if (cotizacion?.id && onGuardarClienteYModalidad) {
+                                void onGuardarClienteYModalidad({ modalidad: 'domicilio' });
+                              }
+                            }}
                             style={[
                               styles.segBtn,
                               modalidad === 'domicilio' && styles.segBtnOn,
@@ -1784,15 +2049,19 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                 ) : null}
               </ScrollView>
               <Pressable
-                onPress={confirmarDatos}
-                disabled={ocupado || Boolean(faltanDatosCliente())}
-                style={[styles.ctaBlanco, styles.sheetCta, (ocupado || Boolean(faltanDatosCliente())) && styles.btnDeshabilitado]}
+                onPress={() => void confirmarDatos()}
+                disabled={ocupado || guardandoDatos || Boolean(faltanDatosCliente())}
+                style={[styles.ctaBlanco, styles.sheetCta, (ocupado || guardandoDatos || Boolean(faltanDatosCliente())) && styles.btnDeshabilitado]}
                 accessibilityRole="button"
                 accessibilityLabel="Continuar"
                 testID="cotizador-minimal-datos-continuar"
               >
                 <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
-                  {accionDatos === 'blanco' ? 'Crear en blanco' : 'Cotizar servicios'}
+                  {guardandoDatos
+                    ? 'Guardando…'
+                    : accionDatos === 'enviar'
+                      ? 'Continuar y revisar envío'
+                      : 'Guardar cliente y modalidad'}
                 </TextoMinimal>
               </Pressable>
             </View>
@@ -2047,6 +2316,7 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: MINIMAL.fondo,
+    ...(Platform.OS === 'web' ? ({ minHeight: '100dvh' } as Record<string, string>) : {}),
   },
   flex: {
     flex: 1,
@@ -2255,7 +2525,66 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 10,
   },
+  planCard: {
+    marginTop: 16,
+    borderRadius: 18,
+    backgroundColor: MINIMAL.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
+    padding: 16,
+    gap: 10,
+  },
+  planHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  planFila: {
+    gap: 2,
+  },
+  explicacionCard: {
+    borderRadius: 18,
+    backgroundColor: MINIMAL.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
+    padding: 16,
+    gap: 8,
+    marginBottom: 14,
+  },
+  explicacionTxt: {
+    lineHeight: 20,
+  },
+  enlaceTiendaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 4,
+    alignSelf: 'flex-start',
+    paddingVertical: 4,
+  },
+  sinPrecioMotivo: {
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  micInactivo: {
+    opacity: 0.5,
+  },
+  footerResultadoStack: {
+    gap: 10,
+  },
+  clienteResumenPill: {
+    minHeight: 44,
+    borderRadius: 14,
+    backgroundColor: MINIMAL.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   errorCard: {
+    marginTop: 14,
     backgroundColor: MINIMAL.tarjeta,
     borderRadius: 16,
     borderWidth: 1,

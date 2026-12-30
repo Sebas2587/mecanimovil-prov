@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { BottomSheet } from '@/design-system/components/BottomSheet';
 import { TextoMinimal } from '@/components/minimal/base';
 import { DesgloseCotizacionMinimal } from '@/components/minimal/DesgloseCotizacionMinimal';
+import { BloqueSkeletonMinimal } from '@/components/minimal/CotizadorSkeletonMinimal';
 import { MINIMAL } from '@/components/minimal/tokens';
 import { resolverManoObraLineas, type VistaPreviaPublica } from '@/services/cotizacionCanalService';
 import type { FuenteDesglose } from '@/utils/desgloseCotizacionMinimal';
@@ -74,7 +75,7 @@ export function VistaPreviaCotizacionOscura({
 
       <ScrollView style={s.scroll} contentContainerStyle={s.scrollInner} showsVerticalScrollIndicator={false}>
         {loading ? (
-          <View style={s.centro}><ActivityIndicator color={MINIMAL.tinta} /></View>
+          <BloqueSkeletonMinimal lineas={4} etiqueta="Armando vista previa…" />
         ) : error ? (
           <TextoMinimal color={MINIMAL.tenue}>{error}</TextoMinimal>
         ) : doc && fuente ? (

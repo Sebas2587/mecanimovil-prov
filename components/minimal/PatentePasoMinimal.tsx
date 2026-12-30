@@ -29,6 +29,7 @@ import {
 } from '@/components/minimal/base';
 import { useFuenteMinimal } from '@/components/minimal/fuente';
 import { MINIMAL } from '@/components/minimal/tokens';
+import { BloqueSkeletonMinimal } from '@/components/minimal/CotizadorSkeletonMinimal';
 import { compactarPatente, consultarPatente } from '@/services/vehiculoService';
 import type { ConsultaPatenteResponse } from '@/services/vehiculoService';
 import type { VehiculoPatenteState } from '@/components/chats/VehiculoPatenteSection';
@@ -349,9 +350,8 @@ export function PatentePasoMinimal({
 
               {estado === 'buscando' ? (
                 <Aparicion key={'carga-' + compactaActual} reducir={reducir}>
-                  <View style={styles.estadoCarga} testID="patente-minimal-cargando" accessibilityLiveRegion="polite">
-                    <ActivityIndicator size="small" color={MINIMAL.tenue} />
-                    <TextoMinimal size={14} color={MINIMAL.tenue}>Consultando patente…</TextoMinimal>
+                  <View testID="patente-minimal-cargando" accessibilityLiveRegion="polite">
+                    <BloqueSkeletonMinimal lineas={2} etiqueta="Consultando patente…" />
                   </View>
                 </Aparicion>
               ) : null}
@@ -571,6 +571,7 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: MINIMAL.fondo,
+    ...(Platform.OS === 'web' ? ({ minHeight: '100dvh' } as Record<string, string>) : {}),
   },
   flex: {
     flex: 1,

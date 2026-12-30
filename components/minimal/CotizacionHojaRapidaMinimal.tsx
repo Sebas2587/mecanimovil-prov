@@ -30,6 +30,7 @@ import {
 import { DesgloseCotizacionMinimal } from '@/components/minimal/DesgloseCotizacionMinimal';
 import { useFuenteMinimal } from '@/components/minimal/fuente';
 import { MINIMAL } from '@/components/minimal/tokens';
+import { BloqueSkeletonMinimal } from '@/components/minimal/CotizadorSkeletonMinimal';
 import { useVerMontos } from '@/hooks/useVerMontos';
 import type { CotizacionCanal } from '@/services/cotizacionCanalService';
 import {
@@ -141,9 +142,7 @@ export function CotizacionHojaRapidaMinimal({
             <View style={styles.grab} />
 
             {!cotizacion || !estadoVista ? (
-              <View style={styles.loading}>
-                <ActivityIndicator color={MINIMAL.tinta} />
-              </View>
+              <BloqueSkeletonMinimal lineas={3} etiqueta="Cargando cotización…" />
             ) : (
               <>
                 <ScrollView
