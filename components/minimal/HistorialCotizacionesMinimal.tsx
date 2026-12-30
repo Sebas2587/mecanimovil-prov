@@ -288,7 +288,7 @@ export function HistorialCotizacionesMinimal() {
           onAgendada={() => {
             void query.refetch();
           }}
-          onAbrirAgendaCompleta={(cid) => router.push('/cita-agenda-personal/' + cid + '?agendar=1')}
+          onAbrirAgendaCompleta={(cid) => router.push(`/cita-agenda-personal/${cid}?agendar=1`)}
         />
       </View>
     </FuenteMinimalContext.Provider>

@@ -677,7 +677,7 @@ export default function GestionEquipoScreen() {
           <View style={styles.menuHoja} accessibilityViewIsModal>
             <Text style={styles.modalTitle}>{menuMiembro?.nombre}</Text>
             {menuMiembro?.rol !== 'supervisor' && (
-              <TouchableOpacity style={styles.menuOpcion} accessibilityRole="button" onPress={() => ejecutarAccionMenu((m) => router.push('/configuracion-horarios?miembroId=' + m.id))}>
+              <TouchableOpacity style={styles.menuOpcion} accessibilityRole="button" onPress={() => ejecutarAccionMenu((m) => router.push(`/configuracion-horarios?miembroId=${m.id}`))}>
                 <InstitutionalIcon name="schedule" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
                 <Text style={styles.menuTexto}>Horarios</Text>
               </TouchableOpacity>
