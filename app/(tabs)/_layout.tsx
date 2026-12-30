@@ -41,7 +41,7 @@ export default function TabLayout() {
   const { width } = useWindowDimensions();
   const rutaActual = usePathname();
   /** Bloque 1 minimalista: barra inferior oscura solo en la lista de cotizaciones. */
-  const barraOscura = rutaActual === '/cotizaciones';
+  const barraOscura = rutaActual === '/cotizaciones' || rutaActual === '/' || rutaActual === '/index';
   const escritorio = Platform.OS === 'web' && width >= 1024 && !esMecanicoEquipo;
   const cuentaAprobada = estadoProveedor?.estado_verificacion === 'aprobado';
   const { needsConsent, clearNeedsConsent } = useLegalConsentGate(isAuthenticated);

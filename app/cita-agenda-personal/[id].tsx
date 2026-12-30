@@ -84,6 +84,8 @@ import { presentacionCitaTrabajo } from '@/utils/presentacionCitaTrabajo';
 import { cobroVisiblePipeline } from '@/utils/cobroTrabajo';
 import { EstadoTrabajoCobro } from '@/components/trabajo/EstadoTrabajoCobro';
 import { omnichannelChatHref } from '@/utils/chatRoutes';
+import { OrdenServicioMinimal } from '@/components/minimal/OrdenServicioMinimal';
+import { MINIMAL } from '@/components/minimal/tokens';
 
 const I = COLORS.institutional;
 const FF = TYPOGRAPHY.fontFamily;
@@ -157,6 +159,7 @@ export default function CitaAgendaPersonalDetalleScreen() {
   const [feedbackAccion, setFeedbackAccion] = useState<FeedbackAccion | null>(null);
   const [showChecklist, setShowChecklist] = useState(false);
   const [showChecklistResumen, setShowChecklistResumen] = useState(false);
+  const [modoClasico, setModoClasico] = useState(false);
   const [showSupervisorFirmaModal, setShowSupervisorFirmaModal] = useState(false);
   const [firmandoSupervisor, setFirmandoSupervisor] = useState(false);
   const [asignarVisible, setAsignarVisible] = useState(false);
@@ -1043,9 +1046,72 @@ export default function CitaAgendaPersonalDetalleScreen() {
   }
   const mostrarFab = fabActions.length > 0;
 
+  const usarVistaMinimal = !editando && !modoClasico;
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, usarVistaMinimal && { backgroundColor: MINIMAL.fondo }]}>
       <Stack.Screen options={stackOptions} />
+      {usarVistaMinimal ? (
+        <OrdenServicioMinimal
+          cita={cita}
+          cotizacionOrigen={cotizacionOrigen}
+          cobroCita={cobroCita}
+          procesando={procesando}
+          iniciandoChecklist={iniciandoChecklist}
+          horarioPorConfirmar={horarioPorConfirmar}
+          puedeIniciarServicio={puedeIniciarServicioSticky}
+          puedeContinuarChecklist={puedeContinuarChecklistSticky}
+          checklistPendienteSupervisor={checklistPendienteSupervisor}
+          checklistPendienteFirmaCliente={checklistPendienteFirmaCliente}
+          puedeFirmarSupervisor={puedeRectificarSupervisor}
+          permitirAgregarHallazgo={permitirAgregarHallazgo}
+          permitirEditarCita={esActiva && permitirEditarCita}
+          puedeCancelarCita={esActiva && puedeCancelarCita}
+          permitirEliminarCita={permitirEliminarCita}
+          onVolver={() => router.back()}
+          onIniciarServicio={() => void handleIniciarServicioChecklist()}
+          onContinuarChecklist={() => setShowChecklist(true)}
+          onFirmarSupervisor={() => setShowSupervisorFirmaModal(true)}
+          onCompletar={handleCerrar}
+          onConfirmarHorario={abrirConfirmarHorario}
+          onCancelar={handleCancelar}
+          onEliminar={handleEliminar}
+          onAsignarTecnico={() => setAsignarVisible(true)}
+          onEditarCliente={handleEditarCita}
+          onVerResumenTrabajo={() => setShowChecklistResumen(true)}
+          onVerCotizacion={
+            cita.cotizacion_canal_origen_id
+              ? () => router.push(('/cotizacion-canal/' + cita.cotizacion_canal_origen_id) as never)
+              : undefined
+          }
+          onReportarExtra={
+            permitirAgregarHallazgo
+              ? () => router.push(('/agregar-servicio-adicional/' + cita.id) as never)
+              : undefined
+          }
+          onAbrirAdicional={(adId, citaHijaId) => {
+            if (citaHijaId) router.push(('/cita-agenda-personal/' + citaHijaId) as never);
+            else router.push(('/cotizacion-canal/' + adId) as never);
+          }}
+          onAbrirChat={
+            chatClienteId && !esMecanicoEquipo
+              ? () => router.push(omnichannelChatHref(chatClienteId, {
+                  name: det.cliente_nombre,
+                  phone: det.cliente_telefono,
+                }))
+              : undefined
+          }
+          onLlamar={det.cliente_telefono ? handleLlamar : undefined}
+          onCopiarInforme={(url) => void copiarEnlaceInformeCita(url)}
+          onAbrirVistaClasica={() => setModoClasico(true)}
+          onCobroRegistrado={() => {
+            void recargarCita();
+            invalidateProveedorComercialQueries(queryClient);
+            invalidateProveedorMarketplaceQueries(queryClient);
+          }}
+        />
+      ) : (
+        <>
       <Header
         title={tituloCita}
         dense
@@ -1447,6 +1513,8 @@ export default function CitaAgendaPersonalDetalleScreen() {
           />
         ) : null}
       </KeyboardAvoidingView>
+        </>
+      )}
 
       <AsignarTecnicoBottomSheet
         visible={asignarVisible}

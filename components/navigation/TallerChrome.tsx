@@ -51,7 +51,7 @@ export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: P
   const insets = useSafeAreaInsets();
   const ruta = usePathname();
   /** Bloque 1 minimalista: solo la lista de cotizaciones usa el cromado oscuro. */
-  const oscuro = ruta === '/cotizaciones';
+  const oscuro = ruta === '/cotizaciones' || ruta === '/' || ruta === '/index';
   const tintaNav = oscuro ? MINIMAL.tinta : I.ink;
   const { estadoProveedor, usuario, puede } = useAuth();
   /** En móvil, Hoy trae su propio saludo con Mensajes y Notificaciones. */
@@ -210,7 +210,7 @@ export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: P
 }
 
 export function NuevaCotizacionFlotante({ bottom }: { bottom: number }) {
-  const oscuro = usePathname() === '/cotizaciones';
+  const rutaEdge = usePathname(); const oscuro = rutaEdge === '/cotizaciones' || rutaEdge === '/' || rutaEdge === '/index';
   const { width } = useWindowDimensions();
   const estrecho = oscuro && width < 360;
   const { abrirNuevaCotizacion, fijarReservaLista } = useTallerShell();

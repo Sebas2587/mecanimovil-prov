@@ -38,7 +38,8 @@ import { devLog, devWarn } from '@/utils/devLog';
 import { createHomeScreenStyles, type HomeScreenFonts } from '@/styles/homeScreenStyles';
 import { horariosAPI } from '@/services/api';
 import { HOY } from '@/components/home/hoy21/estilos';
-import { MecanicoHomeView } from '@/components/home/MecanicoHomeView';
+import { TableroTallerMinimal } from '@/components/minimal/TableroTallerMinimal';
+import { MINIMAL } from '@/components/minimal/tokens';
 import { useAgenteBorradoresPendientesQuery } from '@/hooks/useAgenteIaQueries';
 import {
   normalizarEstadoAgendaApi,
@@ -406,35 +407,24 @@ export default function HomeScreen() {
   // Mecánico del equipo (2.2): solo su trabajo asignado
   if (esMecanicoEquipo) {
     return (
-      <TabScreenWrapper style={marcoLista}>
-        <MecanicoHomeView />
-      </TabScreenWrapper>
+      <View style={{ flex: 1, backgroundColor: MINIMAL.fondo }}>
+        <TabScreenWrapper style={[marcoLista, { backgroundColor: MINIMAL.fondo }]}>
+          <TableroTallerMinimal enabled={cuentaAprobadaPorAdmin} soloMecanico />
+        </TabScreenWrapper>
+      </View>
     );
   }
 
-  // Cuenta aprobada: dashboard principal
+  // Cuenta aprobada: tablero minimalista del taller
   return (
-    <TabScreenWrapper style={marcoHome}>
-      <View style={[themedStyles.screen, { backgroundColor: Platform.OS === 'web' && width >= 1024 ? HOY.lienzoWeb : HOY.lienzo, minHeight: 0, overflow: 'hidden' }]}>
-        <ScrollView
-          style={[hostScreenStyles.scroll, { minHeight: 0, flexShrink: 1 }]}
-          showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          contentContainerStyle={[
-            hostScreenStyles.scrollInner,
-            {
-              paddingTop: SPACING.fixed.md,
-              paddingBottom: safeSpacing?.fixed?.xl ?? SPACING.fixed.xl,
-            },
-          ]}
-        >
-          <HomeAttentionFeed
-            enabled={cuentaAprobadaPorAdmin && puede('servicios')}
-            refreshing={refreshing}
-            onRefreshFeed={onRefresh}
-            onAgendar={() => setAgendarRapidoVisible(true)}
-          />
-        </ScrollView>
+    <View style={{ flex: 1, backgroundColor: MINIMAL.fondo }}>
+    <TabScreenWrapper style={[marcoHome, { backgroundColor: MINIMAL.fondo }]}>
+      <View style={[themedStyles.screen, { backgroundColor: MINIMAL.fondo, minHeight: 0, overflow: 'hidden' }]}>
+        <TableroTallerMinimal
+          enabled={cuentaAprobadaPorAdmin && puede('servicios')}
+          onAgendar={() => setAgendarRapidoVisible(true)}
+          onRefreshExtra={onRefresh}
+        />
 
         <HomeFloatingAlertsDock
           enabled={cuentaAprobadaPorAdmin}
@@ -468,5 +458,6 @@ export default function HomeScreen() {
         />
         </View>
     </TabScreenWrapper>
+    </View>
   );
 }
