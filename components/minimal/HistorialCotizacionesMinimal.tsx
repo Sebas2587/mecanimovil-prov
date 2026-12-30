@@ -22,7 +22,6 @@ import { CotizacionDetalleSheet } from '@/components/taller/CotizacionDetalleShe
 import { AgendarCitaMinimalSheet } from '@/components/minimal/AgendarCitaMinimalSheet';
 import type { CotizacionCanal } from '@/services/cotizacionCanalService';
 import {
-  ChipFiltro,
   EstadoPildora,
   FuenteMinimalContext,
   PlacaPatente,
@@ -169,12 +168,10 @@ export function HistorialCotizacionesMinimal() {
           ) : undefined}
         >
           <View style={[s.marco, anchoMax ? { maxWidth: anchoMax } : null]}>
-            <View style={s.barra}>
+            <View style={[s.barra, { justifyContent: 'flex-start' }]}>
               <Pressable onPress={volver} style={s.volver} accessibilityRole="button" accessibilityLabel="Volver" testID="historial-volver">
                 <ChevronLeft size={22} color={MINIMAL.tinta} strokeWidth={1.8} />
               </Pressable>
-              <TextoMinimal size={15} color={MINIMAL.tenue}>Cuenta</TextoMinimal>
-              <View style={s.espacio} />
             </View>
 
             <TextoMinimal peso="semi" size={width >= 768 ? 40 : 36} style={s.titulo} accessibilityRole="header">
@@ -216,21 +213,30 @@ export function HistorialCotizacionesMinimal() {
                   ) : null}
                 </View>
 
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filtros}>
-                  {FILTROS_HISTORIAL.map((f) => (
-                    <ChipFiltro
-                      key={f.value}
-                      etiqueta={f.label}
-                      activo={filtro === f.value}
-                      onPress={() => {
-                        haptics.seleccion();
-                        animar();
-                        setFiltro(f.value);
-                      }}
-                      testID={'historial-filtro-' + f.value}
-                    />
-                  ))}
-                </ScrollView>
+                <View style={s.filtros}>
+                  {FILTROS_HISTORIAL.map((f) => {
+                    const activo = filtro === f.value;
+                    return (
+                      <Pressable
+                        key={f.value}
+                        onPress={() => {
+                          haptics.seleccion();
+                          animar();
+                          setFiltro(f.value);
+                        }}
+                        style={[s.filtro, activo && s.filtroActivo]}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: activo }}
+                        accessibilityLabel={f.label}
+                        testID={'historial-filtro-' + f.value}
+                      >
+                        <TextoMinimal peso={activo ? 'semi' : 'medio'} size={14} color={activo ? MINIMAL.sobreBlanco : MINIMAL.filtro} numberOfLines={1}>
+                          {f.label}
+                        </TextoMinimal>
+                      </Pressable>
+                    );
+                  })}
+                </View>
 
                 {cargando ? (
                   <ActivityIndicator color={MINIMAL.tenue} style={s.cargando} />
@@ -321,7 +327,22 @@ const s = StyleSheet.create({
   },
   buscadorInput: { flex: 1, minHeight: 50, fontSize: 16, color: MINIMAL.tinta, paddingVertical: 0 },
   limpiar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  filtros: { gap: 8, paddingVertical: 16 },
+  filtros: { flexDirection: 'row', gap: 6, paddingVertical: 16 },
+  filtro: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
+    minWidth: 0,
+    minHeight: 44,
+    paddingHorizontal: 6,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: MINIMAL.bordeChip,
+    backgroundColor: MINIMAL.chip,
+  },
+  filtroActivo: { backgroundColor: MINIMAL.blanco, borderColor: MINIMAL.blanco },
   cargando: { marginTop: 32 },
   vacio: { marginTop: 32, alignItems: 'center', gap: 12 },
   vacioTexto: { marginTop: 24, textAlign: 'center' },

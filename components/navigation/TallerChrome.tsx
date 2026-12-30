@@ -132,7 +132,7 @@ export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: P
   );
 
   if (variante === 'marca') {
-    if (hoyConEncabezado) return null;
+    if (hoyConEncabezado || ruta === '/perfil') return null;
     return (
       <View style={[styles.marcaBar, oscuro && styles.marcaBarOscura, { paddingTop: Math.max(insets.top, SPACING.fixed.xs) }]}>
         {marca}

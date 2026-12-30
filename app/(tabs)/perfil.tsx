@@ -523,7 +523,6 @@ export default function PerfilScreen() {
   const telefonoTaller = telefonoLegible(datosTaller?.telefono || (!esMecanicoEquipo ? usuario?.telefono : '') || '');
   const direccionTaller = (datosTaller?.direccion_fisica?.direccion_completa || datosTaller?.direccion || '').trim();
   const datosPerfil = [
-    { etiqueta: 'Taller', valor: nombreTaller },
     { etiqueta: 'Teléfono', valor: telefonoTaller },
     { etiqueta: 'Dirección', valor: direccionTaller },
     { etiqueta: 'Horario', valor: resumenHorarioTaller(horariosTaller) },
@@ -532,7 +531,7 @@ export default function PerfilScreen() {
   const rolTexto = rolTaller === 'supervisor' ? 'Supervisor' : rolTaller === 'mecanico' ? 'Mecánico' : '';
   const subtituloPerfil = rolTaller === 'mandante'
     ? null
-    : [rolTexto, subtituloTaller].filter(Boolean).join(' · ') || null;
+    : [rolTexto, subtituloTaller || nombreTaller].filter(Boolean).join(' · ') || null;
 
   const negocio = !esMecanicoEquipo && cuentaAprobadaPorAdmin ? (
     <View style={[styles.insightsStack, insightsWide && styles.insightsStackWide]}>

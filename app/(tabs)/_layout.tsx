@@ -258,7 +258,7 @@ export default function TabLayout() {
         name="perfil"
         options={{
           title: 'Menú',
-          tabBarIcon: ({ focused }) => <MenuTabIcon focused={focused} />,
+          tabBarIcon: ({ focused }) => <MenuTabIcon focused={focused} oscuro={barraOscura} />,
         }}
       />
 
