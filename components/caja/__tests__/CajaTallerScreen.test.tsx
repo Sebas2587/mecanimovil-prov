@@ -38,8 +38,9 @@ jest.mock('expo-router', () => {
 
 type AuthCaja = {
   esMecanicoEquipo: boolean;
+  rolTaller?: 'mandante' | 'supervisor' | 'mecanico';
   usuario: { id: number } | null;
-  estadoProveedor: { proveedor_id?: number } | null;
+  estadoProveedor: { proveedor_id?: number; permisos?: { finanzas?: boolean; cobros?: boolean } } | null;
 };
 
 jest.mock('@/context/AuthContext', () => ({
@@ -151,6 +152,62 @@ describe('CajaTallerScreen', () => {
     mockConsultar.mockImplementation(async (consulta: { desde: string; hasta: string }) => (
       libroDe(consulta.desde, consulta.hasta, 0)
     ));
+  });
+
+  it.each([
+    ['el dueño', 'mandante', true, true],
+    ['un supervisor con finanzas', 'supervisor', true, true],
+    ['un supervisor sin finanzas', 'supervisor', false, false],
+    ['un mecánico', 'mecanico', true, false],
+  ] as const)('costos internos de caja para %s', async (_nombre, rol, finanzas, permitido) => {
+    (globalThis as { __cajaAuth?: AuthCaja }).__cajaAuth = {
+      esMecanicoEquipo: rol === 'mecanico',
+      rolTaller: rol,
+      usuario: { id: 1 },
+      estadoProveedor: { proveedor_id: 1, permisos: { finanzas, cobros: true } },
+    };
+    mockConsultar.mockImplementation(async (consulta: { desde: string; hasta: string }) => {
+      const base = libroDe(consulta.desde, consulta.hasta, 20000);
+      base.resumen = {
+        ...base.resumen,
+        repuestos_cobrados_clp: 8000,
+        repuestos_costo_clp: 4321,
+        repuestos_margen_clp: 3679,
+      };
+      base.casos = {
+        ...base.casos,
+        count: 1,
+        results: [{
+          ancla_tipo: 'cita',
+          ancla_id: '15',
+          monto_exigible_clp: 50000,
+          exigible_conocido: true,
+          neto_acumulado_clp: 20000,
+          saldo_clp: 30000,
+          saldo_conocido: true,
+          estado_pago: 'parcial',
+          costo_registrado_clp: 7654,
+          costo_estimado_clp: 7000,
+          margen_real_clp: 12346,
+        }],
+      };
+      return base;
+    });
+    const view = await render(marco(<CajaTallerScreen />));
+    await waitFor(() => expect(view.getByText('Ventas de refacciones')).toBeTruthy());
+    if (permitido) {
+      expect(view.getByLabelText('Registrar costo')).toBeTruthy();
+      expect(view.getByText('Costo registrado')).toBeTruthy();
+      expect(view.getByText('Costo estimado')).toBeTruthy();
+      expect(view.getByText(formatearMontoCLP(4321))).toBeTruthy();
+    } else {
+      expect(view.queryByLabelText('Registrar costo')).toBeNull();
+      expect(view.queryByText('Costo registrado')).toBeNull();
+      expect(view.queryByText('Costo estimado')).toBeNull();
+      expect(view.queryByText('Margen real')).toBeNull();
+      expect(view.queryByText(formatearMontoCLP(4321))).toBeNull();
+      expect(view.queryByText(formatearMontoCLP(3679))).toBeNull();
+    }
   });
 
   async function asentar() {

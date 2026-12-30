@@ -78,7 +78,7 @@ const PERMISOS_OPCIONES: { key: keyof PermisosSupervisor; label: string; descrip
   { key: 'horarios', label: 'Horarios', descripcion: 'Configurar horarios del taller y de cada mecánico' },
   { key: 'agenda', label: 'Agenda y órdenes', descripcion: 'Gestionar la agenda y asignar mecánicos a las órdenes' },
   { key: 'zonas_cobertura', label: 'Zonas de cobertura', descripcion: 'Definir zonas (solo si atienden a domicilio)' },
-  { key: 'finanzas', label: 'Finanzas y créditos', descripcion: 'Ver finanzas y consumir créditos (no comprar)' },
+  { key: 'finanzas', label: 'Finanzas y créditos', descripcion: 'Ver y registrar costos internos de caja, ver finanzas y consumir créditos (no comprar)' },
   { key: 'cotizaciones', label: 'Cotizaciones e historial', descripcion: 'Crear, editar y ver historial de cotizaciones' },
   { key: 'cobros', label: 'Cobros y caja', descripcion: 'Registrar cobros y consultar caja (sin costos internos)' },
 ];

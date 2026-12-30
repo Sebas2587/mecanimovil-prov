@@ -129,13 +129,20 @@ export default function AceptarInvitacionScreen() {
       ]
     : permisosSupervisor
         .filter((p) => Boolean(detalle?.permisos?.[p.key]))
-        .map((p) => ({ titulo: p.titulo }));
+        .map((p) => p.key === 'finanzas'
+          ? { titulo: p.titulo, detalle: 'Ver y registrar costos internos de caja' }
+          : { titulo: p.titulo });
   if (!esMecanico && accesos.length === 0) {
     accesos.push({ titulo: 'Sin permisos de gestión asignados', detalle: 'El administrador puede asignarlos después' });
   }
   const bloqueados: { titulo: string; detalle?: string }[] = esMecanico
     ? [{ titulo: 'Sin acceso a precios ni cobros', detalle: 'El equipo y los ajustes los administra el taller' }]
-    : [{ titulo: 'Ajustes y costos internos', detalle: 'Solo el dueño edita los datos del taller y los costos internos' }];
+    : detalle?.permisos?.finanzas === true
+      ? [{ titulo: 'Ajustes del taller', detalle: 'Solo el dueño edita los datos del taller' }]
+      : [
+          { titulo: 'Ajustes del taller', detalle: 'Solo el dueño edita los datos del taller' },
+          { titulo: 'Costos internos de caja', detalle: 'Requieren el permiso de finanzas' },
+        ];
 
   return (
     <FuenteMinimalContext.Provider value={inter}>

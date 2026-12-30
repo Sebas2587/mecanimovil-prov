@@ -7,6 +7,7 @@ import Header from '@/components/Header';
 import { CajaAlta } from '@/components/caja/CajaAlta';
 import { CajaLibro } from '@/components/caja/CajaLibro';
 import { useAuth } from '@/context/AuthContext';
+import { puedeAccederCostosCaja, resolverRolTaller } from '@/utils/permisosTaller';
 import { consultarCaja, registrarCobro, registrarCosto } from '@/services/cajaTallerService';
 import {
   anclaGuardada,
@@ -155,8 +156,12 @@ async function confirmarCostoEnCuenta(refs: RefsAlta, acciones: AccionesAlta, cu
 export default function CajaTallerScreen() {
   const insets = useSafeAreaInsets();
   const webViewport = useWebVisualViewport();
-  const { esMecanicoEquipo, usuario, estadoProveedor } = useAuth();
+  const { esMecanicoEquipo, rolTaller, usuario, estadoProveedor } = useAuth();
   const puedeRegistrar = !esMecanicoEquipo;
+  const puedeCosto = !esMecanicoEquipo && puedeAccederCostosCaja(
+    resolverRolTaller(rolTaller, estadoProveedor?.rol_taller),
+    estadoProveedor?.permisos,
+  );
   const dueno = duenoCaja(usuario?.id, estadoProveedor?.proveedor_id);
   const duenoClave = claveDueno(dueno);
   const [desde, setDesde] = useState(periodoInicial.desde);
@@ -297,6 +302,7 @@ export default function CajaTallerScreen() {
     void confirmarCobroEnCuenta(refsAlta, accionesAlta, cuerpo);
   };
   const confirmarCosto = (cuerpo: CuerpoCosto) => {
+    if (!puedeCosto) return;
     void confirmarCostoEnCuenta(refsAlta, accionesAlta, cuerpo);
   };
 
@@ -304,7 +310,7 @@ export default function CajaTallerScreen() {
     <View style={[styles.pantalla, { paddingBottom: insets.bottom + webViewport.obscuredBottom }]}>
       <Header title="Caja del taller" showBack />
       <AvisoSinSenal ambito="caja" />
-      {avisoCosto && alta !== 'costo' ? (
+      {puedeCosto && avisoCosto && alta !== 'costo' ? (
         <View style={styles.aviso}>
           <InstitutionalText role="caption" color="ink">{avisoCosto}</InstitutionalText>
         </View>
@@ -351,7 +357,7 @@ export default function CajaTallerScreen() {
           void cargar();
         }}
         puedeRegistrar={puedeRegistrar}
-        puedeCosto={puedeRegistrar}
+        puedeCosto={puedeCosto}
         onRegistrarCobro={() => {
           if (intentoIncierto) {
             setDevolucion(null);
@@ -374,12 +380,13 @@ export default function CajaTallerScreen() {
           setAlta('cobro');
         }}
         onRegistrarCosto={() => {
+          if (!puedeCosto) return;
           setFalloAlta(null);
           setAlta('costo');
         }}
         notaServidor={notaServidor}
       />
-      {alta ? (
+      {alta && (alta !== 'costo' || puedeCosto) ? (
         <CajaAlta
           visible
           modo={alta}
