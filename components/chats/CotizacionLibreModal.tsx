@@ -556,6 +556,14 @@ export function CotizacionLibreModal({
         lista.id
         && (busquedaWebPendiente(lista) || resumenPreciosRepuestos(lista).sinTienda > 0),
       );
+      if (hayQueEsperarPrecios && busquedaWebPendiente(lista)) {
+        // Segundo plano: muestra ya el resultado; la pantalla consulta el avance
+        // y aplica el resultado sola, mostrando «Seguimos buscando…».
+        setFaseIa('listo');
+        setCotizacion(lista);
+        draftRef.current = lista;
+        return;
+      }
       if (hayQueEsperarPrecios) {
         setFaseIa('precios');
         setProgresoIa(lista.metadata?.busqueda_web_progreso || null);

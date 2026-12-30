@@ -59,6 +59,7 @@ import { useChatInboxQuery } from '@/hooks/useChatInboxQuery';
 import cotizacionCanalService, {
   cotizacionPermiteEdicionCompleta,
   patchPrecioEscritoPorTaller,
+  mergeRepuestosPreservandoEdicion,
   resolverManoObraLineas,
   type CotizacionCanal,
   type PlanPedidoPrevio,
@@ -260,6 +261,76 @@ function subtotalGrupoCotizador(
   return g.subtotal == null ? 'Sin precio' : formatearMontoCLP(g.subtotal);
 }
 
+
+/** Resultado del segundo plano: parte del remoto (incluye líneas nuevas) y
+ * respeta lo que el taller cambió o borró en pantalla. */
+
+/** Texto cuando la consulta automática se detuvo y la búsqueda sigue pendiente. */
+export function textoBusquedaDetenida(cotizacion: CotizacionCanal | null, pendientes: number): string {
+  const falta = ((cotizacion?.metadata as { completitud?: { que_falta?: string[] } } | undefined)?.completitud?.que_falta ?? [])
+    .filter((x) => typeof x === 'string' && x.trim());
+  // Sin detalle del servidor: nombrar lo que falta según lo que hay en pantalla.
+  const enPantalla: string[] = [];
+  if (!falta.length && cotizacion) {
+    for (const l of resolverManoObraLineas(cotizacion)) {
+      const monto = (l as { monto_clp?: number | null }).monto_clp;
+      if ((l as { precio_pendiente?: boolean }).precio_pendiente || monto == null || Number(monto) <= 0) {
+        enPantalla.push('mano de obra de ' + String(l.nombre || 'servicio'));
+      }
+    }
+    for (const r of cotizacion.repuestos ?? []) {
+      if (String(r.origen || '') === 'sugerencia' && String(r.estado_sugerencia || '') !== 'aceptada') continue;
+      const rr = r as { precio_por_confirmar?: boolean; precio_a_consultar?: boolean; precio_estimado?: boolean };
+      if (rr.precio_por_confirmar || rr.precio_a_consultar || rr.precio_estimado || !(Number(r.precio_unitario_clp || 0) > 0)) {
+        enPantalla.push('precio de ' + String(r.nombre || 'repuesto'));
+      }
+    }
+  }
+  const lista = falta.length ? falta : enPantalla;
+  const detalle = lista.length ? lista.join(' · ') : (pendientes === 1 ? '1 precio por confirmar' : pendientes + ' precios por confirmar');
+  return 'La búsqueda automática se detuvo. Falta: ' + detalle + '. Puedes confirmarlo a mano con «Confirmar precios».';
+}
+
+export function fusionarResultadoSegundoPlano(
+  local: RepuestoCotizacion[],
+  remoto: RepuestoCotizacion[],
+  borradasPorTaller: ReadonlySet<string> = new Set<string>(),
+): RepuestoCotizacion[] {
+  const localById = new Map(local.filter((r) => r.id).map((r) => [String(r.id), r]));
+  const remotoIds = new Set(remoto.filter((r) => r.id).map((r) => [String(r.id)][0]));
+  const localIds = new Set(localById.keys());
+  const out: RepuestoCotizacion[] = [];
+  for (const rem of remoto) {
+    const id = rem.id ? String(rem.id) : '';
+    if (id && !localById.has(id) && borradasPorTaller.has(id)) {
+      // El taller la borró en pantalla: no revivirla.
+      continue;
+    }
+    // Si no está en pantalla y no la borró el taller, es una línea nueva del
+    // servidor: se muestra (un adicional llega como sugerencia pendiente).
+    const loc = id ? localById.get(id) : undefined;
+    if (loc) {
+      const certeza = String((loc as { certeza?: string }).certeza || '');
+      const cambioLocal = Number(loc.precio_unitario_clp || 0) !== Number(rem.precio_unitario_clp || 0)
+        || String(loc.nombre || '') !== String(rem.nombre || '');
+      if (cambioLocal && (certeza === 'asumido' || certeza === 'confirmado')) {
+        out.push(mergeRepuestosPreservandoEdicion([loc], [rem])[0] ?? loc);
+        continue;
+      }
+      if (String(loc.estado_sugerencia || '') && loc.estado_sugerencia !== rem.estado_sugerencia
+        && (loc.estado_sugerencia === 'aceptada' || loc.estado_sugerencia === 'descartada')) {
+        out.push({ ...rem, estado_sugerencia: loc.estado_sugerencia });
+        continue;
+      }
+    }
+    out.push(rem);
+  }
+  for (const loc of local) {
+    if (loc.id && !remotoIds.has(String(loc.id)) && String(loc.id).startsWith('rep-')) out.push(loc);
+  }
+  return out;
+}
+
 export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   const {
     visible,
@@ -337,6 +408,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   const [contactosSheet, setContactosSheet] = useState(false);
   const [accionesSheet, setAccionesSheet] = useState(false);
   const [confirmarPreciosSheet, setConfirmarPreciosSheet] = useState(false);
+  const [preciosMoManual, setPreciosMoManual] = useState<Record<string, string>>({});
   const [preciosManual, setPreciosManual] = useState<Record<string, string>>({});
   const [margenAbierto, setMargenAbierto] = useState(false);
   const [omitirAclaracion, setOmitirAclaracion] = useState(false);
@@ -619,10 +691,18 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
     [cotizacion],
   );
 
+  const dudasBloqueantes = useMemo(
+    () => dudasPendientes.filter((d) => d.bloqueante !== false),
+    [dudasPendientes],
+  );
+  const avisosAgrupados = useMemo(
+    () => dudasPendientes.filter((d) => d.bloqueante === false),
+    [dudasPendientes],
+  );
   const mostrarAclaracion = Boolean(
     cotizacion
       && !omitirAclaracion
-      && (dudasPendientes.length > 0 || specsPendientes.length > 0),
+      && (dudasBloqueantes.length > 0 || specsPendientes.length > 0),
   );
   const pasoNumero = cotizacion && !mostrarAclaracion ? 3 : 2;
   const pildoraVehiculo = useMemo(
@@ -673,7 +753,67 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
     [cotizacion],
   );
 
+  // Conteo único de pendientes: repuestos por confirmar + mano de obra pendiente.
+  const moPendientes = useMemo(() => {
+    if (!cotizacion) return [];
+    return resolverManoObraLineas(cotizacion).filter((l) => {
+      const raw = l as { precio_pendiente?: boolean; origen?: string; estado_sugerencia?: string };
+      if (raw.origen === 'sugerencia' && raw.estado_sugerencia !== 'aceptada') return false;
+      return Boolean(raw.precio_pendiente) || !l.monto_clp || Number(l.monto_clp) <= 0;
+    });
+  }, [cotizacion]);
+  const totalPendientes = pendientesLista.length + moPendientes.length;
+  const buscandoFondo = Boolean(cotizacion && busquedaWebPendiente(cotizacion));
+
   const cotizacionId = cotizacion?.id;
+  const borradasRef = useRef<Set<string>>(new Set<string>());
+  const [consultaAgotada, setConsultaAgotada] = useState(false);
+
+  // Segundo plano: mientras la búsqueda sigue, consulta el avance y aplica el
+  // resultado sola. Se detiene al terminar (estado distinto de pendiente).
+  const cotizacionRef = useRef(cotizacion);
+  cotizacionRef.current = cotizacion;
+  const onChangeRef = useRef(onCotizacionChange);
+  onChangeRef.current = onCotizacionChange;
+  useEffect(() => {
+    if (!cotizacionId || !buscandoFondo) return undefined;
+    setConsultaAgotada(false);
+    let activo = true;
+    const inicio = Date.now();
+    const timer = setInterval(() => {
+      if (!activo) return;
+      if (Date.now() - inicio > 5 * 60_000) {
+        clearInterval(timer);
+        // No dejar la pantalla en «Seguimos buscando…»: mostrar qué falta
+        // y permitir confirmarlo a mano.
+        setConsultaAgotada(true);
+        return;
+      }
+      void cotizacionCanalService
+        .obtener(cotizacionId, { sinRetry: true })
+        .then((fresca) => {
+          if (!activo || !fresca) return;
+          const local = cotizacionRef.current;
+          if (!local || local.id !== fresca.id) return;
+          if (busquedaWebPendiente(fresca)) {
+            onChangeRef.current({
+              ...local,
+              metadata: { ...(local.metadata || {}), ...(fresca.metadata || {}) },
+            });
+            return;
+          }
+          onChangeRef.current({
+            ...fresca,
+            repuestos: fusionarResultadoSegundoPlano(local.repuestos ?? [], fresca.repuestos ?? [], borradasRef.current),
+          });
+        })
+        .catch(() => undefined);
+    }, 2500);
+    return () => {
+      activo = false;
+      clearInterval(timer);
+    };
+  }, [cotizacionId, buscandoFondo]);
 
   // --- Acciones contra backend existente ---
   const handleConfirmarDuda = useCallback(
@@ -758,6 +898,27 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
       }
     },
     [accionBusy, cotizacionId, onCotizacionChange, repuestos, resumenPrecios.lineasSinTienda],
+  );
+
+  const handleFijarManoObra = useCallback(
+    (id: string, montoRaw: string) => {
+      if (!cotizacion) return;
+      const monto = Math.max(0, redondearCLP(String(montoRaw || '').replace(/\D/g, '')));
+      if (monto <= 0) {
+        showAlert('Ingresa un monto', 'La mano de obra debe ser mayor a $0.');
+        return;
+      }
+      const base = resolverManoObraLineas(cotizacion);
+      const nextLineas = base.map((l, i) =>
+        String(l.id || 'mo-' + i) === id
+          ? { ...l, monto_clp: monto, precio_pendiente: false }
+          : l,
+      );
+      const totalMo = nextLineas.reduce((acc, l) => acc + redondearCLP(l.monto_clp), 0);
+      onCotizacionChange({ ...cotizacion, mano_obra_lineas: nextLineas, mano_obra_clp: totalMo });
+      haptics.exito();
+    },
+    [cotizacion, onCotizacionChange],
   );
 
   const handleConfirmarPrecio = useCallback(
@@ -863,6 +1024,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   const eliminarRep = useCallback(
     (id: string) => {
       if (!cotizacion) return;
+      borradasRef.current.add(String(id));
       const nextReps = repuestos.filter((r, i) => String(r.id || `rep-${i}`) !== id);
       onCotizacionChange({ ...cotizacion, repuestos: nextReps });
       setEdicion(null);
@@ -1290,7 +1452,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                       </View>
                     ) : null}
 
-                    {dudasPendientes.length > 0 ? (
+                    {dudasBloqueantes.length > 0 ? (
                       <Pressable
                         onPress={() => setOmitirAclaracion(false)}
                         style={styles.avisoCard}
@@ -1298,7 +1460,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                         accessibilityLabel="Resolver aclaración pendiente"
                       >
                         <TextoMinimal size={14} color="#E2C27A" style={styles.flex}>
-                          Falta confirmar {dudasPendientes.length} aviso(s) antes de enviar.
+                          Falta confirmar {dudasBloqueantes.length} aviso(s) antes de enviar.
                         </TextoMinimal>
                         <TextoMinimal peso="semi" size={14} color={MINIMAL.tinta}>
                           Resolver
@@ -1306,10 +1468,25 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                       </Pressable>
                     ) : null}
 
-                    {pendientesPrecio > 0 || busquedaWebPendiente(cotizacion) ? (
+                    {avisosAgrupados.length > 0 ? (
+                      <View style={styles.avisoCard} testID="cotizador-minimal-avisos-agrupados">
+                        <View style={styles.flex}>
+                          <TextoMinimal peso="medio" size={13} color="#E2C27A">
+                            Avisos por revisar ({avisosAgrupados.length})
+                          </TextoMinimal>
+                          {avisosAgrupados.map((av) => (
+                            <TextoMinimal key={av.id} size={13} color={MINIMAL.servicio}>
+                              · {av.texto}
+                            </TextoMinimal>
+                          ))}
+                        </View>
+                      </View>
+                    ) : null}
+
+                    {(totalPendientes > 0 && avisosAgrupados.length === 0) || buscandoFondo ? (
                       <View style={styles.avisoCard}>
                         <TextoMinimal size={14} color="#E2C27A">
-                          {textoRespaldoPrecios(cotizacion, pendientesPrecio)}
+                          {buscandoFondo && !consultaAgotada ? 'Seguimos buscando…' : consultaAgotada && buscandoFondo ? textoBusquedaDetenida(cotizacion, totalPendientes) : textoRespaldoPrecios(cotizacion, totalPendientes)}
                         </TextoMinimal>
                       </View>
                     ) : null}
@@ -1347,6 +1524,11 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                                   {sug.motivo_sugerencia}
                                 </TextoMinimal>
                               ) : null}
+                              <TextoMinimal size={12} color={MINIMAL.apagado}>
+                                {Number(sug.mano_obra_sugerida_clp || 0) > 0
+                                  ? `Mano de obra adicional: ${formatearMontoCLP(Number(sug.mano_obra_sugerida_clp))}`
+                                  : 'Sin mano de obra adicional (mismo desmontaje)'}
+                              </TextoMinimal>
                               {editable ? (
                                 <View style={styles.sugAcciones}>
                                   <Pressable
@@ -1470,11 +1652,29 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                             accessibilityLabel={`${mo.nombre}, ${formatearMontoCLP(mo.monto_clp)}`}
                             testID={`cotizador-minimal-mo-${mo.id}`}
                           >
-                            <TextoMinimal size={16} color={MINIMAL.tintaSuave} style={styles.flex}>
-                              {mo.nombre}
-                            </TextoMinimal>
-                            <TextoMinimal peso="medio" size={16} style={styles.tabular}>
-                              {formatearMontoCLP(mo.monto_clp)}
+                            <View style={styles.flex}>
+                              <TextoMinimal size={16} color={MINIMAL.tintaSuave}>
+                                {mo.nombre}
+                              </TextoMinimal>
+                              {(mo as { explicacion_mano_obra?: string; horas_estimadas?: number }).explicacion_mano_obra ? (
+                                <TextoMinimal size={12} color={MINIMAL.apagado}>
+                                  {(mo as { explicacion_mano_obra?: string }).explicacion_mano_obra}
+                                </TextoMinimal>
+                              ) : null}
+                            </View>
+                            <TextoMinimal
+                              peso="medio"
+                              size={16}
+                              color={
+                                (mo as { precio_pendiente?: boolean }).precio_pendiente || !mo.monto_clp || mo.monto_clp <= 0
+                                  ? '#E2C27A'
+                                  : MINIMAL.tinta
+                              }
+                              style={styles.tabular}
+                            >
+                              {(mo as { precio_pendiente?: boolean }).precio_pendiente || !mo.monto_clp || mo.monto_clp <= 0
+                                ? 'Por confirmar'
+                                : formatearMontoCLP(mo.monto_clp)}
                             </TextoMinimal>
                           </Pressable>
                         );
@@ -1624,10 +1824,19 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                                   {Math.max(1, redondearCLP(rep.cantidad) || 1) === 1
                                     ? '1 unidad'
                                     : `${Math.max(1, redondearCLP(rep.cantidad) || 1)} unidades`}
-                                  {rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml
-                                    ? ` · ${rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml}`
-                                    : ''}
+                                  {rep.url_producto
+                                    ? (rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml
+                                        ? ` · ${rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml}`
+                                        : '')
+                                    : ' · Por confirmar (sin enlace de tienda)'}
                                 </TextoMinimal>
+                                {!rep.url_producto && sub != null && sub > 0 ? (
+                                  <TextoMinimal size={12} color="#E2C27A" style={styles.sinPrecioMotivo}>
+                                    {rep.origen_precio === 'historial_taller'
+                                      ? `Referencia historial del taller${rep.tienda_sugerida_consulta ? ` · consultar en ${rep.tienda_sugerida_consulta}` : ''}`
+                                      : `Estimación referencial sin enlace${rep.tienda_sugerida_consulta ? ` · consultar en ${rep.tienda_sugerida_consulta}` : ''}`}
+                                  </TextoMinimal>
+                                ) : null}
                                 {rep.url_producto ? (
                                   <Pressable
                                     onPress={() => abrirEnlaceVerificable(rep.url_producto || '')}
@@ -1837,7 +2046,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                     </Pressable>
                   </>
                 ) : puedeEnviar ? (
-                  puedeEnviarFirme ? (
+                  (puedeEnviarFirme && moPendientes.length === 0) ? (
                     <View style={styles.footerResultadoStack}>
                       {cotizacion.cliente_nombre || cotizacion.conversation ? (
                         <Pressable
@@ -1896,7 +2105,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                       testID="cotizador-minimal-confirmar-precios"
                     >
                       <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
-                        Confirmar precios ({pendientesPrecio})
+                        Confirmar precios ({totalPendientes})
                       </TextoMinimal>
                     </Pressable>
                   )
@@ -2301,6 +2510,39 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                 </BotonIconoMinimal>
               </View>
               <ScrollView style={styles.sheetScroll} keyboardShouldPersistTaps="handled">
+                {moPendientes.map((mo, idx) => {
+                  const id = String(mo.id || 'mo-' + idx);
+                  const val = preciosMoManual[id] ?? '';
+                  return (
+                    <View key={'mo-' + id} style={styles.confirmRow} testID={'cotizador-minimal-sheet-mo-' + id}>
+                      <TextoMinimal peso="medio" size={15}>Mano de obra · {mo.nombre}</TextoMinimal>
+                      <View style={styles.confirmInputs}>
+                        <TextInput
+                          value={val}
+                          onChangeText={(t) =>
+                            setPreciosMoManual((prev) => ({ ...prev, [id]: t.replace(/\D/g, '') }))
+                          }
+                          placeholder="Mano de obra CLP"
+                          placeholderTextColor={MINIMAL.apagado}
+                          keyboardType="number-pad"
+                          style={[styles.campoInput, styles.flex, interCargada ? styles.inputInter : null]}
+                          accessibilityLabel={'Mano de obra para ' + mo.nombre}
+                        />
+                        <Pressable
+                          onPress={() => handleFijarManoObra(id, val)}
+                          disabled={accionBusy}
+                          style={styles.inlineBtnGuardar}
+                          accessibilityRole="button"
+                          accessibilityLabel={'Fijar mano de obra de ' + mo.nombre}
+                        >
+                          <TextoMinimal peso="semi" size={14} color={MINIMAL.sobreBlanco}>
+                            Fijar
+                          </TextoMinimal>
+                        </Pressable>
+                      </View>
+                    </View>
+                  );
+                })}
                 {pendientesLista.map((p) => {
                   const rep = repuestos.find((r) => String(r.id) === String(p.id));
                   if (!rep) return null;
@@ -2789,6 +3031,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   avisoCard: {
+    marginBottom: 12,
     backgroundColor: 'rgba(226,194,122,0.10)',
     borderRadius: 16,
     borderWidth: 1,
@@ -2800,6 +3043,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   sugerenciasCard: {
+    marginBottom: 12,
     backgroundColor: MINIMAL.tarjeta,
     borderRadius: 22,
     borderWidth: 1,

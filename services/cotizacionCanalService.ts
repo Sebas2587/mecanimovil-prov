@@ -247,6 +247,12 @@ export interface RepuestoCotizacion {
   /** País de la pieza si la ficha lo nombra (hecho en / importado de). */
   pais_origen?: string;
   seleccion_cliente?: boolean;
+  precio_por_confirmar?: boolean;
+  precio_a_consultar?: boolean;
+  origen_precio?: string;
+  tienda_sugerida_consulta?: string;
+  mano_obra_sugerida_clp?: number;
+  identidad_clave?: string;
   seleccion_cliente_en?: string;
   imagen_url?: string;
   opciones?: OpcionRepuesto[];
