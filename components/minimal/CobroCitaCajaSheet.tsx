@@ -45,6 +45,27 @@ function etiquetaEstadoPago(estado: string): string {
   return mapa[estado] ?? estado;
 }
 
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
+
+export function fechaAbonoLegible(fecha: string | null | undefined): string {
+  if (!fecha) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fecha));
+  if (m) {
+    const mes = Number(m[2]);
+    const dia = Number(m[3]);
+    if (mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31) return String(dia) + ' ' + MESES[mes - 1];
+  }
+  const d = new Date(fecha);
+  if (Number.isNaN(d.getTime())) return '';
+  return String(d.getDate()) + ' ' + MESES[d.getMonth()];
+}
+
+/** Monto abonado real: el neto del caso si la caja lo entrega; si no, las entradas contabilizadas. */
+export function montoAbonado(cobro: CobroCitaCaja): number {
+  if (cobro.caso && cobro.caso.neto_acumulado_clp != null) return cobro.caso.neto_acumulado_clp;
+  return cobro.abonos.filter((m) => m.contabiliza_clp).reduce((acc, m) => acc + m.monto_clp, 0);
+}
+
 export type CobroCitaCaja = {
   cargando: boolean;
   error: boolean;
@@ -201,6 +222,7 @@ export function CobroCitaCajaSheet({ visible, citaId, cobro, onCerrar, onRegistr
   if (formulario || intentoIncierto) {
     return (
       <CajaAlta
+        oscuro
         visible
         modo="cobro"
         enviando={enviando}
@@ -262,7 +284,7 @@ export function CobroCitaCajaSheet({ visible, citaId, cobro, onCerrar, onRegistr
           ) : cobro.abonos.map((m) => (
             <View key={m.id} style={s.fila}>
               <TextoMinimal size={14} color={MINIMAL.secundario}>
-                {[m.fecha_local, m.motivo?.trim()].filter(Boolean).join(' · ')}
+                {[fechaAbonoLegible(m.fecha_local || m.fecha_efectiva), m.motivo?.trim()].filter(Boolean).join(' · ')}
               </TextoMinimal>
               <TextoMinimal peso="medio" size={15}>{formatearMontoCLP(m.monto_clp)}</TextoMinimal>
             </View>

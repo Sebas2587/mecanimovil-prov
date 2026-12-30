@@ -40,7 +40,7 @@ import { useVerMontos } from '@/hooks/useVerMontos';
 import type { CitaAgendaPersonal } from '@/services/agendaProveedorService';
 import type { CotizacionCanal } from '@/services/cotizacionCanalService';
 import { checklistService, type ChecklistInstance } from '@/services/checklistService';
-import { CobroCitaCajaSheet, useCobroCitaCaja } from '@/components/minimal/CobroCitaCajaSheet';
+import { CobroCitaCajaSheet, montoAbonado, useCobroCitaCaja } from '@/components/minimal/CobroCitaCajaSheet';
 import { abrirWhatsAppCotizacion, waMeDigitsFromTelefono } from '@/utils/compartirCotizacionCliente';
 import type { CobroVista } from '@/utils/cobroTrabajo';
 import { desglosePrecioCotizacion } from '@/utils/desgloseCotizacionMinimal';
@@ -487,6 +487,25 @@ export function OrdenServicioMinimal({
                       Esta orden no tiene montos registrados.
                     </TextoMinimal>
                   )}
+                  {verMontos && (cobroCaja.abonos.length > 0 || (cobroCaja.caso?.neto_acumulado_clp ?? 0) > 0) ? (
+                    <View
+                      style={{ marginTop: 10, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: MINIMAL.borde, gap: 8 }}
+                      testID="orden-minimal-abonado-saldo"
+                    >
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+                        <TextoMinimal size={15} color={MINIMAL.tenue}>Abonado</TextoMinimal>
+                        <TextoMinimal peso="medio" size={15} color={MINIMAL.secundario} testID="orden-minimal-abonado">
+                          {formatearMontoCLP(montoAbonado(cobroCaja))}
+                        </TextoMinimal>
+                      </View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+                        <TextoMinimal peso="medio" size={15}>Saldo</TextoMinimal>
+                        <TextoMinimal peso="semi" size={15} testID="orden-minimal-saldo">
+                          {saldoPendiente != null ? formatearMontoCLP(saldoPendiente) : 'Sin saldo contable'}
+                        </TextoMinimal>
+                      </View>
+                    </View>
+                  ) : null}
                 </View>
 
                 {yaCobrado && verMontos ? (

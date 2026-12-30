@@ -8,7 +8,8 @@ import {
   View,
 } from 'react-native';
 import { BORDERS, COLORS, SPACING } from '@/app/design-system/tokens';
-import { InstitutionalText } from '@/app/design-system/components/InstitutionalText';
+import { InstitutionalText as TextoInstitucional, type InstitutionalTextProps } from '@/app/design-system/components/InstitutionalText';
+import { MINIMAL, MINIMAL_ESTADO } from '@/components/minimal/tokens';
 import { formatearMontoCLP } from '@/utils/formatearMontoCLP';
 import { motivoFechaCobro, type AnclaTipo, type CuerpoCobro, type CuerpoCosto, type FalloCaja } from '@/utils/cajaTaller';
 
@@ -25,10 +26,29 @@ type Props = {
   cobroInicial?: CuerpoCobro | null;
   edicionBloqueada?: boolean;
   entradaLegible?: string | null;
+  /** Solo presentación: tema oscuro cuando se abre desde la orden minimalista. */
+  oscuro?: boolean;
   onCerrar: () => void;
   onConfirmarCobro: (cuerpo: CuerpoCobro) => void;
   onConfirmarCosto: (cuerpo: CuerpoCosto) => void;
 };
+
+const TemaCajaContext = React.createContext(false);
+
+const COLOR_OSCURO: Record<string, string> = {
+  ink: MINIMAL.tinta,
+  body: MINIMAL.tintaSuave,
+  muted: MINIMAL.tenue,
+  primary: MINIMAL_ESTADO.rechazada.texto,
+  onPrimary: MINIMAL.sobreBlanco,
+};
+
+function InstitutionalText(props: InstitutionalTextProps) {
+  const oscuro = React.useContext(TemaCajaContext);
+  if (!oscuro) return <TextoInstitucional {...props} />;
+  const color = COLOR_OSCURO[props.color ?? 'ink'] ?? props.color;
+  return <TextoInstitucional {...props} color={color} />;
+}
 
 const ANCLAS: AnclaTipo[] = ['cita', 'solicitud', 'oferta'];
 
@@ -40,10 +60,12 @@ export function CajaAlta({
   cobroInicial = null,
   edicionBloqueada = false,
   entradaLegible = null,
+  oscuro = false,
   onCerrar,
   onConfirmarCobro,
   onConfirmarCosto,
 }: Props) {
+  const styles = oscuro ? stylesOscuros : stylesClaros;
   const [paso, setPaso] = useState<'editar' | 'revisar'>(edicionBloqueada ? 'revisar' : 'editar');
   const [anclaTipo, setAnclaTipo] = useState<AnclaTipo>(cobroInicial?.ancla_tipo ?? 'cita');
   const [anclaId, setAnclaId] = useState(cobroInicial?.ancla_id ?? '');
@@ -133,6 +155,7 @@ export function CajaAlta({
       presentationStyle="overFullScreen"
       onRequestClose={cerrar}
     >
+      <TemaCajaContext.Provider value={oscuro}>
       <View style={styles.capa}>
         <Pressable
           accessibilityLabel="Cerrar registro"
@@ -266,11 +289,14 @@ export function CajaAlta({
           </ScrollView>
         </View>
       </View>
+      </TemaCajaContext.Provider>
     </Modal>
   );
 }
 
 function Opcion({ label, activo, onPress }: { label: string; activo: boolean; onPress: () => void }) {
+  const estilosOscuros = React.useContext(TemaCajaContext);
+  const styles = estilosOscuros ? stylesOscuros : stylesClaros;
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: activo }} onPress={onPress} style={[styles.opcion, activo && styles.opcionActiva]}>
       <InstitutionalText role="captionBold" color={activo ? 'onPrimary' : 'ink'}>{label}</InstitutionalText>
@@ -289,6 +315,8 @@ function Campo({
   onChange: (valor: string) => void;
   numeric?: boolean;
 }) {
+  const estilosOscuros = React.useContext(TemaCajaContext);
+  const styles = estilosOscuros ? stylesOscuros : stylesClaros;
   return (
     <View style={styles.campo}>
       <InstitutionalText role="caption" color="muted">{label}</InstitutionalText>
@@ -305,7 +333,7 @@ function Campo({
   );
 }
 
-const styles = StyleSheet.create({
+const stylesClaros = StyleSheet.create({
   capa: { flex: 1, justifyContent: 'flex-end' },
   fondo: { backgroundColor: I.surfaceDark },
   hoja: {
@@ -352,4 +380,15 @@ const styles = StyleSheet.create({
     borderWidth: BORDERS.width.thin,
     borderColor: I.hairline,
   },
+});
+
+const stylesOscuros = StyleSheet.create({
+  ...stylesClaros,
+  fondo: { ...stylesClaros.fondo, backgroundColor: 'rgba(0,0,0,0.55)' },
+  hoja: { ...stylesClaros.hoja, backgroundColor: MINIMAL.tarjeta, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
+  opcion: { ...stylesClaros.opcion, backgroundColor: MINIMAL.accionSecundaria },
+  opcionActiva: { ...stylesClaros.opcionActiva, backgroundColor: MINIMAL.blanco },
+  input: { ...stylesClaros.input, color: MINIMAL.tinta, backgroundColor: MINIMAL.fondo, borderColor: MINIMAL.bordeChip },
+  primario: { ...stylesClaros.primario, backgroundColor: MINIMAL.blanco },
+  secundario: { ...stylesClaros.secundario, borderColor: MINIMAL.bordeChip },
 });

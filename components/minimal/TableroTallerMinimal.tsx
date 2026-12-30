@@ -46,6 +46,7 @@ import {
 import { agendaProveedorService, type CitaAgendaPersonal } from '@/services/agendaProveedorService';
 import {
   AtencionHoyMinimal,
+  ProximasCitasMinimal,
   IconosMensajesNotificaciones,
   useAtencionHoyMinimal,
 } from '@/components/minimal/AtencionHoyMinimal';
@@ -133,14 +134,31 @@ export function TableroTallerMinimal({
   const gruposBase = useMemo(() => construirTableroTaller(todasCitas), [todasCitas]);
   const citasActivas = useMemo(() => citasActivasQuery.data ?? [], [citasActivasQuery.data]);
   const atencion = useAtencionHoyMinimal(enabled && !modoMecanico, citasActivas, citasActivasQuery.isSuccess);
+  const idsEnTablero = useMemo(
+    () => new Set(gruposBase.flatMap((g) => g.items.map((it) => it.id))),
+    [gruposBase],
+  );
+  // El avance de una cita ya visible en el tablero no se repite en «Requieren tu atención».
+  const itemsAtencion = useMemo(
+    () => atencion.items.filter((item) => !(
+      item.estado === 'taller'
+      && item.id.startsWith('cita-')
+      && idsEnTablero.has(Number(item.id.slice(5)))
+    )),
+    [atencion.items, idsEnTablero],
+  );
   const citasProximas = useMemo(() => {
     const ahora = new Date();
-    return citasActivas
-      .filter((c) => c.estado !== 'cancelada' && esCitaFuturaSinIniciar(c, ahora))
+    const mapa = new Map<number, CitaAgendaPersonal>();
+    for (const c of [...atencion.agenda, ...citasActivas.filter((x) => esCitaFuturaSinIniciar(x, ahora))]) {
+      if (c.estado === 'cancelada' || c.estado === 'cerrada' || idsEnTablero.has(c.id)) continue;
+      mapa.set(c.id, c);
+    }
+    return Array.from(mapa.values())
       .sort((a, b) => (a.fecha_servicio || '').localeCompare(b.fecha_servicio || '')
         || (a.hora_servicio || '').localeCompare(b.hora_servicio || ''))
-      .slice(0, 4);
-  }, [citasActivas]);
+      .slice(0, 3);
+  }, [atencion.agenda, citasActivas, idsEnTablero]);
   const grupos = useMemo(
     () => filtrarTableroTaller(gruposBase, busqueda),
     [gruposBase, busqueda],
@@ -222,10 +240,8 @@ export function TableroTallerMinimal({
                 <TextoMinimal peso="semi" size={width < 420 ? 26 : 30} style={styles.titulo} accessibilityRole="header">
                   En el taller
                 </TextoMinimal>
-                <TextoMinimal size={15} color={MINIMAL.tenue} style={styles.subtitulo} testID="tablero-minimal-subtitulo">
-                  {totalAutos === 0
-                    ? 'Sin autos activos en el taller'
-                    : `${totalAutos} ${totalAutos === 1 ? 'auto' : 'autos'} · ordenados por etapa`}
+                <TextoMinimal size={15} color={MINIMAL.tenue} numberOfLines={1} style={styles.subtitulo} testID="tablero-minimal-subtitulo">
+                  {`${totalAutos} ${totalAutos === 1 ? 'auto' : 'autos'}`}
                 </TextoMinimal>
               </View>
               <View style={styles.headerAcciones}>
@@ -286,7 +302,7 @@ export function TableroTallerMinimal({
             ) : null}
 
             {!modoMecanico && !busqueda.trim() ? (
-              <AtencionHoyMinimal items={atencion.items} agenda={atencion.agenda} citasProximas={citasProximas} />
+              <AtencionHoyMinimal items={itemsAtencion} />
             ) : null}
 
             {/* Cuerpo */}
@@ -389,6 +405,9 @@ export function TableroTallerMinimal({
                 })}
               </View>
             )}
+            {!modoMecanico && !busqueda.trim() && !cargando ? (
+              <ProximasCitasMinimal citas={citasProximas} />
+            ) : null}
           </View>
         </ScrollView>
 

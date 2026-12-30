@@ -34,6 +34,7 @@ import {
   type PedidoHoy,
 } from '@/components/home/hoy21/modelo';
 import { haptics } from '@/utils/haptics';
+import { parseFechaLocal, startOfDay } from '@/utils/fechaLocal';
 
 /**
  * Lo accionable que mostraba HomeAttentionFeed en Hoy, en versión compacta y oscura:
@@ -113,15 +114,7 @@ export function IconosMensajesNotificaciones() {
   );
 }
 
-export function AtencionHoyMinimal({
-  items,
-  agenda,
-  citasProximas,
-}: {
-  items: ItemHoy[];
-  agenda: CitaAgendaPersonal[];
-  citasProximas: CitaAgendaPersonal[];
-}) {
+export function AtencionHoyMinimal({ items }: { items: ItemHoy[] }) {
   const reducir = useReducedMotion();
   const verMontos = useVerMontos();
   const { puede } = useAuth();
@@ -146,12 +139,10 @@ export function AtencionHoyMinimal({
     else item.abrir?.();
   }, []);
 
-  const proximas = citasProximas;
-
   return (
-    <View style={s.bloque}>
+    <>
       {total > 0 ? (
-        <View style={s.card} testID="tablero-minimal-atencion">
+        <View style={[s.card, { marginBottom: 18 }]} testID="tablero-minimal-atencion">
           <Pressable
             onPress={() => { haptics.seleccion(); setAbierto((v) => !v); }}
             style={({ pressed }) => [s.cabecera, pressed && s.presionado]}
@@ -212,29 +203,47 @@ export function AtencionHoyMinimal({
         </View>
       ) : null}
 
-      {agenda.length > 0 || proximas.length > 0 ? (
-        <View style={s.card} testID="tablero-minimal-agenda-hoy">
-          <View style={s.cabecera}>
-            <TextoMinimal peso="medio" size={16} style={s.crece}>Próximas citas</TextoMinimal>
-            <Pressable
-              onPress={() => router.push('/(tabs)/calendario' as Href)}
-              style={s.enlace}
-              accessibilityRole="button"
-              accessibilityLabel="Ver agenda"
-            >
-              <TextoMinimal size={14} color={MINIMAL.tenue}>Ver agenda</TextoMinimal>
-            </Pressable>
-          </View>
-          {agenda.map((cita) => <FilaCita key={cita.id} cita={cita} prefijo={cita.hora_servicio?.slice(0, 5) || ''} />)}
-          {proximas.map((cita) => {
-            const d = cita.fecha_servicio ? new Date(`${String(cita.fecha_servicio).slice(0, 10)}T12:00:00`) : null;
-            const fecha = d && !Number.isNaN(d.getTime())
-              ? d.toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '')
-              : '';
-            return <FilaCita key={cita.id} cita={cita} prefijo={[fecha, cita.hora_servicio?.slice(0, 5)].filter(Boolean).join(' ')} />;
-          })}
-        </View>
-      ) : null}
+    </>
+  );
+}
+
+export function ProximasCitasMinimal({ citas }: { citas: CitaAgendaPersonal[] }) {
+  const abrirAgenda = () => router.push('/(tabs)/calendario' as Href);
+  if (citas.length === 0) {
+    return (
+      <Pressable
+        onPress={abrirAgenda}
+        style={({ pressed }) => [s.accesoAgenda, pressed && s.presionado]}
+        accessibilityRole="button"
+        accessibilityLabel="Ver agenda"
+        testID="tablero-minimal-agenda-hoy"
+      >
+        <TextoMinimal size={14} color={MINIMAL.tenue}>Ver agenda</TextoMinimal>
+        <ChevronRight size={16} color={MINIMAL.apagado} strokeWidth={1.8} />
+      </Pressable>
+    );
+  }
+  const ahora = new Date();
+  return (
+    <View style={[s.card, s.proximas]} testID="tablero-minimal-agenda-hoy">
+      <View style={s.cabecera}>
+        <TextoMinimal peso="medio" size={16} style={s.crece}>Próximas citas</TextoMinimal>
+        <Pressable
+          onPress={abrirAgenda}
+          style={s.enlace}
+          accessibilityRole="button"
+          accessibilityLabel="Ver agenda"
+        >
+          <TextoMinimal size={14} color={MINIMAL.tenue}>Ver agenda</TextoMinimal>
+        </Pressable>
+      </View>
+      {citas.slice(0, 3).map((cita) => {
+        const d = parseFechaLocal(cita.fecha_servicio);
+        const esHoy = d != null && startOfDay(d).getTime() === startOfDay(ahora).getTime();
+        const hora = cita.hora_servicio?.slice(0, 5) || '';
+        const fecha = d ? d.toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '') : '';
+        return <FilaCita key={cita.id} cita={cita} prefijo={esHoy ? hora : [fecha, hora].filter(Boolean).join(' ')} />;
+      })}
     </View>
   );
 }
@@ -289,7 +298,8 @@ function FilaCita({ cita, prefijo }: { cita: CitaAgendaPersonal; prefijo: string
 }
 
 const s = StyleSheet.create({
-  bloque: { gap: 12, marginBottom: 18 },
+  proximas: { marginTop: 20 },
+  accesoAgenda: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 44, marginTop: 12 },
   card: {
     backgroundColor: MINIMAL.tarjeta,
     borderRadius: 22,
@@ -310,7 +320,7 @@ const s = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: MINIMAL.borde,
   },
-  hora: { minWidth: 48 },
+  hora: { minWidth: 48, maxWidth: '38%' },
   enlace: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   verMas: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: MINIMAL.borde },
   presionado: { opacity: 0.7 },
