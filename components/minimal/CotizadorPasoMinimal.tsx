@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState,
   Keyboard,
   KeyboardAvoidingView,
   Linking,
@@ -99,13 +100,19 @@ import {
 import { totalesDesdeLineas } from '@/utils/totalesCotizacion';
 import { DesgloseCotizacionMinimal, SeccionDesplegableMinimal } from '@/components/minimal/DesgloseCotizacionMinimal';
 import { CotizadorSkeletonMinimal } from '@/components/minimal/CotizadorSkeletonMinimal';
+import { OndasVozMinimal } from '@/components/minimal/OndasVozMinimal';
 import {
+  CANTIDAD_BARRAS_VOZ,
+  combinarTextoDictado,
   crearReconocimientoSpeech,
   detectarModoDictadoWeb,
-  elegirMimeAudioGrabacion,
+  esNavegadorIos,
+  extraerTextoSpeechEvent,
+  iniciarMedidorVolumenMicrofono,
   MENSAJE_DICTADO_NO_SOPORTADO,
+  MENSAJE_DICTADO_TECLADO_IOS,
   mensajeErrorMicrofono,
-  soportaMediaRecorderWeb,
+  soportaMedidorVolumenWeb,
   type SpeechRecognitionLike,
 } from '@/utils/dictadoVoz';
 import { desglosePrecioCotizacion } from '@/utils/desgloseCotizacionMinimal';
@@ -313,15 +320,17 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
 
   const [pedidoTexto, setPedidoTexto] = useState(() => descripcion || servicioNombre);
   const [escuchando, setEscuchando] = useState(false);
-  const [transcribiendo, setTranscribiendo] = useState(false);
+  const [nivelesVoz, setNivelesVoz] = useState<number[] | null>(null);
+  const [avisoTecladoIos, setAvisoTecladoIos] = useState(false);
   const [errorDictado, setErrorDictado] = useState<string | null>(null);
   const [planPrevio, setPlanPrevio] = useState<PlanPedidoPrevio | null>(null);
   const [cargandoPlan, setCargandoPlan] = useState(false);
   const [guardandoDatos, setGuardandoDatos] = useState(false);
+  const pedidoInputRef = useRef<TextInput | null>(null);
   const reconocimientoRef = useRef<SpeechRecognitionLike | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
+  const detenerMedidorRef = useRef<(() => void) | null>(null);
+  const watchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dictadoActivoIdRef = useRef(0);
   const modoDictado = useMemo(() => detectarModoDictadoWeb(), []);
   const dictadoDisponible = modoDictado !== 'none';
 
@@ -341,25 +350,84 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   const { data: inbox = [] } = useChatInboxQuery(visible && !cotizacion);
   const contactos = useMemo(() => contactosDesdeInbox(inbox), [inbox]);
 
-  useEffect(() => {
-    return () => {
+  const liberarDictado = useCallback(() => {
+    dictadoActivoIdRef.current += 1;
+    if (watchdogRef.current !== null) {
+      clearTimeout(watchdogRef.current);
+      watchdogRef.current = null;
+    }
+    const rec = reconocimientoRef.current;
+    reconocimientoRef.current = null;
+    if (rec) {
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      rec.onstart = null;
+      rec.onaudiostart = null;
       try {
-        reconocimientoRef.current?.stop();
+        rec.stop();
+      } catch {
+        try {
+          rec.abort?.();
+        } catch {
+          // noop
+        }
+      }
+    }
+    const detenerMedidor = detenerMedidorRef.current;
+    detenerMedidorRef.current = null;
+    if (detenerMedidor) {
+      try {
+        detenerMedidor();
       } catch {
         // noop
       }
-      try {
-        recorderRef.current?.stop();
-      } catch {
-        // noop
-      }
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      reconocimientoRef.current = null;
-      recorderRef.current = null;
-      streamRef.current = null;
-    };
+    }
+    setEscuchando(false);
+    setNivelesVoz(null);
   }, []);
 
+  // Libera el micrófono al desmontar, cerrar el modal o cambiar de vista
+  useEffect(() => {
+    if (!visible || cotizacion || faseIa !== 'idle') {
+      liberarDictado();
+    }
+  }, [cotizacion, faseIa, liberarDictado, visible]);
+
+  useEffect(() => {
+    return () => {
+      liberarDictado();
+    };
+  }, [liberarDictado]);
+
+  // Libera el micrófono si la app/pestaña pasa a segundo plano
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      const onVisibility = () => {
+        if (document.hidden) liberarDictado();
+      };
+      const onPageHide = () => liberarDictado();
+      document.addEventListener('visibilitychange', onVisibility);
+      const tieneWinEvents = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+      if (tieneWinEvents) {
+        window.addEventListener('pagehide', onPageHide);
+      }
+      return () => {
+        if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+          document.removeEventListener('visibilitychange', onVisibility);
+        }
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+          window.removeEventListener('pagehide', onPageHide);
+        }
+      };
+    }
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') liberarDictado();
+    });
+    return () => sub.remove();
+  }, [liberarDictado]);
+
+  // «Esto voy a cotizar» se actualiza al terminar de dictar o en una pausa (sin llamar por cada palabra)
   useEffect(() => {
     if (cotizacion || faseIa !== 'idle') return;
     const limpio = pedidoTexto.trim();
@@ -369,6 +437,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
       return;
     }
     let cancelado = false;
+    const esperaMs = escuchando ? 1500 : 350;
     const timer = setTimeout(() => {
       if (typeof cotizacionCanalService.interpretarPedido !== 'function') return;
       setCargandoPlan(true);
@@ -394,12 +463,12 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
         .finally(() => {
           if (!cancelado) setCargandoPlan(false);
         });
-    }, 350);
+    }, esperaMs);
     return () => {
       cancelado = true;
       clearTimeout(timer);
     };
-  }, [cotizacion, faseIa, pedidoTexto, vehiculo]);
+  }, [cotizacion, escuchando, faseIa, pedidoTexto, vehiculo]);
 
   const actualizarPedido = useCallback(
     (texto: string) => {
@@ -410,130 +479,135 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
     [onPedidoChange],
   );
 
-  const iniciarGrabacionAudio = useCallback(async () => {
-    if (!soportaMediaRecorderWeb()) {
-      setErrorDictado(MENSAJE_DICTADO_NO_SOPORTADO);
-      return;
-    }
-    setErrorDictado(null);
-    const base = pedidoTexto.trim();
+  const activarDictadoTecladoIos = useCallback((mensaje?: string) => {
+    setAvisoTecladoIos(true);
+    setErrorDictado(mensaje ?? null);
+    // Enfocar dentro del mismo gesto del usuario abre el teclado nativo en iOS
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      const mimeType = elegirMimeAudioGrabacion();
-      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-      audioChunksRef.current = [];
-      recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
-      };
-      recorder.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-        recorderRef.current = null;
-        setEscuchando(false);
-        const blob = new Blob(audioChunksRef.current, { type: mimeType || 'audio/webm' });
-        audioChunksRef.current = [];
-        if (blob.size < 100) {
-          setErrorDictado('No se grabó audio. Habla unos segundos antes de detener.');
-          return;
-        }
-        setTranscribiendo(true);
-        void cotizacionCanalService
-          .transcribirAudio(blob, mimeType || 'audio/webm')
-          .then((res) => {
-            const txt = (res?.texto || '').trim();
-            if (!res?.disponible || !txt) {
-              setErrorDictado(res?.error || 'No se pudo transcribir el audio. Intenta de nuevo.');
-              return;
-            }
-            const combinado = base ? `${base} ${txt}` : txt;
-            actualizarPedido(combinado);
-          })
-          .catch(() => {
-            setErrorDictado('No se pudo transcribir el audio en este momento.');
-          })
-          .finally(() => {
-            setTranscribiendo(false);
-          });
-      };
-      recorderRef.current = recorder;
-      setEscuchando(true);
-      haptics.ligero();
-      recorder.start();
-    } catch (err) {
-      setEscuchando(false);
-      setErrorDictado(mensajeErrorMicrofono(err));
+      pedidoInputRef.current?.focus();
+    } catch {
+      // noop
     }
-  }, [actualizarPedido, pedidoTexto]);
+  }, []);
 
   const toggleDictado = useCallback(() => {
     setErrorDictado(null);
-    if (recorderRef.current) {
-      try {
-        recorderRef.current.stop();
-      } catch {
-        setEscuchando(false);
-        recorderRef.current = null;
-      }
+    if (reconocimientoRef.current || escuchando) {
+      liberarDictado();
       return;
     }
-    if (reconocimientoRef.current) {
-      reconocimientoRef.current.stop();
-      return;
-    }
+
     const modo = detectarModoDictadoWeb();
     if (modo === 'none') {
       setErrorDictado(MENSAJE_DICTADO_NO_SOPORTADO);
       return;
     }
-    if (modo === 'media_recorder') {
-      void iniciarGrabacionAudio();
+    if (modo === 'teclado_ios') {
+      haptics.ligero();
+      activarDictadoTecladoIos();
       return;
     }
+
     const rec = crearReconocimientoSpeech();
     if (!rec) {
-      void iniciarGrabacionAudio();
+      if (esNavegadorIos()) {
+        activarDictadoTecladoIos();
+      } else {
+        setErrorDictado(MENSAJE_DICTADO_NO_SOPORTADO);
+      }
       return;
     }
+
+    setAvisoTecladoIos(false);
+    const sesionId = dictadoActivoIdRef.current + 1;
+    dictadoActivoIdRef.current = sesionId;
     const base = pedidoTexto.trim();
+    const enIos = esNavegadorIos();
+    let recibioActividad = false;
+
     reconocimientoRef.current = rec;
     setEscuchando(true);
+    setNivelesVoz(soportaMedidorVolumenWeb() ? Array(CANTIDAD_BARRAS_VOZ).fill(0) : null);
     haptics.ligero();
 
-    rec.onresult = (event) => {
-      let final = '';
-      let parcial = '';
-      for (let i = 0; i < event.results.length; i += 1) {
-        const pieza = event.results[i]?.[0]?.transcript ?? '';
-        if (event.results[i]?.isFinal) final += pieza;
-        else parcial += pieza;
-      }
-      const transcrito = (final || parcial).trim();
-      if (!transcrito) return;
-      const combinado = base ? `${base} ${transcrito}` : transcrito;
-      actualizarPedido(combinado);
+    // En Android/escritorio medimos el volumen real del micrófono en paralelo.
+    // En iOS no se abre getUserMedia para no interrumpir webkitSpeechRecognition ni fingir ondas.
+    if (soportaMedidorVolumenWeb()) {
+      void iniciarMedidorVolumenMicrofono((niveles) => {
+        if (dictadoActivoIdRef.current === sesionId) {
+          setNivelesVoz(niveles);
+        }
+      }).then((limpiar) => {
+        if (dictadoActivoIdRef.current !== sesionId) {
+          limpiar?.();
+          return;
+        }
+        if (limpiar) {
+          detenerMedidorRef.current = limpiar;
+        } else {
+          setNivelesVoz(null);
+        }
+      });
+    }
+
+    // Detección en ejecución: si el navegador expone la API pero nunca arranca ni entrega actividad,
+    // pasa rápido al dictado del teclado en iPhone en lugar de dejar «Escuchando…» vacío.
+    if (enIos) {
+      watchdogRef.current = setTimeout(() => {
+        if (dictadoActivoIdRef.current !== sesionId || recibioActividad) return;
+        liberarDictado();
+        activarDictadoTecladoIos();
+      }, 2500);
+    }
+
+    rec.onstart = () => {
+      if (dictadoActivoIdRef.current !== sesionId) return;
+      recibioActividad = true;
     };
+    rec.onaudiostart = () => {
+      if (dictadoActivoIdRef.current !== sesionId) return;
+      recibioActividad = true;
+    };
+
+    rec.onresult = (event) => {
+      if (dictadoActivoIdRef.current !== sesionId) return;
+      recibioActividad = true;
+      if (watchdogRef.current !== null) {
+        clearTimeout(watchdogRef.current);
+        watchdogRef.current = null;
+      }
+      const { final, parcial } = extraerTextoSpeechEvent(event);
+      if (!final && !parcial) return;
+      actualizarPedido(combinarTextoDictado(base, final, parcial));
+    };
+
     rec.onerror = (ev) => {
-      setEscuchando(false);
-      reconocimientoRef.current = null;
-      if (ev?.error === 'service-not-allowed' && soportaMediaRecorderWeb()) {
-        void iniciarGrabacionAudio();
+      if (dictadoActivoIdRef.current !== sesionId) return;
+      const errCode = ev?.error || '';
+      liberarDictado();
+      if (enIos && (errCode === 'service-not-allowed' || errCode === 'audio-capture' || errCode === 'aborted')) {
+        activarDictadoTecladoIos();
         return;
       }
       setErrorDictado(mensajeErrorMicrofono(ev));
     };
+
     rec.onend = () => {
-      setEscuchando(false);
-      reconocimientoRef.current = null;
+      if (dictadoActivoIdRef.current !== sesionId) return;
+      liberarDictado();
     };
+
     try {
       rec.start();
     } catch (err) {
-      setEscuchando(false);
-      reconocimientoRef.current = null;
-      setErrorDictado(mensajeErrorMicrofono(err));
+      liberarDictado();
+      if (enIos) {
+        activarDictadoTecladoIos();
+      } else {
+        setErrorDictado(mensajeErrorMicrofono(err));
+      }
     }
-  }, [actualizarPedido, iniciarGrabacionAudio, pedidoTexto]);
+  }, [activarDictadoTecladoIos, actualizarPedido, escuchando, liberarDictado, pedidoTexto]);
 
   const dudasPendientes = useMemo(() => dudasPendientesCotizacion(cotizacion), [cotizacion]);
   const specsPendientes = useMemo(
@@ -1643,15 +1717,24 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
             {vistaActual === 'pedido' ? (
               <View style={styles.composerDock}>
                 <View style={styles.composer}>
-                  {escuchando || transcribiendo ? (
-                    <View style={styles.escuchandoRow}>
-                      <View style={styles.pulsoPunto} />
+                  {escuchando ? (
+                    <View style={styles.escuchandoRow} testID="cotizador-minimal-escuchando">
+                      <OndasVozMinimal niveles={nivelesVoz} reducir={reducir} />
                       <TextoMinimal size={13} color={MINIMAL.tenue}>
-                        {transcribiendo ? 'Transcribiendo audio…' : 'Escuchando…'}
+                        Escuchando…
+                      </TextoMinimal>
+                    </View>
+                  ) : null}
+                  {avisoTecladoIos && !escuchando ? (
+                    <View style={styles.tecladoHintRow} testID="cotizador-minimal-dictado-teclado">
+                      <Mic size={14} color={MINIMAL.secundario} strokeWidth={1.8} />
+                      <TextoMinimal size={13} color={MINIMAL.secundario} style={styles.tecladoHintTexto}>
+                        {MENSAJE_DICTADO_TECLADO_IOS}
                       </TextoMinimal>
                     </View>
                   ) : null}
                   <TextInput
+                    ref={pedidoInputRef}
                     value={pedidoTexto}
                     onChangeText={actualizarPedido}
                     placeholder="Describe el servicio"
@@ -1665,7 +1748,6 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                   <View style={styles.crow}>
                     <Pressable
                       onPress={toggleDictado}
-                      disabled={transcribiendo}
                       style={[
                         styles.mic,
                         escuchando && styles.micActivo,
@@ -1677,7 +1759,9 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                           ? 'Dictado no disponible en este navegador'
                           : escuchando
                             ? 'Detener dictado'
-                            : 'Dictar por voz'
+                            : modoDictado === 'teclado_ios'
+                              ? 'Dictar con el teclado del iPhone'
+                              : 'Dictar por voz'
                       }
                       testID="cotizador-minimal-dictar"
                     >
@@ -1688,16 +1772,15 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                       )}
                     </Pressable>
                     <TextoMinimal size={14} color="#9C9CA3" style={styles.miclbl}>
-                      {transcribiendo
-                        ? 'Transcribiendo…'
-                        : escuchando
-                          ? 'Detener'
-                          : dictadoDisponible
-                            ? 'Dictar'
-                            : 'Sin micrófono'}
+                      {escuchando
+                        ? 'Detener'
+                        : dictadoDisponible
+                          ? 'Dictar'
+                          : 'Sin micrófono'}
                     </TextoMinimal>
                     <Pressable
                       onPress={() => {
+                        liberarDictado();
                         haptics.medio();
                         ejecutarPedido('generar');
                       }}
@@ -2401,7 +2484,24 @@ const styles = StyleSheet.create({
   escuchandoRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+    minHeight: 24,
+  },
+  tecladoHintRow: {
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: MINIMAL.elevado,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
+  },
+  tecladoHintTexto: {
+    flex: 1,
+    lineHeight: 18,
   },
   puntoVivo: {
     width: 8,
