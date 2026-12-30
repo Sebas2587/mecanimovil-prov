@@ -1,4 +1,17 @@
 import React from 'react';
+jest.mock('react-native-reanimated', () => {
+  const { View } = require('react-native');
+  return {
+    __esModule: true,
+    default: { View },
+    FadeIn: { duration: () => undefined },
+    Easing: { out: () => undefined, cubic: undefined },
+    useReducedMotion: () => true,
+    useSharedValue: (v: unknown) => ({ value: v }),
+    useAnimatedStyle: (fn: () => unknown) => fn(),
+    withTiming: (v: unknown) => v,
+  };
+});
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';

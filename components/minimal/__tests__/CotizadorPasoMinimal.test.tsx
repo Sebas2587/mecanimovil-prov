@@ -1,4 +1,6 @@
 import React from 'react';
+jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+jest.mock('@/hooks/useVerMontos', () => ({ useVerMontos: () => true }));
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { CotizadorPasoMinimal, type CotizadorPasoMinimalProps } from '@/components/minimal/CotizadorPasoMinimal';
 import { VEHICULO_PATENTE_VACIO } from '@/components/chats/VehiculoPatenteSection';

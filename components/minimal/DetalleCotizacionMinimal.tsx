@@ -24,6 +24,7 @@ import {
   PlacaPatente,
   TextoMinimal,
 } from '@/components/minimal/base';
+import { DesgloseCotizacionMinimal } from '@/components/minimal/DesgloseCotizacionMinimal';
 import { useFuenteMinimal } from '@/components/minimal/fuente';
 import { MINIMAL } from '@/components/minimal/tokens';
 import { RegistrarCompraCard } from '@/components/cotizacion/RegistrarCompraCard';
@@ -282,71 +283,9 @@ export function DetalleCotizacionMinimal({
 
                   <View style={styles.dsep} />
 
-                  {verMontos ? (
-                    <>
-                      <View style={styles.row}>
-                        <TextoMinimal size={16} color="#E4E4E7" style={styles.rowLabel}>
-                          Mano de obra
-                        </TextoMinimal>
-                        <TextoMinimal peso="medio" size={16} style={styles.tabular}>
-                          {resumen.manoObraMonto == null
-                            ? 'Incompleto'
-                            : formatearMontoCLP(resumen.manoObraMonto)}
-                        </TextoMinimal>
-                      </View>
+                  <DesgloseCotizacionMinimal cotizacion={cotizacion} testID="detalle-minimal-desglose" />
 
-                      {resumen.repuestosCantidad > 0 ? (
-                        <View style={styles.row}>
-                          <TextoMinimal size={16} color="#E4E4E7" style={styles.rowLabel}>
-                            {`Repuestos (${resumen.repuestosCantidad})`}
-                          </TextoMinimal>
-                          <TextoMinimal peso="medio" size={16} style={styles.tabular}>
-                            {resumen.repuestosMonto == null
-                              ? 'Incompleto'
-                              : formatearMontoCLP(resumen.repuestosMonto)}
-                          </TextoMinimal>
-                        </View>
-                      ) : null}
-
-                      {resumen.descuentoClp > 0 ? (
-                        <View style={styles.row}>
-                          <TextoMinimal size={16} color="#E4E4E7" style={styles.rowLabel}>
-                            Descuento
-                          </TextoMinimal>
-                          <TextoMinimal peso="medio" size={16} style={styles.tabular}>
-                            {`−${formatearMontoCLP(resumen.descuentoClp)}`}
-                          </TextoMinimal>
-                        </View>
-                      ) : null}
-
-                      <View style={styles.dsep} />
-
-                      <View style={[styles.row, styles.rowBig, !resumen.sumaParcialTexto && styles.rowLast]}>
-                        <TextoMinimal size={16} color={MINIMAL.tenue}>
-                          Total
-                        </TextoMinimal>
-                        <TextoMinimal
-                          peso="semi"
-                          size={24}
-                          style={[styles.totalVal, styles.tabular]}
-                          testID="detalle-minimal-total"
-                        >
-                          {resumen.totalTexto}
-                        </TextoMinimal>
-                      </View>
-
-                      {resumen.sumaParcialTexto ? (
-                        <View style={[styles.row, styles.rowLast]}>
-                          <TextoMinimal size={13} color={MINIMAL.apagado}>
-                            Suma parcial
-                          </TextoMinimal>
-                          <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue} style={styles.tabular}>
-                            {resumen.sumaParcialTexto}
-                          </TextoMinimal>
-                        </View>
-                      ) : null}
-                    </>
-                  ) : (
+                  {!verMontos ? (
                     <>
                       <View style={styles.row}>
                         <TextoMinimal size={16} color="#E4E4E7">
@@ -362,7 +301,7 @@ export function DetalleCotizacionMinimal({
                         </TextoMinimal>
                       </View>
                     </>
-                  )}
+                  ) : null}
                 </View>
 
                 {/* Seguimiento desplegable ligero (solo datos reales) */}

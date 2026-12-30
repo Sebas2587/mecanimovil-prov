@@ -1,4 +1,5 @@
 import React from 'react';
+jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 import { render, fireEvent } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { CotizacionCanal } from '@/services/cotizacionCanalService';
@@ -12,6 +13,10 @@ jest.mock('react-native-reanimated', () => {
     default: { View },
     FadeIn: { duration: () => undefined },
     useReducedMotion: () => true,
+    Easing: { out: () => undefined, cubic: undefined },
+    useSharedValue: (v: unknown) => ({ value: v }),
+    useAnimatedStyle: (fn: () => unknown) => fn(),
+    withTiming: (v: unknown) => v,
   };
 });
 jest.mock('@/components/minimal/fuente', () => ({ useFuenteMinimal: () => false }));
@@ -103,7 +108,7 @@ describe('DetalleCotizacionMinimal', () => {
     );
 
     expect(getByTestId('detalle-minimal-estado-titulo').props.children).toBe('Enviada');
-    expect(getByTestId('detalle-minimal-total').props.children).toBe('$82.400');
+    expect(getByTestId('detalle-minimal-desglose-total').props.children).toBe('$82.400');
     expect(queryByTestId('detalle-minimal-seguimiento-lista')).toBeNull();
 
     await fireEvent.press(getByTestId('detalle-minimal-seguimiento-toggle'));
@@ -142,7 +147,7 @@ describe('DetalleCotizacionMinimal', () => {
         <DetalleCotizacionMinimal {...props} />
       </SafeAreaProvider>,
     );
-    expect(queryByTestId('detalle-minimal-total')).toBeNull();
+    expect(queryByTestId('detalle-minimal-desglose-total')).toBeNull();
     expect(getByText(/permiso de finanzas/i)).toBeTruthy();
   });
 });

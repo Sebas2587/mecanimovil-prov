@@ -36,7 +36,7 @@ describe('seguimiento minimalista de cotizaciones', () => {
 
   it('usa estados reales para borrador, aceptada, agendada y rechazada', () => {
     expect(estadoSeguimiento(cot({ estado: 'borrador' }), false, AHORA).etiqueta).toBe('Por revisar');
-    expect(estadoSeguimiento(cot({ estado: 'aceptada' }), false, AHORA).etiqueta).toBe('Aceptada');
+    expect(estadoSeguimiento(cot({ estado: 'aceptada' }), false, AHORA).etiqueta).toBe('Aprobada');
     expect(estadoSeguimiento(cot({ estado: 'rechazada' }), false, AHORA).etiqueta).toBe('Rechazada');
     expect(estadoSeguimiento(cot({ estado: 'expirada' }), false, AHORA).etiqueta).toBe('Vencida');
   });

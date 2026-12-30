@@ -95,6 +95,7 @@ import {
   textoMargenPct,
 } from '@/utils/margenRepuestos';
 import { totalesDesdeLineas } from '@/utils/totalesCotizacion';
+import { DesgloseCotizacionMinimal, SeccionDesplegableMinimal } from '@/components/minimal/DesgloseCotizacionMinimal';
 import { alertasValidacionVisibles } from '@/utils/validacionCotizacion';
 import { haptics } from '@/utils/haptics';
 import { showAlert } from '@/utils/platformAlert';
@@ -1102,9 +1103,13 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                     <View style={styles.brk}>
 
                       {/* Mano de obra */}
-                      <TextoMinimal peso="medio" size={13} color={MINIMAL.apagado} style={styles.brkH}>
-                        Mano de obra
-                      </TextoMinimal>
+                      <SeccionDesplegableMinimal
+                        titulo="Mano de obra"
+                        cantidad={lineasMo.length}
+                        desplegable={lineasMo.length + repuestosCobrados.length > 1 && lineasMo.length > 0}
+                        inicialAbierta
+                        testID="cotizador-minimal-mano-obra"
+                      >
                       {lineasMo.map((mo) => {
                         const editando = edicion?.tipo === 'mo' && edicion.id === mo.id;
                         if (editando) {
@@ -1193,10 +1198,15 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                           </Pressable>
                         );
                       })}
+                      </SeccionDesplegableMinimal>
                       {/* Repuestos */}
-                      <TextoMinimal peso="medio" size={13} color={MINIMAL.apagado} style={styles.brkH}>
-                        Repuestos
-                      </TextoMinimal>
+                      <SeccionDesplegableMinimal
+                        titulo="Repuestos"
+                        cantidad={repuestosCobrados.length}
+                        desplegable={lineasMo.length + repuestosCobrados.length > 1 && repuestosCobrados.length > 0}
+                        inicialAbierta
+                        testID="cotizador-minimal-repuestos"
+                      >
                       {repuestosCobrados.length === 0 ? (
                         <TextoMinimal size={14} color={MINIMAL.apagado} style={styles.vacioLinea}>
                           Sin repuestos agregados
@@ -1346,7 +1356,18 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                           );
                         })
                       )}
+                      </SeccionDesplegableMinimal>
                     </View>
+
+                    {cotizacion ? (
+                    <DesgloseCotizacionMinimal
+                      cotizacion={cotizacion}
+                      soloTotales
+                      ocultarTotal
+                      style={styles.desgloseResultado}
+                      testID="cotizador-minimal-desglose"
+                    />
+                    ) : null}
 
                     <View style={styles.totalBloque}>
                       <View style={styles.totalFila}>
@@ -2696,6 +2717,9 @@ const styles = StyleSheet.create({
   },
   brk: {
     marginTop: 18,
+  },
+  desgloseResultado: {
+    marginTop: 14,
   },
   brkH: {
     marginTop: 18,

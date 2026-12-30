@@ -20,6 +20,7 @@ import {
   PlacaPatente,
   TextoMinimal,
 } from '@/components/minimal/base';
+import { DesgloseCotizacionMinimal } from '@/components/minimal/DesgloseCotizacionMinimal';
 import { useFuenteMinimal } from '@/components/minimal/fuente';
 import { MINIMAL } from '@/components/minimal/tokens';
 import { useEquipoTallerQuery } from '@/hooks/useEquipoTallerQuery';
@@ -449,20 +450,7 @@ export function AgendarCitaMinimalSheet({
                       {vehCompleto}
                     </TextoMinimal>
                     <View style={styles.dsep} />
-                    <View style={[styles.drow, !verMontos && styles.rowLast]}>
-                      <TextoMinimal size={16} color="#E4E4E7">Servicio</TextoMinimal>
-                      <TextoMinimal peso="medio" size={16} numberOfLines={1} style={styles.drowVal}>
-                        {servicio}
-                      </TextoMinimal>
-                    </View>
-                    {verMontos && totalTexto ? (
-                      <View style={[styles.drow, styles.rowLast]}>
-                        <TextoMinimal size={16} color={MINIMAL.tenue}>Total</TextoMinimal>
-                        <TextoMinimal peso="semi" size={18} style={styles.tabular}>
-                          {totalTexto}
-                        </TextoMinimal>
-                      </View>
-                    ) : null}
+                    <DesgloseCotizacionMinimal cotizacion={cotizacion} testID="agendada-desglose" />
                   </View>
                 ) : null}
               </ScrollView>

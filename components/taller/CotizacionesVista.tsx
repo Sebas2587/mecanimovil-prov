@@ -78,7 +78,7 @@ const FILTROS: { value: Filtro; label: string }[] = [
   { value: 'todas', label: 'Todas' },
   { value: 'borrador', label: 'Borradores' },
   { value: 'enviada', label: 'Enviadas' },
-  { value: 'aceptada', label: 'Aceptadas' },
+  { value: 'aceptada', label: 'Aprobadas' },
   { value: 'agendada', label: 'En agenda' },
   { value: 'entregada', label: 'Terminadas' },
   { value: 'rechazada', label: 'Rechazadas' },

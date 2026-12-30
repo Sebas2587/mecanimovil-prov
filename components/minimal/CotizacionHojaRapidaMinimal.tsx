@@ -27,6 +27,7 @@ import {
   PlacaPatente,
   TextoMinimal,
 } from '@/components/minimal/base';
+import { DesgloseCotizacionMinimal } from '@/components/minimal/DesgloseCotizacionMinimal';
 import { useFuenteMinimal } from '@/components/minimal/fuente';
 import { MINIMAL } from '@/components/minimal/tokens';
 import { useVerMontos } from '@/hooks/useVerMontos';
@@ -204,42 +205,9 @@ export function CotizacionHojaRapidaMinimal({
                   </View>
 
                   {/* Desglose compacto */}
-                  {verMontos ? (
+                  {cotizacion ? (
                     <View style={styles.card}>
-                      {lineas.map((linea) => (
-                        <View key={linea.id} style={styles.row}>
-                          <TextoMinimal size={15} color="#E4E4E7" style={styles.flex} numberOfLines={1}>
-                            {linea.label}{linea.cantidad > 1 ? ` × ${linea.cantidad}` : ''}
-                          </TextoMinimal>
-                          <TextoMinimal peso="medio" size={15} style={styles.tabular}>
-                            {linea.sugerida && !linea.cobra
-                              ? 'No se cobra'
-                              : (linea.monto == null ? 'Incompleto' : formatearMontoCLP(linea.monto))}
-                          </TextoMinimal>
-                        </View>
-                      ))}
-                      {(cotizacion.descuento_clp || 0) > 0 ? (
-                        <View style={styles.row}>
-                          <TextoMinimal size={15} color={MINIMAL.servicio}>Descuento</TextoMinimal>
-                          <TextoMinimal peso="medio" size={15} style={styles.tabular}>
-                            −{formatearMontoCLP(cotizacion.descuento_clp)}
-                          </TextoMinimal>
-                        </View>
-                      ) : null}
-                      <View style={[styles.row, styles.rowTotal, !parcialTexto && styles.rowLast]}>
-                        <TextoMinimal size={16} color={MINIMAL.tenue}>Total</TextoMinimal>
-                        <TextoMinimal peso="semi" size={22} style={styles.tabular}>
-                          {textoTotalCobradoAlCliente(cotizacion)}
-                        </TextoMinimal>
-                      </View>
-                      {parcialTexto ? (
-                        <View style={[styles.row, styles.rowLast]}>
-                          <TextoMinimal size={13} color={MINIMAL.apagado}>Suma parcial</TextoMinimal>
-                          <TextoMinimal size={13} color={MINIMAL.tenue} style={styles.tabular}>
-                            {parcialTexto}
-                          </TextoMinimal>
-                        </View>
-                      ) : null}
+                      <DesgloseCotizacionMinimal cotizacion={cotizacion} testID="hoja-rapida-desglose" />
                     </View>
                   ) : null}
 

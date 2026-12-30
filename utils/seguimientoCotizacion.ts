@@ -60,7 +60,7 @@ export function estadoSeguimiento(
     if (c.visto_en) return { etiqueta: 'Vista sin respuesta', tono: 'vista', requiereAccion: false };
     return { etiqueta: 'Enviada sin abrir', tono: 'enviada', requiereAccion: false };
   }
-  if (vista === 'aceptada') return { etiqueta: 'Aceptada', tono: 'ok', requiereAccion: true };
+  if (vista === 'aceptada') return { etiqueta: 'Aprobada', tono: 'ok', requiereAccion: true };
   if (vista === 'agendada') return { etiqueta: 'Agendada', tono: 'agendada', requiereAccion: false };
   if (vista === 'entregada') return { etiqueta: 'Terminada', tono: 'ok', requiereAccion: false };
   if (c.estado === 'expirada') return { etiqueta: 'Vencida', tono: 'rechazada', requiereAccion: false };
