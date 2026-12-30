@@ -2488,6 +2488,7 @@ const styles = StyleSheet.create({
     minHeight: 24,
   },
   tecladoHintRow: {
+    marginBottom: 8,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
