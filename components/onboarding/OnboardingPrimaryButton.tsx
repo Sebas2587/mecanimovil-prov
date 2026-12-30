@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 import { TextoMinimal } from '@/components/minimal/base';
-import { MINIMAL } from '@/components/minimal/tokens';
+import { MINIMAL, MINIMAL_ESPACIO as E, MINIMAL_MEDIDA as M, MINIMAL_RADIO as R } from '@/components/minimal/tokens';
 
 type Props = {
   label: string;
@@ -38,14 +38,14 @@ export default function OnboardingPrimaryButton({
 const s = StyleSheet.create({
   boton: {
     width: '100%',
-    minHeight: 52,
-    borderRadius: 26,
+    minHeight: M.control,
+    borderRadius: R.pildora,
     backgroundColor: MINIMAL.blanco,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 18,
+    gap: E.sm,
+    paddingHorizontal: E.xl,
   },
   apagado: { opacity: 0.45 },
   presionado: { opacity: 0.78 },

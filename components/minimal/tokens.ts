@@ -40,6 +40,7 @@ export type TonoEstadoMinimal = keyof typeof MINIMAL_ESTADO;
 export const MINIMAL_RADIO = {
   tarjeta: 22,
   resumen: 22,
+  control: 16,
   pildora: 999,
   placa: 8,
 } as const;
@@ -49,4 +50,85 @@ export const MINIMAL_FUENTE = {
   medio: 'Inter_500Medium',
   semi: 'Inter_600SemiBold',
   negrita: 'Inter_700Bold',
+} as const;
+
+/** Escala de espaciado compartida, en múltiplos de 4 y 8. */
+export const MINIMAL_ESPACIO = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  xxl: 24,
+  xxxl: 32,
+  seccion: 40,
+  amplia: 48,
+  margen: 20,
+  entreCampos: 20,
+  entreSecciones: 40,
+} as const;
+
+export const MINIMAL_MEDIDA = {
+  controlMinimo: 44,
+  control: 52,
+  fila: 80,
+  opcion: 112,
+  progreso: 2,
+  anchoAcceso: 520,
+  anchoContenido: 640,
+} as const;
+
+export const MINIMAL_TEXTO = {
+  titulo: {
+    fontSize: 28,
+    lineHeight: 36,
+    letterSpacing: -0.6,
+    fontFamily: MINIMAL_FUENTE.semi,
+    color: MINIMAL.tinta,
+    textAlign: 'left',
+  },
+  seccion: {
+    fontSize: 18,
+    lineHeight: 24,
+    fontFamily: MINIMAL_FUENTE.semi,
+    color: MINIMAL.tinta,
+    textAlign: 'left',
+  },
+  cuerpo: {
+    fontSize: 16,
+    lineHeight: 24,
+    fontFamily: MINIMAL_FUENTE.regular,
+    color: MINIMAL.tinta,
+    textAlign: 'left',
+  },
+  etiqueta: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontFamily: MINIMAL_FUENTE.medio,
+    color: MINIMAL.secundario,
+    textAlign: 'left',
+  },
+  secundario: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontFamily: MINIMAL_FUENTE.regular,
+    color: MINIMAL.tenue,
+  },
+} as const;
+
+export const MINIMAL_TARJETA = {
+  alignSelf: 'stretch',
+  width: '100%',
+  backgroundColor: MINIMAL.tarjeta,
+  borderRadius: MINIMAL_RADIO.tarjeta,
+  borderWidth: 0,
+  padding: MINIMAL_ESPACIO.xl,
+  shadowOpacity: 0,
+  elevation: 0,
+} as const;
+
+export const MINIMAL_CONTROL = {
+  minHeight: MINIMAL_MEDIDA.control,
+  borderRadius: MINIMAL_RADIO.tarjeta - 6,
+  paddingHorizontal: MINIMAL_ESPACIO.lg,
 } as const;

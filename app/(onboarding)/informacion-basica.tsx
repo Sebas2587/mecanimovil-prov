@@ -34,6 +34,7 @@ import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import ChileAddressField from '@/components/forms/ChileAddressField';
 import type { ChileFormattedAddress } from '@/utils/chileAddressSearch';
 import logger from '@/utils/logger';
+import { MINIMAL_TEXTO } from '@/components/minimal/tokens';
 
 const DEBOUNCE_MS = 500;
 
@@ -632,16 +633,16 @@ export default function InformacionBasicaScreen() {
         icon="business-outline"
       />
 
-      <Card elevated padding="host" style={{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }}>
+      <View>
         {renderTallerForm()}
-      </Card>
+      </View>
     </OnboardingScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
   inputGroup: {
-    marginBottom: 16,
+    marginBottom: 24,
   },
   label: onboardingStyles.label,
   input: onboardingStyles.input,
@@ -662,12 +663,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: I.hairline,
-    borderRadius: 12,
-    backgroundColor: I.canvas,
-    paddingHorizontal: 12,
+    borderRadius: 16,
+    backgroundColor: I.paper,
+    paddingHorizontal: 16,
+    minHeight: 52,
   },
   phonePrefix: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     fontWeight: '600',
     color: I.body,
     marginRight: 4,
@@ -675,7 +677,7 @@ const styles = StyleSheet.create({
   phoneInput: {
     flex: 1,
     paddingVertical: 16,
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     color: I.ink,
   },
   textArea: {
@@ -690,23 +692,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   feedbackTextMuted: {
-    fontSize: 13,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.body,
     flex: 1,
   },
   feedbackTextOk: {
-    fontSize: 13,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.semanticUp,
     fontWeight: '600',
     flex: 1,
   },
   feedbackTextErr: {
-    fontSize: 13,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.semanticDown,
     flex: 1,
   },
   feedbackTextWarn: {
-    fontSize: 13,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.accentYellow,
     flex: 1,
   },

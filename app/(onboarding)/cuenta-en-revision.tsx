@@ -1,3 +1,5 @@
+import EncabezadoMinimal from '@/components/minimal/EncabezadoMinimal';
+import { MINIMAL, MINIMAL_RADIO, MINIMAL_ESPACIO, MINIMAL_TEXTO } from '@/components/minimal/tokens';
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
@@ -165,7 +167,7 @@ export default function CuentaEnRevisionScreen() {
     const icono = obtenerEstadoIcono(estado);
     
     return (
-      <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.estadoCard, { borderLeftColor: color }]}>
+      <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.estadoCard, { borderLeftColor: color }]}>
         <View style={styles.estadoHeader}>
           <InstitutionalIcon name={icono as any} size={32} color={color}  strokeWidth={ICON_STROKE_WIDTH} />
           <View style={styles.estadoInfo}>
@@ -194,7 +196,7 @@ export default function CuentaEnRevisionScreen() {
     const nombre = estadoProveedor?.nombre || 'Tu negocio';
     
     return (
-      <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.infoCard]}>
+      <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.infoCard]}>
         <View style={styles.infoHeader}>
           <InstitutionalIcon 
             name={tipoProveedor === 'taller' ? 'business-outline' : 'person-outline'} 
@@ -234,7 +236,7 @@ export default function CuentaEnRevisionScreen() {
     const docColor = documentosEnProceso ? I.semanticUp : institutionalStatusColors('warning').icon;
 
     return (
-      <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.documentosCard]}>
+      <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.documentosCard]}>
         <View style={styles.documentosHeader}>
           <InstitutionalIcon 
             name="document-text-outline" 
@@ -309,20 +311,14 @@ export default function CuentaEnRevisionScreen() {
         refreshControl: <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />,
       }}
     >
-      <View style={styles.header}>
-        <InstitutionalIcon name="shield-checkmark-outline" size={64} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.headerTitulo}>Estado de tu cuenta</Text>
-          <Text style={styles.headerSubtitulo}>
-            Verificación de proveedor
-          </Text>
-        </View>
+      <EncabezadoMinimal title="Estado de tu cuenta" subtitle="Verificación de proveedor" />
 
         {renderEstadoCard()}
         {renderInformacionPerfil()}
         {renderDocumentosStatus()}
         {renderAcciones()}
 
-        <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.ayudaContainer]}>
+        <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.ayudaContainer]}>
           <InstitutionalIcon name="help-circle-outline" size={24} color={I.mutedSoft} strokeWidth={ICON_STROKE_WIDTH} />
           <Text style={styles.ayudaTitulo}>¿Necesitas ayuda?</Text>
           <Text style={styles.ayudaTexto}>
@@ -339,18 +335,18 @@ const styles = StyleSheet.create({
     marginBottom: 30,
   },
   headerTitulo: {
-    fontSize: 24,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginTop: 15,
     marginBottom: 5,
   },
   headerSubtitulo: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     color: I.body,
   },
   estadoCard: {
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
     borderLeftWidth: 4,
   },
   estadoHeader: {
@@ -363,27 +359,27 @@ const styles = StyleSheet.create({
     marginLeft: 15,
   },
   estadoTitulo: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     marginBottom: 5,
   },
   estadoFecha: {
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.mutedSoft,
   },
   estadoMensaje: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     color: I.ink,
     marginBottom: 10,
     lineHeight: 22,
   },
   estadoDetalle: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.body,
     lineHeight: 20,
   },
   infoCard: {
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   infoHeader: {
     flexDirection: 'row',
@@ -391,7 +387,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   infoTitulo: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginLeft: 10,
@@ -403,16 +399,16 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   infoLabel: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.body,
   },
   infoValor: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
     color: I.ink,
   },
   documentosCard: {
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   documentosHeader: {
     flexDirection: 'row',
@@ -420,7 +416,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   documentosTitulo: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginLeft: 10,
@@ -431,7 +427,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   documentosTexto: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
     marginLeft: 10,
   },
@@ -454,7 +450,7 @@ const styles = StyleSheet.create({
   },
   accionSecundariaTexto: {
     color: I.primary,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
     marginLeft: 8,
   },
@@ -462,16 +458,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   ayudaTitulo: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginTop: 10,
     marginBottom: 10,
   },
   ayudaTexto: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.body,
-    textAlign: 'center',
+    textAlign: 'left',
     lineHeight: 20,
   },
 }); 

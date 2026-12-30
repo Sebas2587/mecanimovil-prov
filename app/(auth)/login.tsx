@@ -6,7 +6,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Image,
   ActivityIndicator,
   StatusBar,
   TouchableWithoutFeedback,
@@ -15,6 +14,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
+import { MINIMAL_ESPACIO as E, MINIMAL_MEDIDA as M } from '@/components/minimal/tokens';
 import {
   useGoogleSignInFlow,
   getConnectedGoogleAccountsAsync,
@@ -25,7 +25,6 @@ import { navigateAfterLogin } from '@/utils/auth/navigateAfterLogin';
 import { COLORS, SPACING } from '@/app/design-system/tokens';
 import { hostScreenStyles } from '@/app/design-system/components';
 
-const LOGO = require('@/assets/images/logo_blanco_mecanimovil.png');
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -177,16 +176,12 @@ export default function LoginScreen() {
       contentContainerStyle={[
         hostScreenStyles.scrollInner,
         styles.scrollInner,
-        { paddingTop: insets.top + SPACING.lg, paddingBottom: insets.bottom + SPACING.xl },
+        { paddingTop: insets.top + E.md, paddingBottom: insets.bottom + E.xxl },
       ]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'web' ? undefined : 'on-drag'}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.logoWrap}>
-        <Image source={LOGO} style={styles.logo} resizeMode="contain" />
-      </View>
-
       {step === null ? (
         <View style={styles.loaderWrap}>
           <ActivityIndicator size="large" color="#A1A1A6" />
@@ -265,17 +260,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollInner: {
-    maxWidth: 440,
+    flexGrow: 1,
+    maxWidth: M.anchoAcceso,
     width: '100%',
     alignSelf: 'center',
-  },
-  logoWrap: {
-    alignItems: 'center',
-    marginBottom: SPACING.lg,
-  },
-  logo: {
-    width: 160,
-    height: 42,
+    paddingHorizontal: E.margen,
   },
   loaderWrap: {
     paddingTop: 60,

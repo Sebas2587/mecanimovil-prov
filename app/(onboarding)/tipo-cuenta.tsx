@@ -307,23 +307,20 @@ export default function TipoCuentaScreen() {
               activeOpacity={0.85}
             >
               <View style={onboardingStyles.optionCardBody}>
-                <View style={onboardingStyles.optionHeaderRow}>
-                  <InstitutionalIcon
+                <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
+                    <InstitutionalIcon
                     name={opcion.icon}
-                    size={28}
+                    size={22}
                     color={seleccionada ? I.primary : I.muted}
                     strokeWidth={ICON_STROKE_WIDTH}
                   />
-                  <Text
-                    style={[
-                      onboardingStyles.optionTitle,
-                      seleccionada && onboardingStyles.optionTitleSelected,
-                    ]}
-                  >
-                    {opcion.title}
-                  </Text>
-                </View>
-                <Text style={onboardingStyles.optionDescription}>{opcion.description}</Text>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[onboardingStyles.optionTitle, seleccionada && onboardingStyles.optionTitleSelected]}>
+                      {opcion.title}
+                    </Text>
+                    <Text style={onboardingStyles.optionDescription}>{opcion.description}</Text>
+                  </View>
               </View>
             </TouchableOpacity>
           );
@@ -343,7 +340,7 @@ const MODALIDAD_OPCIONES: {
     value: 'en_taller',
     title: 'Solo en mi taller',
     description:
-      'Los clientes llevan su vehículo a tu local.',
+      'Los clientes vienen a tu local.',
     icon: 'business',
   },
   {

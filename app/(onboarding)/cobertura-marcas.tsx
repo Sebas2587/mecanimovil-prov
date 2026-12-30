@@ -16,6 +16,7 @@ import { useOnboardingDraft } from '@/context/OnboardingDraftContext';
 import { buildOnboardingHref, clearModalityDownstreamSelections, mergeRouteParamsIntoDraft } from '@/utils/onboardingDraftParams';
 import { readRouteParam } from '@/utils/extractApiList';
 import { showAlert } from '@/utils/platformAlert';
+import { MINIMAL_TEXTO } from '@/components/minimal/tokens';
 
 const I = ONBOARDING_OSCURO;
 
@@ -134,7 +135,7 @@ export default function CoberturaMarcasScreen() {
     >
       <OnboardingHeader
         title="Tipo de cobertura"
-        subtitle="Elige cómo quieres aparecer en las búsquedas de clientes."
+        subtitle="Elige cómo te encuentran los clientes."
         currentStep={3}
         totalSteps={modo === 'especialista' ? 6 : 5}
         icon="car"
@@ -147,15 +148,17 @@ export default function CoberturaMarcasScreen() {
           onPress={() => selectModo('multimarca')}
           activeOpacity={0.85}
         >
-          <View style={[onboardingStyles.optionCardBody, isCompact && styles.compactCardBody]}>
-            <View style={onboardingStyles.optionHeaderRow}>
-              <InstitutionalIcon
+          <View style={onboardingStyles.optionCardBody}>
+            <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
+<InstitutionalIcon
                 name="globe-outline"
-                size={24}
+                size={22}
                 color={modo === 'multimarca' ? I.primary : I.muted}
                 strokeWidth={ICON_STROKE_WIDTH}
               />
-              <Text
+</View>
+<View style={{ flex: 1, minWidth: 0 }}>
+<Text
                 style={[
                   onboardingStyles.optionTitle,
                   modo === 'multimarca' && onboardingStyles.optionTitleSelected,
@@ -163,11 +166,11 @@ export default function CoberturaMarcasScreen() {
               >
                 Multimarca
               </Text>
-            </View>
             <Text style={onboardingStyles.optionDescription}>
-              Atiendes vehículos de cualquier marca.
+              Recibes vehículos de todas las marcas.
             </Text>
             <Text style={styles.compactHint}>Pasas directo a configurar servicios.</Text>
+</View>
           </View>
         </TouchableOpacity>
 
@@ -176,15 +179,17 @@ export default function CoberturaMarcasScreen() {
           onPress={() => selectModo('especialista')}
           activeOpacity={0.85}
         >
-          <View style={[onboardingStyles.optionCardBody, isCompact && styles.compactCardBody]}>
-            <View style={onboardingStyles.optionHeaderRow}>
-              <InstitutionalIcon
+          <View style={onboardingStyles.optionCardBody}>
+            <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
+<InstitutionalIcon
                 name="car-outline"
-                size={24}
+                size={22}
                 color={modo === 'especialista' ? I.primary : I.muted}
                 strokeWidth={ICON_STROKE_WIDTH}
               />
-              <Text
+</View>
+<View style={{ flex: 1, minWidth: 0 }}>
+<Text
                 style={[
                   onboardingStyles.optionTitle,
                   modo === 'especialista' && onboardingStyles.optionTitleSelected,
@@ -192,11 +197,11 @@ export default function CoberturaMarcasScreen() {
               >
                 Especialista
               </Text>
-            </View>
             <Text style={onboardingStyles.optionDescription}>
-              Atiendes solo las marcas que elijas.
+              Solo las marcas que elijas.
             </Text>
             <Text style={styles.compactHint}>Luego eliges hasta 5 marcas.</Text>
+</View>
           </View>
         </TouchableOpacity>
       </View>
@@ -209,14 +214,16 @@ export default function CoberturaMarcasScreen() {
 const styles = StyleSheet.create({
   optionsStack: {
     gap: 12,
+    marginBottom: 24,
   },
   compactCardBody: {
     paddingVertical: 12,
   },
   compactHint: {
-    marginTop: 8,
-    fontSize: 13,
+    marginTop: 4,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
+    fontFamily: 'Inter_400Regular',
     color: I.muted,
-    lineHeight: 18,
+    lineHeight: 20,
   },
 });

@@ -19,6 +19,7 @@ import { Card } from '@/app/design-system/components';
 import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { showAlert, showAlertButtons } from '@/utils/platformAlert';
 import logger from '@/utils/logger';
+import { MINIMAL_TEXTO, MINIMAL, MINIMAL_RADIO, MINIMAL_ESPACIO } from '@/components/minimal/tokens';
 
 const I = ONBOARDING_OSCURO;
 
@@ -265,7 +266,7 @@ export default function DocumentacionScreen() {
     const icono = getIconoParaTipo(tipoDoc.key);
 
     return (
-      <Card key={tipoDoc.key} elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.documentoItem]}>
+      <Card key={tipoDoc.key} elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.documentoItem]}>
         <View style={styles.documentoHeader}>
           <InstitutionalIcon name={icono} size={24} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
           <View style={styles.documentoInfo}>
@@ -349,7 +350,7 @@ export default function DocumentacionScreen() {
 const styles = StyleSheet.create({
   documentosContainer: {
     gap: 12,
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   documentoItem: {
     overflow: 'hidden',
@@ -365,13 +366,13 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   documentoNombre: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     fontWeight: '600',
     color: I.ink,
     flex: 1,
   },
   opcionalText: {
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.mutedSoft,
     fontStyle: 'italic',
   },
@@ -385,13 +386,13 @@ const styles = StyleSheet.create({
     backgroundColor: I.surfaceSoft,
   },
   textoSubir: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     fontWeight: '600',
     color: I.muted,
     marginTop: 8,
   },
   textoSubirSecundario: {
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.mutedSoft,
     marginTop: 4,
   },
@@ -417,7 +418,7 @@ const styles = StyleSheet.create({
     backgroundColor: I.surfaceStrong,
   },
   textoBotonCambiar: {
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.primary,
     marginLeft: 4,
     fontWeight: '600',
@@ -431,7 +432,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(207, 32, 47, 0.08)',
   },
   textoBotonEliminar: {
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.semanticDown,
     marginLeft: 4,
     fontWeight: '600',

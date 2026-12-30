@@ -20,6 +20,7 @@ import { Card } from '@/app/design-system/components';
 import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { showAlert, showAlertButtons, showConfirm } from '@/utils/platformAlert';
 import logger from '@/utils/logger';
+import { MINIMAL_TEXTO, MINIMAL, MINIMAL_RADIO, MINIMAL_ESPACIO } from '@/components/minimal/tokens';
 
 const I = ONBOARDING_OSCURO;
 
@@ -596,7 +597,7 @@ export default function SubirDocumentosScreen() {
     ).length;
 
     return (
-      <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.progresoContainer]}>
+      <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.progresoContainer]}>
         <Text style={styles.progresoTitulo}>Progreso de documentación</Text>
         
         <View style={styles.progresoItem}>
@@ -730,7 +731,7 @@ export default function SubirDocumentosScreen() {
 
         {renderProgreso()}
 
-        <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.seccionContainer]}>
+        <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.seccionContainer]}>
           <View style={styles.seccionHeader}>
             <InstitutionalIcon name="alert-circle" size={24} color={I.semanticDown}  strokeWidth={ICON_STROKE_WIDTH} />
             <Text style={styles.seccionTitulo}>Documentos obligatorios</Text>
@@ -741,7 +742,7 @@ export default function SubirDocumentosScreen() {
           {getDocumentosObligatorios().map(renderDocumento)}
         </Card>
 
-        <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.seccionContainer]}>
+        <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.seccionContainer]}>
           <View style={styles.seccionHeader}>
             <InstitutionalIcon name="information-circle" size={24} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
             <Text style={styles.seccionTitulo}>Documentos opcionales</Text>
@@ -767,10 +768,10 @@ export default function SubirDocumentosScreen() {
 
 const styles = StyleSheet.create({
   progresoContainer: {
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   progresoTitulo: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginBottom: 15,
@@ -782,11 +783,11 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   progresoLabel: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.body,
   },
   progresoValor: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
     color: I.ink,
   },
@@ -802,7 +803,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   seccionContainer: {
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   seccionHeader: {
     flexDirection: 'row',
@@ -810,13 +811,13 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   seccionTitulo: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginLeft: 10,
   },
   seccionDescripcion: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.body,
     marginBottom: 20,
     lineHeight: 20,
@@ -840,18 +841,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   documentoNombre: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginBottom: 5,
   },
   documentoDescripcion: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.body,
     marginBottom: 5,
   },
   documentoFormatos: {
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.mutedSoft,
     fontStyle: 'italic',
   },
@@ -865,7 +866,7 @@ const styles = StyleSheet.create({
   subiendoseTexto: {
     color: I.primary,
     marginLeft: 10,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
   },
   subido: {
     flexDirection: 'row',
@@ -874,7 +875,7 @@ const styles = StyleSheet.create({
   subidoTexto: {
     color: I.semanticUp,
     marginLeft: 10,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
   },
   error: {
@@ -882,7 +883,7 @@ const styles = StyleSheet.create({
   },
   errorTexto: {
     color: I.semanticDown,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     marginTop: 5,
   },
   reintentarButton: {
@@ -894,7 +895,7 @@ const styles = StyleSheet.create({
   },
   reintentarTexto: {
     color: I.onPrimary,
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
   },
   subirButton: {
@@ -910,7 +911,7 @@ const styles = StyleSheet.create({
   },
   subirButtonTexto: {
     color: '#0A0A0B',
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
     marginLeft: 8,
   },
@@ -925,16 +926,16 @@ const styles = StyleSheet.create({
   },
   completarButtonTexto: {
     color: '#0A0A0B',
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     fontWeight: 'bold',
   },
   ayudaContainer: {
     alignItems: 'center',
   },
   ayudaTexto: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.semanticDown,
-    textAlign: 'center',
+    textAlign: 'left',
     marginBottom: 15,
   },
   ayudaButton: {
@@ -946,7 +947,7 @@ const styles = StyleSheet.create({
   },
   ayudaButtonTexto: {
     color: I.onPrimary,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
   },
   progresoSubida: {
@@ -957,7 +958,7 @@ const styles = StyleSheet.create({
   },
   progresoTexto: {
     marginLeft: 10,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.primary,
   },
   modalOverlay: {
@@ -974,7 +975,7 @@ const styles = StyleSheet.create({
     maxWidth: 300,
   },
   modalTitulo: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginBottom: 20,
@@ -989,7 +990,7 @@ const styles = StyleSheet.create({
     borderBottomColor: I.hairline,
   },
   modalOpcionTexto: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     color: I.ink,
     marginLeft: 15,
   },
@@ -999,7 +1000,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   modalCancelarTexto: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     color: I.semanticDown,
     fontWeight: 'bold',
   },

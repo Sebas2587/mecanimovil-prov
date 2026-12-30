@@ -205,7 +205,7 @@ export default function ChileAddressField({
   })();
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, oscuro && { marginBottom: 24 }]}>
       <TextoDireccionOnboarding activo={oscuro} style={estilos.label}>{label}</TextoDireccionOnboarding>
       <EntradaDireccionOnboarding activo={oscuro}
         style={[

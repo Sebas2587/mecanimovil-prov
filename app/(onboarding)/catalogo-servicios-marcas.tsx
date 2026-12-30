@@ -30,6 +30,7 @@ import {
   readRouteParam,
 } from '@/utils/extractApiList';
 import logger from '@/utils/logger';
+import { MINIMAL_TEXTO } from '@/components/minimal/tokens';
 
 const I = ONBOARDING_OSCURO;
 
@@ -569,7 +570,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0, 82, 255, 0.2)',
   },
   multimarcaBadgeText: {
-    fontSize: 13,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: '600',
     color: I.primary,
   },
@@ -584,7 +585,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(5, 177, 105, 0.25)',
   },
-  resumenText: { fontSize: 14, color: I.semanticUp, fontWeight: '600' },
+  resumenText: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.semanticUp, fontWeight: '600' },
   grupoHeader: { marginBottom: 10 },
   grupoTituloRow: {
     flexDirection: 'row',
@@ -592,8 +593,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
-  grupoTitulo: { fontSize: 17, fontWeight: '700', color: I.ink },
-  grupoCount: { fontSize: 13, color: I.muted, fontWeight: '600' },
+  grupoTitulo: { fontSize: MINIMAL_TEXTO.seccion.fontSize, fontWeight: '700', color: I.ink },
+  grupoCount: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.muted, fontWeight: '600' },
   toggleTodoBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -610,9 +611,9 @@ const styles = StyleSheet.create({
     backgroundColor: I.primary,
     borderColor: I.primary,
   },
-  toggleTodoBtnText: { fontSize: 13, color: I.muted, fontWeight: '500' },
+  toggleTodoBtnText: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.muted, fontWeight: '500' },
   toggleTodoBtnTextActive: { color: '#0A0A0B' },
-  sinServicios: { fontSize: 14, color: I.mutedSoft, fontStyle: 'italic' },
+  sinServicios: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.mutedSoft, fontStyle: 'italic' },
   servicioRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -631,12 +632,12 @@ const styles = StyleSheet.create({
   },
   checkIcon: { marginRight: 12 },
   servicioInfo: { flex: 1 },
-  servicioNombre: { fontSize: 15, fontWeight: '500', color: I.body },
+  servicioNombre: { fontSize: MINIMAL_TEXTO.cuerpo.fontSize, fontWeight: '500', color: I.body },
   servicioNombreSelected: { color: I.primary, fontWeight: '600' },
-  servicioMeta: { fontSize: 12, color: I.mutedSoft, marginTop: 2 },
+  servicioMeta: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.mutedSoft, marginTop: 2 },
   emptyBox: { padding: 24, alignItems: 'center' },
-  emptyTitle: { fontSize: 16, fontWeight: '600', color: I.ink },
-  emptySub: { fontSize: 14, color: I.mutedSoft, marginTop: 6, textAlign: 'center' },
+  emptyTitle: { fontSize: MINIMAL_TEXTO.seccion.fontSize, fontWeight: '600', color: I.ink },
+  emptySub: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.mutedSoft, marginTop: 6, textAlign: 'left' },
   errorBox: {
     backgroundColor: 'rgba(207, 32, 47, 0.08)',
     borderWidth: 1,
@@ -645,5 +646,5 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 14,
   },
-  errorText: { fontSize: 14, color: I.semanticDown, textAlign: 'center' },
+  errorText: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.semanticDown, textAlign: 'left' },
 });

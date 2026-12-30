@@ -6,7 +6,8 @@ import {
   Platform,
   type ScrollViewProps,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MINIMAL_ESPACIO as E } from '@/components/minimal/tokens';
 import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 
 type Props = {
@@ -28,6 +29,7 @@ export default function OnboardingScreenLayout({
   scrollProps,
   edges = ['top'],
 }: Props) {
+  const insets = useSafeAreaInsets();
   const body = (
     <View style={onboardingStyles.contentWrapper}>
       <ScrollView
@@ -40,9 +42,9 @@ export default function OnboardingScreenLayout({
         {children}
       </ScrollView>
       {footer ? (
-        <SafeAreaView edges={['bottom']} style={onboardingStyles.footer}>
+        <View style={[onboardingStyles.footer, { paddingBottom: Math.max(insets.bottom, E.lg) + (insets.bottom > 0 ? E.sm : 0) }]} testID="onboarding-footer">
           {footer}
-        </SafeAreaView>
+        </View>
       ) : null}
     </View>
   );

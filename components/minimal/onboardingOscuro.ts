@@ -4,7 +4,7 @@
  */
 import { Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import { SPACING, TYPOGRAPHY, BORDERS, withOpacity } from '@/design-system/tokens';
-import { MINIMAL_FUENTE } from '@/components/minimal/tokens';
+import { MINIMAL_FUENTE, MINIMAL, MINIMAL_ESPACIO as E, MINIMAL_MEDIDA as M, MINIMAL_RADIO as R, MINIMAL_TEXTO as T } from '@/components/minimal/tokens';
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 
 const I = ONBOARDING_OSCURO;
@@ -12,64 +12,23 @@ const FF = { sansRegular: MINIMAL_FUENTE.regular, sansMedium: MINIMAL_FUENTE.med
 const hx = SPACING.container.horizontal;
 
 const INSTITUTIONAL_SELECTION = {
-  cardShell: {
-    backgroundColor: I.paper,
-    borderRadius: BORDERS.radius.xl,
-    borderWidth: BORDERS.width.medium,
-    borderColor: I.hairline,
-    overflow: 'hidden',
-  } satisfies ViewStyle,
-  cardInset: {
-    paddingHorizontal: SPACING.fixed.md,
-    paddingVertical: SPACING.fixed.md,
-  } satisfies ViewStyle,
-  cardSelected: {
-    backgroundColor: I.surfaceSoft,
-    borderColor: I.primary,
-  } satisfies ViewStyle,
-  listRowShell: {
-    backgroundColor: I.paper,
-    borderRadius: BORDERS.radius.lg,
-    borderWidth: BORDERS.width.medium,
-    borderColor: I.hairline,
-    overflow: 'hidden',
-  } satisfies ViewStyle,
-  listRowInset: {
-    paddingHorizontal: SPACING.fixed.md,
-    paddingVertical: SPACING.fixed.md,
-  } satisfies ViewStyle,
-  listRowSelected: {
-    backgroundColor: I.surfaceSoft,
-    borderColor: I.primary,
-  } satisfies ViewStyle,
+  cardShell: { backgroundColor: MINIMAL.tarjeta, borderRadius: R.tarjeta, borderWidth: 1, borderColor: MINIMAL.borde, overflow: 'hidden' } satisfies ViewStyle,
+  cardInset: { minHeight: M.opcion - 2, padding: E.xl, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'flex-start', gap: E.lg } satisfies ViewStyle,
+  cardSelected: { backgroundColor: MINIMAL.elevado, borderColor: MINIMAL.tintaSuave } satisfies ViewStyle,
+  listRowShell: { backgroundColor: MINIMAL.tarjeta, borderRadius: R.control, borderWidth: 1, borderColor: MINIMAL.borde, overflow: 'hidden' } satisfies ViewStyle,
+  listRowInset: { minHeight: 64, paddingHorizontal: E.lg, paddingVertical: E.md } satisfies ViewStyle,
+  listRowSelected: { backgroundColor: MINIMAL.elevado, borderColor: MINIMAL.tintaSuave } satisfies ViewStyle,
 };
 
 const institutionalInputStyles = StyleSheet.create({
-  label: {
-    fontSize: 14,
-    fontFamily: FF.sansMedium,
-    color: I.body,
-    marginBottom: SPACING.fixed.xxs,
-  } satisfies TextStyle,
-  input: {
-    borderWidth: BORDERS.width.thin,
-    borderColor: I.hairline,
-    borderRadius: 16,
-    paddingHorizontal: SPACING.fixed.md,
-    paddingVertical: SPACING.fixed.md,
-    minHeight: 52,
-    fontSize: 16,
-    fontFamily: FF.sansRegular,
-    color: I.ink,
-    backgroundColor: I.surfaceSoft,
-    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
-  } satisfies TextStyle,
+  label: { ...T.etiqueta, marginBottom: E.sm } satisfies TextStyle,
+  input: { borderWidth: 1, borderColor: MINIMAL.bordeChip, borderRadius: R.control, paddingHorizontal: E.lg, paddingVertical: E.md, minHeight: M.control, fontSize: T.cuerpo.fontSize, fontFamily: T.cuerpo.fontFamily, color: MINIMAL.tinta, backgroundColor: MINIMAL.tarjeta, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}) } satisfies TextStyle,
 });
 
 export const onboardingInputPlaceholder = I.mutedSoft;
 
 /** Ancho máximo del contenido en web/tablet (legibilidad tipo Coinbase). */
-export const ONBOARDING_CONTENT_MAX_WIDTH = 560;
+export const ONBOARDING_CONTENT_MAX_WIDTH = M.anchoContenido;
 
 export const ONBOARDING = {
   /** Canvas Host `#F9F9F9` — no surfaceSoft. */
@@ -77,44 +36,15 @@ export const ONBOARDING = {
     flex: 1,
     backgroundColor: I.canvas,
   } satisfies ViewStyle,
-  contentWrapper: {
-    flex: 1,
-    width: '100%',
-    maxWidth: Platform.OS === 'web' ? ONBOARDING_CONTENT_MAX_WIDTH : undefined,
-    alignSelf: 'center',
-  } satisfies ViewStyle,
+  contentWrapper: { flex: 1, width: '100%', maxWidth: M.anchoContenido, alignSelf: 'center' } satisfies ViewStyle,
   scrollView: {
     flex: 1,
   } satisfies ViewStyle,
   /** Mismo gutter que `hostScreenStyles.scrollInner`. */
-  scrollContent: {
-    paddingHorizontal: hx,
-    paddingTop: SPACING.xs,
-    paddingBottom: SPACING.fixed.lg,
-    alignItems: 'stretch',
-    width: '100%',
-  } satisfies ViewStyle,
+  scrollContent: { paddingHorizontal: E.margen, paddingTop: E.md, paddingBottom: E.xxxl, alignItems: 'stretch', width: '100%' } satisfies ViewStyle,
   /** Paper Host (= `Card` padding host). */
-  panel: {
-    alignSelf: 'stretch',
-    width: '100%',
-    backgroundColor: I.paper,
-    borderRadius: BORDERS.radius.lg,
-    borderWidth: BORDERS.width.thin,
-    borderColor: I.hairline,
-    paddingHorizontal: SPACING.fixed.md,
-    paddingVertical: SPACING.fixed.sm,
-    
-  } satisfies ViewStyle,
-  footer: {
-    backgroundColor: I.paper,
-    borderTopWidth: BORDERS.width.thin,
-    borderTopColor: I.hairline,
-    paddingHorizontal: hx,
-    paddingTop: SPACING.fixed.md,
-    paddingBottom: SPACING.fixed.sm,
-    
-  } satisfies ViewStyle,
+  panel: { alignSelf: 'stretch', width: '100%', backgroundColor: MINIMAL.tarjeta, borderRadius: R.tarjeta, padding: E.xl } satisfies ViewStyle,
+  footer: { backgroundColor: MINIMAL.fondo, borderTopWidth: 0, paddingHorizontal: E.margen, paddingTop: E.lg, paddingBottom: E.lg } satisfies ViewStyle,
   primaryButton: {
     backgroundColor: I.primary,
     borderRadius: BORDERS.radius.pill,
@@ -144,24 +74,8 @@ export const ONBOARDING = {
     padding: SPACING.fixed.md,
     marginBottom: SPACING.fixed.md,
   } satisfies ViewStyle,
-  noticeText: {
-    flex: 1,
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontFamily: FF.sansRegular,
-    color: I.body,
-    lineHeight: 20,
-  } satisfies TextStyle,
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: I.paper,
-    borderRadius: BORDERS.radius.lg,
-    borderWidth: BORDERS.width.thin,
-    borderColor: I.hairline,
-    paddingHorizontal: SPACING.fixed.md,
-    paddingVertical: SPACING.fixed.sm,
-    marginBottom: SPACING.fixed.md,
-  } satisfies ViewStyle,
+  noticeText: { ...T.secundario, flexShrink: 1 } satisfies TextStyle,
+  searchRow: { flexDirection: 'row', alignItems: 'center', minHeight: M.control, backgroundColor: MINIMAL.tarjeta, borderRadius: R.control, borderWidth: 1, borderColor: MINIMAL.bordeChip, paddingHorizontal: E.lg, paddingVertical: E.xs, marginBottom: E.xxl } satisfies ViewStyle,
   searchInput: {
     flex: 1,
     marginLeft: SPACING.fixed.sm,
@@ -174,21 +88,11 @@ export const ONBOARDING = {
   optionCard: INSTITUTIONAL_SELECTION.cardShell,
   optionCardBody: INSTITUTIONAL_SELECTION.cardInset,
   optionCardSelected: INSTITUTIONAL_SELECTION.cardSelected,
-  optionTitle: {
-    fontSize: TYPOGRAPHY.fontSize.lg,
-    fontFamily: FF.sansSemiBold,
-    color: I.ink,
-  } satisfies TextStyle,
+  optionTitle: { ...T.seccion } satisfies TextStyle,
   optionTitleSelected: {
     color: I.primary,
   } satisfies TextStyle,
-  optionDescription: {
-    fontSize: TYPOGRAPHY.fontSize.base,
-    fontFamily: FF.sansRegular,
-    color: I.muted,
-    lineHeight: 22,
-    marginTop: SPACING.fixed.xs,
-  } satisfies TextStyle,
+  optionDescription: { ...T.cuerpo, color: MINIMAL.tenue, marginTop: E.xs } satisfies TextStyle,
   multimarcaToggle: {
     backgroundColor: I.paper,
     borderRadius: BORDERS.radius.lg,
@@ -210,8 +114,8 @@ export const ONBOARDING = {
     borderColor: I.primary,
   } satisfies ViewStyle,
   /** Alias → inputs canónicos del design system. */
-  label: institutionalInputStyles.label,
-  input: institutionalInputStyles.input,
+  label: { ...T.etiqueta, marginBottom: E.sm } satisfies TextStyle,
+  input: { borderWidth: 1, borderColor: MINIMAL.bordeChip, borderRadius: R.control, paddingHorizontal: E.lg, paddingVertical: E.md, minHeight: M.control, fontSize: T.cuerpo.fontSize, fontFamily: T.cuerpo.fontFamily, color: MINIMAL.tinta, backgroundColor: MINIMAL.tarjeta, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}) } satisfies TextStyle,
   loadingCenter: {
     flex: 1,
     justifyContent: 'center',
@@ -231,16 +135,8 @@ export const ONBOARDING = {
 
 export const onboardingStyles = StyleSheet.create({
   ...ONBOARDING,
-  optionsStack: {
-    gap: SPACING.fixed.md,
-    marginTop: SPACING.fixed.sm,
-  },
-  optionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.fixed.sm,
-    marginBottom: SPACING.fixed.xs,
-  },
+  optionsStack: { gap: E.md, marginTop: 0 },
+  optionHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: E.md, marginBottom: E.xs },
   tertiaryLink: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -258,7 +154,7 @@ export const onboardingStyles = StyleSheet.create({
   },
   selectionItem: {
     ...INSTITUTIONAL_SELECTION.listRowShell,
-    marginBottom: SPACING.fixed.sm,
+    marginBottom: E.md,
   },
   selectionItemBody: {
     ...INSTITUTIONAL_SELECTION.listRowInset,
@@ -269,20 +165,8 @@ export const onboardingStyles = StyleSheet.create({
   },
   selectionItemSelected: {
     ...INSTITUTIONAL_SELECTION.listRowSelected,
-    marginBottom: SPACING.fixed.sm,
+    marginBottom: E.md,
   },
   /** Grupo Host paper (catálogo por marca) — mismo contrato que `Card`. */
-  groupCard: {
-    alignSelf: 'stretch',
-    width: '100%',
-    backgroundColor: I.paper,
-    borderRadius: BORDERS.radius.lg,
-    borderWidth: BORDERS.width.thin,
-    borderColor: I.hairline,
-    paddingHorizontal: SPACING.fixed.md,
-    paddingVertical: SPACING.fixed.sm,
-    marginBottom: SPACING.fixed.md,
-    overflow: 'hidden',
-    
-  },
+  groupCard: { alignSelf: 'stretch', width: '100%', backgroundColor: MINIMAL.tarjeta, borderRadius: R.tarjeta, borderWidth: 1, borderColor: MINIMAL.borde, paddingHorizontal: E.xl, paddingVertical: E.lg, marginBottom: E.xxl, overflow: 'hidden' },
 });

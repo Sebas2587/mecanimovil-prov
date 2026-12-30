@@ -40,7 +40,8 @@ import equipoTallerService, {
 import { useAuth } from '@/context/AuthContext';
 import { useEquipoTallerQuery } from '@/hooks/useEquipoTallerQuery';
 import { FuenteMinimalContext, TextoMinimal } from '@/components/minimal/base';
-import { MINIMAL, MINIMAL_FUENTE } from '@/components/minimal/tokens';
+import { MINIMAL, MINIMAL_FUENTE, MINIMAL_ESPACIO as E, MINIMAL_MEDIDA as M, MINIMAL_RADIO as R, MINIMAL_TEXTO as T } from '@/components/minimal/tokens';
+import EncabezadoMinimal from '@/components/minimal/EncabezadoMinimal';
 import { useFuenteMinimal } from '@/components/minimal/fuente';
 import { RendimientoEquipoTab } from '@/components/equipo/RendimientoEquipoTab';
 
@@ -356,7 +357,7 @@ export default function GestionEquipoScreen() {
               <InstitutionalIcon name="person" size={22} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
             </View>
           )}
-          <View style={{ marginLeft: SPACING.sm, flex: 1 }}>
+          <View style={{ marginLeft: E.md, flex: 1 }}>
             <Text style={styles.cardTitle}>{m.nombre}</Text>
             <Text style={styles.cardSubtitle}>
               {m.modalidad_tecnico_display}
@@ -394,14 +395,10 @@ export default function GestionEquipoScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar style="light" />
       <View style={styles.barra}>
-        <TouchableOpacity onPress={() => navigateBack('/(tabs)')} accessibilityRole="button" accessibilityLabel="Volver" style={styles.volver}>
-          <ChevronLeft size={22} color="#F5F5F7" strokeWidth={1.8} />
-        </TouchableOpacity>
-        <Text style={styles.barraTitulo}>Equipo del taller</Text>
-        <View style={{ width: 44, height: 44 }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+        <EncabezadoMinimal title="Equipo del taller" onBack={() => navigateBack('/(tabs)')} />
       </View>
 
-      <View style={[hostScreenStyles.gutterX, styles.tabsWrap]}>
+      <View style={styles.tabsWrap}>
         <View style={styles.tabs} accessibilityRole="tablist">
           {([
             { key: 'equipo', label: 'Equipo' },
@@ -434,7 +431,7 @@ export default function GestionEquipoScreen() {
       ) : (
         <ScrollView
           style={hostScreenStyles.scroll}
-          contentContainerStyle={[hostScreenStyles.scrollInner, { paddingBottom: SPACING['2xl'] }]}
+          contentContainerStyle={[hostScreenStyles.scrollInner, styles.contenido]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
           {/* Supervisor: solo el mandante designa, edita credenciales y permisos */}
@@ -445,8 +442,10 @@ export default function GestionEquipoScreen() {
                 <Card elevated padding="host" style={[styles.memberCard, styles.cardOscura]}>
                   <View style={styles.cardHeader}>
                     <View style={styles.cardHeaderLeft}>
-                      <InstitutionalIcon name="shield-checkmark" size={22} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-                      <View style={{ marginLeft: SPACING.sm, flex: 1 }}>
+                      <View style={styles.avatarPlaceholder}>
+                        <InstitutionalIcon name="shield-checkmark" size={22} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
+                      </View>
+                      <View style={{ marginLeft: E.md, flex: 1 }}>
                         <Text style={styles.cardTitle}>{supervisor.nombre}</Text>
                         <Text style={styles.cardSubtitle}>
                           {supervisor.tiene_acceso && supervisor.usuario_username
@@ -466,7 +465,8 @@ export default function GestionEquipoScreen() {
                   </View>
                 </Card>
               ) : (
-                <TouchableOpacity style={styles.addInline} onPress={abrirCrearSupervisor}>
+                <TouchableOpacity style={styles.addInline} onPress={abrirCrearSupervisor} accessibilityRole="button" accessibilityLabel="Designar supervisor">
+
                   <InstitutionalIcon name="add-circle" size={20} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
                   <Text style={styles.addInlineText}>Designar supervisor</Text>
                 </TouchableOpacity>
@@ -479,6 +479,7 @@ export default function GestionEquipoScreen() {
             <Text accessibilityRole="header" style={[styles.seccionTitulo, styles.sectionKickerFlush]}>{'Mecánicos (' + mecanicos.length + ')'}</Text>
             {(!esSupervisor || puede('mecanicos')) && (
               <TouchableOpacity style={styles.agregar} onPress={abrirCrearMecanico} accessibilityRole="button" accessibilityLabel="Agregar">
+                <InstitutionalIcon name="add-circle" size={16} color={MINIMAL.secundario} strokeWidth={ICON_STROKE_WIDTH} />
                 <Text style={styles.agregarTexto}>Agregar</Text>
               </TouchableOpacity>
             )}
@@ -756,29 +757,19 @@ export default function GestionEquipoScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#0A0A0B' },
-  barra: { minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  barra: { width: '100%', maxWidth: M.anchoContenido, alignSelf: 'center', paddingHorizontal: E.margen, paddingTop: E.md },
   volver: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#141416' },
   barraTitulo: { color: '#F5F5F7', fontSize: 17, fontFamily: FF.semibold },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  tabsWrap: {
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.xs,
-  },
-  sectionHeaderRow: {
-    marginTop: 20,
-    marginBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-  },
+  tabsWrap: { width: '100%', maxWidth: M.anchoContenido, alignSelf: 'center', paddingHorizontal: E.margen, paddingBottom: E.sm },
+  sectionHeaderRow: { marginTop: E.entreSecciones, marginBottom: E.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: E.sm },
   sectionKickerFlush: { flex: 1, marginTop: 0, marginBottom: 0 },
-  seccionTitulo: { color: MINIMAL.tinta, fontSize: 16, fontFamily: FF.semibold, marginTop: 20, marginBottom: 12 },
-  tabs: { flexDirection: 'row', backgroundColor: MINIMAL.tarjeta, borderRadius: 16, padding: 4, gap: 4, marginBottom: 8 },
-  tab: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  seccionTitulo: { ...T.seccion, marginTop: 0, marginBottom: E.md },
+  tabs: { flexDirection: 'row', backgroundColor: MINIMAL.tarjeta, borderRadius: R.control, padding: E.xs, gap: E.xs, marginBottom: E.sm },
+  tab: { flex: 1, minHeight: M.controlMinimo, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: E.sm },
   tabActiva: { backgroundColor: MINIMAL.accionSecundaria },
-  activoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.09)' },
-  activoTexto: { flex: 1, color: MINIMAL.tintaSuave, fontSize: 14, fontFamily: FF.regular },
+  activoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: E.md, minHeight: M.controlMinimo, marginTop: E.lg, paddingTop: E.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: MINIMAL.borde },
+  activoTexto: { ...T.cuerpo, flex: 1, color: MINIMAL.tintaSuave },
   menuBoton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   menuPuntos: { color: MINIMAL.tinta, fontSize: 24, lineHeight: 26, fontFamily: FF.semibold },
   menuBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.65)' },
@@ -795,22 +786,12 @@ const styles = StyleSheet.create({
     marginTop: SPACING.md,
   },
   addBtnText: { color: I.white, fontFamily: FF.semibold, marginLeft: 4 },
-  addInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: SPACING.md,
-    borderRadius: BORDERS.radius.md,
-    borderWidth: 1,
-    borderColor: withOpacity(I.primary, 0.3),
-    borderStyle: 'dashed',
-  },
-  addInlineText: { color: I.primary, fontFamily: FF.semibold, marginLeft: SPACING.sm },
-  memberCard: {
-    marginBottom: SPACING.sm,
-  },
-  cardOscura: { backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' },
+  addInline: { flexDirection: 'row', alignItems: 'center', gap: E.md, minHeight: 72, padding: E.xl, borderRadius: R.tarjeta, backgroundColor: MINIMAL.tarjeta },
+  addInlineText: { ...T.cuerpo, color: MINIMAL.tintaSuave, flex: 1 },
+  memberCard: { marginBottom: E.lg },
+  cardOscura: { backgroundColor: MINIMAL.tarjeta, borderWidth: 0, borderRadius: R.tarjeta, padding: E.xl },
   cardInactiva: { opacity: 0.6 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: E.sm },
   cardHeaderLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   avatar: {
     width: 44,
@@ -852,9 +833,9 @@ const styles = StyleSheet.create({
     borderColor: withOpacity(I.primary, 0.35),
   },
   fotoPickerText: { color: I.primary, fontFamily: FF.semibold, marginLeft: 6, fontSize: 13 },
-  cardTitle: { fontFamily: FF.semibold, fontSize: 15, color: I.text },
-  cardSubtitle: { fontFamily: FF.regular, fontSize: 12, color: I.muted, marginTop: 2 },
-  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: SPACING.sm },
+  cardTitle: { ...T.seccion },
+  cardSubtitle: { ...T.secundario, marginTop: E.xs },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: E.sm, marginTop: E.lg, paddingLeft: 56 },
   chip: {
     minHeight: 44,
     justifyContent: 'center',
@@ -869,29 +850,15 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: I.primary, borderColor: I.primary },
   chipText: { color: I.primary, fontFamily: FF.regular, fontSize: 13 },
   chipTextSelected: { color: '#0A0A0B', fontFamily: FF.semibold },
-  chipReadonly: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 4,
-    borderRadius: BORDERS.radius.full,
-    backgroundColor: withOpacity(I.primary, 0.1),
-    marginRight: SPACING.xs,
-    marginBottom: SPACING.xs,
-  },
-  chipReadonlyText: { color: I.primary, fontFamily: FF.regular, fontSize: 12 },
-  sectionMini: { fontFamily: FF.bold, fontSize: 14, color: I.text, marginTop: SPACING.lg, marginBottom: SPACING.xs },
-  helperText: { fontFamily: FF.regular, fontSize: 12, color: I.muted, marginBottom: SPACING.xs },
+  chipReadonly: { paddingHorizontal: E.md, paddingVertical: E.xs, borderRadius: R.pildora, backgroundColor: MINIMAL.elevado },
+  chipReadonlyText: { ...T.secundario, color: MINIMAL.secundario },
+  sectionMini: { ...T.seccion, marginTop: E.xxxl, marginBottom: E.sm },
+  helperText: { ...T.secundario, marginBottom: E.sm },
   inputDisabled: { backgroundColor: withOpacity(I.text, 0.05), color: I.muted },
-  permRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: SPACING.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: withOpacity(I.text, 0.1),
-  },
-  permLabel: { fontFamily: FF.semibold, fontSize: 14, color: I.text },
-  permDesc: { fontFamily: FF.regular, fontSize: 12, color: I.muted, marginTop: 2 },
-  emptyText: { color: I.muted, fontFamily: FF.regular, fontSize: 14, paddingVertical: SPACING.md },
+  permRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: E.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: MINIMAL.borde },
+  permLabel: { ...T.cuerpo },
+  permDesc: { ...T.secundario, marginTop: E.xs },
+  emptyText: { ...T.cuerpo, color: MINIMAL.tenue, paddingVertical: E.lg },
   modalOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -900,31 +867,14 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.4)',
   },
-  modalCard: {
-    backgroundColor: '#141416',
-    borderTopLeftRadius: BORDERS.radius.lg,
-    borderTopRightRadius: BORDERS.radius.lg,
-    padding: SPACING.lg,
-    zIndex: 1,
-  },
-  modalTitle: { fontFamily: FF.bold, fontSize: 18, color: I.text, marginBottom: SPACING.md },
-  label: { fontFamily: FF.semibold, fontSize: 13, color: I.text, marginTop: SPACING.md, marginBottom: SPACING.xs },
-  input: {
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.09)',
-    borderRadius: 16,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 12,
-    minHeight: 52,
-    fontSize: 16,
-    fontFamily: FF.regular,
-    color: I.text,
-    backgroundColor: '#1F1F23',
-  },
-  agregar: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: '#F5F5F7', alignItems: 'center', justifyContent: 'center', },
-  agregarTexto: { color: '#0A0A0B', fontSize: 15, fontFamily: FF.semibold },
-  modalActions: { flexDirection: 'row', marginTop: SPACING.lg, gap: SPACING.sm },
-  modalBtn: { flex: 1, minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  modalCard: { width: '100%', maxWidth: M.anchoContenido, alignSelf: 'center', backgroundColor: MINIMAL.tarjeta, borderTopLeftRadius: R.tarjeta, borderTopRightRadius: R.tarjeta, padding: E.xl, zIndex: 1 },
+  modalTitle: { ...T.seccion, marginBottom: E.lg },
+  label: { ...T.etiqueta, marginTop: E.xl, marginBottom: E.sm },
+  input: { borderWidth: 1, borderColor: MINIMAL.bordeChip, borderRadius: R.control, paddingHorizontal: E.lg, paddingVertical: E.md, minHeight: M.control, fontSize: T.cuerpo.fontSize, fontFamily: FF.regular, color: MINIMAL.tinta, backgroundColor: MINIMAL.elevado },
+  agregar: { minHeight: M.controlMinimo, paddingHorizontal: E.md, borderRadius: R.pildora, backgroundColor: MINIMAL.elevado, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: E.xs },
+  agregarTexto: { ...T.etiqueta, color: MINIMAL.tintaSuave },
+  modalActions: { flexDirection: 'row', marginTop: E.xxl, gap: E.md },
+  modalBtn: { flex: 1, minHeight: M.control, borderRadius: R.pildora, alignItems: 'center', justifyContent: 'center' },
   modalCancelar: { backgroundColor: '#1F1F23' },
   modalCancelarTexto: { color: '#F5F5F7', fontSize: 16, fontFamily: FF.semibold },
   modalGuardar: { backgroundColor: '#F5F5F7' },
@@ -933,4 +883,5 @@ const styles = StyleSheet.create({
   modalBtnGhostText: { color: I.text, fontFamily: FF.semibold },
   modalBtnPrimary: { backgroundColor: I.primary },
   modalBtnPrimaryText: { color: I.white, fontFamily: FF.semibold },
+  contenido: { width: '100%', maxWidth: M.anchoContenido, alignSelf: 'center', paddingHorizontal: E.margen, paddingTop: E.xxl, paddingBottom: E.entreSecciones },
 });

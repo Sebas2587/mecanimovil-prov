@@ -16,6 +16,7 @@ import { COLORS } from '@/app/design-system/tokens';
 import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { showAlert } from '@/utils/platformAlert';
 import logger from '@/utils/logger';
+import { MINIMAL_TEXTO } from '@/components/minimal/tokens';
 
 const I = ONBOARDING_OSCURO;
 
@@ -380,7 +381,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   selectedCount: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.muted,
     fontWeight: '600',
   },
@@ -407,9 +408,9 @@ const styles = StyleSheet.create({
     paddingVertical: 40,
   },
   noResultsText: {
-    fontSize: 15,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     color: I.muted,
-    textAlign: 'center',
+    textAlign: 'left',
     marginTop: 16,
   },
 }); 

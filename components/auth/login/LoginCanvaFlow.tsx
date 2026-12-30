@@ -7,14 +7,31 @@ import {
   ActivityIndicator,
   Platform,
   Image,
+  useWindowDimensions,
 } from 'react-native';
-import { Check, ChevronLeft, ChevronRight, Mail, UserMinus } from 'lucide-react-native';
+import { ChevronRight, Mail, UserMinus } from 'lucide-react-native';
 import type { ConnectedGoogleAccount } from '@/hooks/auth/useGoogleSignInFlow';
-import LegalFooterLinks from '@/components/legal/LegalFooterLinks';
 import { GoogleLogoMark } from '@/components/auth/GoogleLogoMark';
 import { FuenteMinimalContext, TextoMinimal } from '@/components/minimal/base';
-import { MINIMAL, MINIMAL_ESTADO, MINIMAL_FUENTE } from '@/components/minimal/tokens';
 import { useFuenteMinimal } from '@/components/minimal/fuente';
+import ConsentimientoMinimal from '@/components/minimal/ConsentimientoMinimal';
+import EncabezadoMinimal from '@/components/minimal/EncabezadoMinimal';
+import { MINIMAL_ESPACIO as E, MINIMAL_MEDIDA as M, MINIMAL_RADIO as R, MINIMAL_TEXTO as T, MINIMAL, MINIMAL_ESTADO, MINIMAL_FUENTE } from '@/components/minimal/tokens';
+
+const LOGO = require('@/assets/images/logo_blanco_mecanimovil.png');
+
+function Cabecera({ title, subtitle, onBack }: { title: string; subtitle: string; onBack?: () => void }) {
+  const { width } = useWindowDimensions();
+  return (
+    <EncabezadoMinimal
+      title={title}
+      subtitle={subtitle}
+      onBack={onBack}
+      distribuir={width < 768}
+      marca={<Image source={LOGO} style={s.logo} resizeMode="contain" accessibilityLabel="Mecanímóvil" />}
+    />
+  );
+}
 
 export type LoginStep = 'accounts' | 'methods' | 'email';
 
@@ -50,19 +67,6 @@ function iniciales(nombre: string) {
   const partes = nombre.trim().split(/\s+/).filter(Boolean);
   if (!partes.length) return '?';
   return ((partes[0][0] || '') + (partes.length > 1 ? partes[partes.length - 1][0] || '' : '')).toUpperCase();
-}
-
-function Volver({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[s.volver, webCursor]}
-      accessibilityRole="button"
-      accessibilityLabel="Volver"
-    >
-      <ChevronLeft size={22} color={MINIMAL.tinta} strokeWidth={1.8} />
-    </Pressable>
-  );
 }
 
 function BotonBlanco({
@@ -154,41 +158,10 @@ function Campo({
   );
 }
 
-function Terminos({
-  checked,
-  onToggle,
-  error,
-}: {
-  checked: boolean;
-  onToggle: () => void;
-  error?: string;
-}) {
+function Terminos({ checked, onToggle, error }: { checked: boolean; onToggle: () => void; error?: string }) {
   return (
     <View style={s.terminos}>
-      <View style={s.terminosFila}>
-        <Pressable
-          testID="legal-consent-checkbox"
-          onPress={onToggle}
-          accessibilityRole="checkbox"
-          accessibilityLabel="Acepto los términos de uso y la política de privacidad"
-          accessibilityState={{ checked }}
-          style={[s.casillaToque, webCursor]}
-        >
-          <View style={[s.casilla, checked && s.casillaMarcada]}>
-            {checked ? <Check size={14} color={MINIMAL.sobreBlanco} strokeWidth={2.4} /> : null}
-          </View>
-        </Pressable>
-        <LegalFooterLinks
-          variant="register"
-          textStyle={s.terminosTexto}
-          linkStyle={s.terminosEnlace}
-        />
-      </View>
-      {!checked ? (
-        <TextoMinimal size={14} color={error ? MINIMAL_ESTADO.rechazada.texto : MINIMAL.tintaSuave} testID="legal-consent-hint">
-          Marca la casilla para aceptar los términos de uso y la política de privacidad y habilitar el ingreso.
-        </TextoMinimal>
-      ) : null}
+      <ConsentimientoMinimal checked={checked} onToggle={onToggle} error={error} accion="ingresar" />
     </View>
   );
 }
@@ -220,18 +193,14 @@ export function LoginCanvaFlow(props: Props) {
     termsError,
   } = props;
 
+  const { width: anchoVentana } = useWindowDimensions();
+  const ancho = anchoVentana >= 768;
   let cuerpo: React.ReactNode = null;
 
   if (step === 'accounts') {
     cuerpo = (
       <>
-        <TextoMinimal size={15} color={MINIMAL.tenue} style={s.kicker}>Cuentas guardadas</TextoMinimal>
-        <TextoMinimal peso="semi" size={32} style={s.titulo} accessibilityRole="header">
-          ¿Con qué cuenta continuarás?
-        </TextoMinimal>
-        <TextoMinimal size={16} color={MINIMAL.tenue} style={s.bajada}>
-          Elige una cuenta para entrar rápido o usa otra.
-        </TextoMinimal>
+        <Cabecera title="¿Con qué cuenta continuarás?" subtitle="Elige una cuenta para entrar rápido o usa otra." />
 
         <View style={s.lista}>
           {connectedAccounts.map((acc, index) => (
@@ -292,14 +261,11 @@ export function LoginCanvaFlow(props: Props) {
   } else if (step === 'methods') {
     cuerpo = (
       <>
-        {connectedAccounts.length > 0 ? <Volver onPress={onGoAccounts} /> : null}
-        <TextoMinimal size={15} color={MINIMAL.tenue} style={s.kicker}>Portal de proveedores</TextoMinimal>
-        <TextoMinimal peso="semi" size={32} style={s.titulo} accessibilityRole="header">
-          Inicia sesión o regístrate
-        </TextoMinimal>
-        <TextoMinimal size={16} color={MINIMAL.tenue} style={s.bajada}>
-          Elige cómo quieres acceder a tu cuenta.
-        </TextoMinimal>
+        <Cabecera
+          title="Inicia sesión o regístrate"
+          subtitle="Elige cómo quieres acceder a tu cuenta."
+          onBack={connectedAccounts.length > 0 ? onGoAccounts : undefined}
+        />
 
         <View style={s.lista}>
           <Pressable
@@ -320,7 +286,7 @@ export function LoginCanvaFlow(props: Props) {
             </View>
             <View style={s.filaTexto}>
               <TextoMinimal peso="medio" size={16}>Continuar con Google</TextoMinimal>
-              <TextoMinimal size={14} color={MINIMAL.tenue}>Acceso rápido con tu cuenta Google</TextoMinimal>
+              <TextoMinimal size={14} color={MINIMAL.tenue}>Acceso rápido con Google</TextoMinimal>
             </View>
             <ChevronRight size={18} color={MINIMAL.apagado} strokeWidth={1.7} />
           </Pressable>
@@ -349,12 +315,7 @@ export function LoginCanvaFlow(props: Props) {
   } else {
     cuerpo = (
       <>
-        <Volver onPress={onGoMethods} />
-        <TextoMinimal size={15} color={MINIMAL.tenue} style={s.kicker}>Acceso</TextoMinimal>
-        <TextoMinimal peso="semi" size={32} style={s.titulo} accessibilityRole="header">Inicia sesión</TextoMinimal>
-        <TextoMinimal size={16} color={MINIMAL.tenue} style={s.bajada}>
-          Usa tu usuario o correo del taller.
-        </TextoMinimal>
+        <Cabecera title="Inicia sesión" subtitle="Usa tu usuario o correo del taller." onBack={onGoMethods} />
 
         {loginError ? (
           <View style={s.error}>
@@ -395,41 +356,32 @@ export function LoginCanvaFlow(props: Props) {
     );
   }
 
-  return <FuenteMinimalContext.Provider value={inter}>{cuerpo}</FuenteMinimalContext.Provider>;
+  return <FuenteMinimalContext.Provider value={inter}><View style={[s.flujo, ancho && s.flujoAncho]}>{cuerpo}</View></FuenteMinimalContext.Provider>;
 }
 
 const s = StyleSheet.create({
-  kicker: { marginBottom: 10 },
-  titulo: { lineHeight: 38, letterSpacing: -0.6 },
-  bajada: { marginTop: 10, lineHeight: 23, marginBottom: 28 },
-  volver: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: MINIMAL.tarjeta,
-    marginBottom: 18,
-    marginLeft: -6,
-  },
+  flujo: { flexGrow: 1 },
+  flujoAncho: { flexGrow: 0, marginVertical: 'auto' },
+
+  logo: { width: 112, height: 20, opacity: 0.72 },
   lista: {
     backgroundColor: MINIMAL.tarjeta,
-    borderRadius: 22,
+    borderRadius: R.tarjeta,
     overflow: 'hidden',
   },
   fila: {
-    minHeight: 68,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    minHeight: M.fila,
+    paddingHorizontal: E.lg,
+    paddingVertical: E.lg,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: E.md,
   },
   filaBorde: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: MINIMAL.borde,
   },
-  filaTexto: { flex: 1, minWidth: 0, gap: 2 },
+  filaTexto: { flex: 1, minWidth: 0, gap: E.xs },
   icono: {
     width: 40,
     height: 40,
@@ -446,77 +398,55 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  campo: { gap: 8, marginBottom: 16 },
+  campo: { gap: E.sm, marginBottom: E.entreCampos },
   input: {
-    minHeight: 52,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: MINIMAL.tinta,
+    minHeight: M.control,
+    borderRadius: R.control,
+    paddingHorizontal: E.lg,
+    paddingVertical: E.md,
+    ...T.cuerpo,
     backgroundColor: MINIMAL.tarjeta,
     borderWidth: 1,
     borderColor: MINIMAL.bordeChip,
   },
   inputError: { borderColor: MINIMAL_ESTADO.rechazada.texto },
-  acciones: { gap: 12, marginTop: 8, marginBottom: 22 },
+  acciones: { gap: E.md, marginTop: E.md, marginBottom: E.lg },
   botonBlanco: {
-    minHeight: 52,
-    borderRadius: 26,
+    minHeight: M.control,
+    borderRadius: R.pildora,
     backgroundColor: MINIMAL.blanco,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 18,
+    gap: E.sm,
+    paddingHorizontal: E.xl,
   },
   botonOscuro: {
-    minHeight: 52,
-    borderRadius: 26,
+    minHeight: M.control,
+    borderRadius: R.pildora,
     backgroundColor: MINIMAL.tarjeta,
     borderWidth: 1,
     borderColor: MINIMAL.bordeChip,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 18,
+    gap: E.sm,
+    paddingHorizontal: E.xl,
   },
   error: {
     backgroundColor: MINIMAL_ESTADO.rechazada.fondo,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 16,
+    borderRadius: R.control,
+    padding: E.lg,
+    marginBottom: E.entreCampos,
   },
-  terminos: { gap: 8, marginTop: 8 },
-  terminosFila: { flexDirection: 'row', alignItems: 'flex-start' },
-  casillaToque: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: -10,
-    marginTop: -10,
-  },
-  casilla: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  casillaMarcada: { backgroundColor: MINIMAL.blanco, borderColor: MINIMAL.blanco },
-  terminosTexto: { flex: 1, color: MINIMAL.tenue, fontSize: 14, lineHeight: 20 },
-  terminosEnlace: { color: MINIMAL.tinta, fontSize: 14 },
+  terminos: { flexGrow: 1, justifyContent: 'flex-end', paddingTop: E.xxl },
   enlaceFila: {
-    minHeight: 44,
+    minHeight: M.controlMinimo,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 8,
+    justifyContent: 'flex-start',
+    gap: E.sm,
+    marginTop: E.sm,
   },
   apagado: { opacity: 0.45 },
   presionado: { opacity: 0.75 },

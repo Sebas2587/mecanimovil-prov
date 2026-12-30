@@ -1,3 +1,5 @@
+import EncabezadoMinimal from '@/components/minimal/EncabezadoMinimal';
+import { MINIMAL, MINIMAL_RADIO, MINIMAL_ESPACIO, MINIMAL_TEXTO } from '@/components/minimal/tokens';
 import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
@@ -32,17 +34,12 @@ export default function RevisionScreen() {
     <OnboardingScreenLayout
       footer={<OnboardingPrimaryButton label="Volver al inicio de sesión" onPress={handleVolverLogin} />}
     >
-      <View style={styles.hero}>
-        <View style={styles.iconRing}>
-          <InstitutionalIcon name="checkmark-circle" size={72} color={I.semanticUp} strokeWidth={ICON_STROKE_WIDTH} />
-        </View>
-        <Text style={styles.title}>Registro completado</Text>
-        <Text style={styles.subtitle}>
-          Tu solicitud como {tipoLabel} fue enviada correctamente.
-        </Text>
-      </View>
+      <EncabezadoMinimal
+        title="Registro completado"
+        subtitle={'Tu solicitud como ' + tipoLabel + ' fue enviada correctamente.'}
+      />
 
-      <Card elevated padding="host" style={{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }}>
+      <Card elevated padding="host" style={{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }}>
         <InfoRow icon="time" color={I.primary} title="Tiempo de revisión">
           Nuestro equipo revisará tu solicitud en 24–48 horas hábiles.
         </InfoRow>
@@ -57,7 +54,7 @@ export default function RevisionScreen() {
         </InfoRow>
       </Card>
 
-      <Card elevated padding="host" style={[{ backgroundColor: '#141416', borderColor: 'rgba(255,255,255,0.09)' }, styles.stepsPanel]}>
+      <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.stepsPanel]}>
         <Text accessibilityRole="header" style={{ color: '#F5F5F7', fontSize: 17, fontWeight: '600', marginBottom: 12 }}>Próximos pasos</Text>
         <Step n={1}>Mantén tu correo activo para recibir notificaciones.</Step>
         <Step n={2}>
@@ -121,14 +118,14 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   title: {
-    fontSize: 26,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: '700',
     color: I.ink,
     textAlign: 'center',
     marginBottom: 8,
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     color: I.muted,
     textAlign: 'center',
     lineHeight: 24,
@@ -146,12 +143,12 @@ const styles = StyleSheet.create({
   },
   infoCopy: { flex: 1 },
   infoTitle: {
-    fontSize: 15,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: '600',
     color: I.ink,
     marginBottom: 4,
   },
-  infoBody: { fontSize: 14, color: I.muted, lineHeight: 20 },
+  infoBody: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.muted, lineHeight: 20 },
   stepsPanel: { marginTop: 16 },
   stepRow: { flexDirection: 'row', marginBottom: 12, alignItems: 'flex-start' },
   stepBadge: {
@@ -164,7 +161,7 @@ const styles = StyleSheet.create({
     marginRight: 10,
     marginTop: 1,
   },
-  stepBadgeText: { color: '#0A0A0B', fontSize: 12, fontWeight: '700' },
-  stepText: { flex: 1, fontSize: 14, color: I.body, lineHeight: 20 },
+  stepBadgeText: { color: '#0A0A0B', fontSize: MINIMAL_TEXTO.secundario.fontSize, fontWeight: '700' },
+  stepText: { flex: 1, fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.body, lineHeight: 20 },
   contactEmail: { color: I.primary, fontWeight: '600' },
 });

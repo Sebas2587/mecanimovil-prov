@@ -18,6 +18,7 @@ import { buildOnboardingHref, mergeRouteParamsIntoDraft } from '@/utils/onboardi
 import { marcasIdsKeyFromParam, normalizeMarcasIds, readRouteParam } from '@/utils/extractApiList';
 import { showAlert } from '@/utils/platformAlert';
 import logger from '@/utils/logger';
+import { MINIMAL_TEXTO } from '@/components/minimal/tokens';
 
 const I = ONBOARDING_OSCURO;
 const MAX_MARCAS = 5;
@@ -337,7 +338,7 @@ export default function SeleccionMarcasScreen() {
 
 const styles = StyleSheet.create({
   counterText: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.muted,
     textAlign: 'center',
     fontWeight: '600',
@@ -383,13 +384,13 @@ const styles = StyleSheet.create({
   marcaNombreDisabled: { color: I.mutedSoft },
   emptyContainer: { alignItems: 'center', paddingVertical: 48 },
   emptyText: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     fontWeight: '600',
     color: I.muted,
     marginTop: 16,
   },
   emptySubtext: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.mutedSoft,
     marginTop: 8,
     textAlign: 'center',
