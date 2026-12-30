@@ -17,6 +17,7 @@ import {
 import { COLORS, SPACING, TYPOGRAPHY, BORDERS } from '@/app/design-system/tokens';
 import { institutionalStatusColors } from '@/app/design-system/styles/institutionalSemantic';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
+import { MINIMAL } from '@/components/minimal/tokens';
 import { showAlert } from '@/utils/platformAlert';
 
 const I = COLORS.institutional;
@@ -25,13 +26,15 @@ const warningInk = institutionalStatusColors('warning').ink;
 type Props = {
   /** Separador superior cuando hay filas de gestión encima (solo web). */
   showTopBorder?: boolean;
+  /** Solo presentación: fila oscura en el menú minimalista. */
+  oscuro?: boolean;
 };
 
 /**
  * Fila de configuración para activar Web Push. Solo web, solo si aún no está suscrito.
  * En iOS/Android no renderiza nada (Expo push usa otro flujo).
  */
-export function WebPushSettingsRow({ showTopBorder = false }: Props) {
+export function WebPushSettingsRow({ showTopBorder = false, oscuro = false }: Props) {
   const [status, setStatus] = useState<WebPushStatus | null>(null);
   const [activating, setActivating] = useState(false);
 
@@ -106,16 +109,16 @@ export function WebPushSettingsRow({ showTopBorder = false }: Props) {
           : 'Activar alertas en este navegador'
       }
     >
-      <View style={[styles.iconPlate, { backgroundColor: I.surfaceStrong }]}>
+      <View style={[styles.iconPlate, { backgroundColor: oscuro ? 'transparent' : I.surfaceStrong }]}>
         {denied ? (
-          <BellOff size={18} color={warningInk} strokeWidth={ICON_STROKE_WIDTH} />
+          <BellOff size={18} color={oscuro ? '#E2C27A' : warningInk} strokeWidth={ICON_STROKE_WIDTH} />
         ) : (
-          <Bell size={18} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
+          <Bell size={18} color={oscuro ? MINIMAL.tenue : I.ink} strokeWidth={ICON_STROKE_WIDTH} />
         )}
       </View>
       <View style={styles.textWrap}>
-        <Text style={[styles.title, { color: I.ink }]}>Alertas del navegador</Text>
-        <Text style={[styles.subtitle, { color: I.body }]} numberOfLines={2}>
+        <Text style={[styles.title, { color: oscuro ? MINIMAL.tinta : I.ink }]}>Alertas del navegador</Text>
+        <Text style={[styles.subtitle, { color: oscuro ? MINIMAL.apagado : I.body }]} numberOfLines={2}>
           {denied
             ? 'Bloqueadas en el navegador. Habilítalas en ajustes del sitio.'
             : activating
@@ -124,9 +127,9 @@ export function WebPushSettingsRow({ showTopBorder = false }: Props) {
         </Text>
       </View>
       {activating ? (
-        <ActivityIndicator size="small" color={I.primary} />
+        <ActivityIndicator size="small" color={oscuro ? MINIMAL.tenue : I.primary} />
       ) : denied ? null : (
-        <Text style={[styles.actionLabel, { color: I.primary }]}>Activar</Text>
+        <Text style={[styles.actionLabel, { color: oscuro ? MINIMAL.tinta : I.primary }]}>Activar</Text>
       )}
     </TouchableOpacity>
   );

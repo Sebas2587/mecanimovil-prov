@@ -73,21 +73,15 @@ import {
 } from '@/hooks/useDashboardFinanzas';
 import { navegarServiciosCompletados } from '@/utils/navegarServiciosCompletados';
 import { useMarcoListaStyle } from '@/components/navigation/marcoLista';
+import { PerfilTallerMinimal } from '@/components/minimal/PerfilTallerMinimal';
+import { useFuenteMinimal } from '@/components/minimal/fuente';
+import { MINIMAL } from '@/components/minimal/tokens';
+import { resumenHorarioTaller, telefonoLegible } from '@/utils/perfilTallerMinimal';
+import { horariosAPI } from '@/services/api';
+import { parseHorariosApiResponse } from '@/utils/horariosProveedor';
+import type { HorarioProveedor } from '@/services/api';
 
 const I = COLORS.institutional;
-
-function perfilBadgeToTag(variant: PerfilBadgeVariant): InstitutionalTagVariant {
-  switch (variant) {
-    case 'warning':
-      return 'warning';
-    case 'primary':
-      return 'primary';
-    case 'success':
-      return 'success';
-    default:
-      return 'neutral';
-  }
-}
 
 export default function PerfilScreen() {
   const queryClient = useQueryClient();
@@ -112,6 +106,7 @@ export default function PerfilScreen() {
   const { width: windowWidth } = useWindowDimensions();
   const insightsWide = windowWidth >= 720;
   const marcoLista = useMarcoListaStyle();
+  const reservaFlotante = Math.max(0, Number((marcoLista as { marginBottom?: number }).marginBottom ?? 0));
 
   const cuentaAprobadaPorAdmin = estadoProveedor?.estado_verificacion === 'aprobado';
   const dashboardFinanzasEnabled = Boolean(
@@ -196,6 +191,22 @@ export default function PerfilScreen() {
   const [fotoMecanicoUrl, setFotoMecanicoUrl] = useState<string | null>(null);
   const [miembroEquipo, setMiembroEquipo] = useState<MiembroTaller | null>(null);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
+  const interCargada = useFuenteMinimal();
+  const [horariosTaller, setHorariosTaller] = useState<HorarioProveedor[] | null>(null);
+
+  React.useEffect(() => {
+    let vigente = true;
+    horariosAPI.obtenerMisHorarios()
+      .then((data) => {
+        if (vigente) setHorariosTaller(parseHorariosApiResponse(data));
+      })
+      .catch(() => {
+        if (vigente) setHorariosTaller(null);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, []);
 
   const fotoProveedor = useMemo(() => {
     if (esMecanicoEquipo && fotoMecanicoUrl) return fotoMecanicoUrl;
@@ -501,251 +512,122 @@ export default function PerfilScreen() {
     return sections;
   }, [cobroRows, creditoRows, gestionRows, herramientasRows]);
 
-  const renderMenuRow = (item: SettingRow, showDivider: boolean, rowKey: string) => (
-    <TouchableOpacity
-      key={rowKey}
-      style={[styles.menuRow, showDivider && styles.menuRowDivider]}
-      onPress={item.onPress}
-      activeOpacity={0.88}
-      accessibilityRole="button"
-      accessibilityLabel={item.title}
-    >
-      <View style={styles.menuIconPlate}>
-        <item.Icon size={18} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-      </View>
-      <View style={styles.rowText}>
-        <Text style={styles.menuRowTitle}>{item.title}</Text>
-        <Text style={styles.menuRowSubtitle} numberOfLines={2}>
-          {item.subtitle}
-        </Text>
-      </View>
-      <View style={styles.menuChevronPlate}>
-        <ChevronRight size={16} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-      </View>
-    </TouchableOpacity>
-  );
+  const datosTaller = estadoProveedor?.datos_proveedor as
+    | {
+        telefono?: string;
+        direccion?: string;
+        direccion_fisica?: { direccion_completa?: string };
+      }
+    | undefined;
+  const nombreTaller = (estadoProveedor?.nombre || '').trim() || (!esMecanicoEquipo ? obtenerNombreProveedor() : '');
+  const telefonoTaller = telefonoLegible(datosTaller?.telefono || (!esMecanicoEquipo ? usuario?.telefono : '') || '');
+  const direccionTaller = (datosTaller?.direccion_fisica?.direccion_completa || datosTaller?.direccion || '').trim();
+  const datosPerfil = [
+    { etiqueta: 'Taller', valor: nombreTaller },
+    { etiqueta: 'Teléfono', valor: telefonoTaller },
+    { etiqueta: 'Dirección', valor: direccionTaller },
+    { etiqueta: 'Horario', valor: resumenHorarioTaller(horariosTaller) },
+  ].filter((d) => Boolean(d.valor));
 
-  const renderMenuGroup = (section: MenuSection, footer?: React.ReactNode) => (
-    <View key={section.kicker} style={styles.menuGroupBlock}>
-      <HostSectionKicker label={section.kicker} />
-      <Card elevated padding={0} style={styles.groupCard}>
-        {section.rows.map((item, index) =>
-          renderMenuRow(item, index < section.rows.length - 1, `${section.kicker}-${item.title}`),
-        )}
-        {footer}
-      </Card>
+  const rolTexto = rolTaller === 'supervisor' ? 'Supervisor' : rolTaller === 'mecanico' ? 'Mecánico' : '';
+  const subtituloPerfil = rolTaller === 'mandante'
+    ? null
+    : [rolTexto, subtituloTaller].filter(Boolean).join(' · ') || null;
+
+  const negocio = !esMecanicoEquipo && cuentaAprobadaPorAdmin ? (
+    <View style={[styles.insightsStack, insightsWide && styles.insightsStackWide]}>
+      <PerformanceWidget
+        style={insightsWide ? styles.insightHalf : undefined}
+        fill={insightsWide}
+        progress={kpisResumen.progress}
+        targetTierName={kpisResumen.targetTierName}
+        periodSubtitle={rendimientoWidgetPeriod}
+        isLoading={kpisResumen.loading && !kpisResumen.hasData}
+        onPress={handlePerformanceWidgetPress}
+      />
+      {showFinanzasCard ? (
+        saldoCreditos ? (
+          <FinanzasTallerCard
+            style={insightsWide ? styles.insightHalf : undefined}
+            fill={insightsWide}
+            ganancias={gananciasResumen}
+            saldoCreditos={saldoCreditos}
+            suscripcion={suscripcion}
+            esSupervisor={esSupervisor}
+            isLoadingGanancias={gananciasQuery.loading && !gananciasResumen}
+            isLoadingCreditos={saldoCreditosQuery.loading && !saldoCreditos}
+            warningEmphasis={warningEmphasis}
+            onPress={handleFinanzasCardPress}
+            onPressCanal={handleFinanzasCanalPress}
+            onRecargarCreditos={handleRecargarCreditos}
+            onPressPlan={handlePressPlanSuscripcion}
+          />
+        ) : (
+          <FinanzasTallerCardSkeleton
+            fill={insightsWide}
+            style={insightsWide ? styles.insightHalf : undefined}
+          />
+        )
+      ) : null}
     </View>
-  );
-
-  const renderTallerIdentityCard = (showFotoEdit = false) => {
-    const tagEstado = getEstadoTag();
-    const showGestionarPerfil = !esSupervisor && !esMecanicoEquipo;
-    const showEstadoMandante = rolTaller === 'mandante';
-    return (
-    <Card elevated padding="host" style={styles.surfaceCard}>
-      {showEstadoMandante ? (
-        <InstitutionalTag
-          label={tagEstado.label}
-          variant={tagEstado.variant}
-          size="sm"
-          style={styles.identityStatusTag}
-        />
-      ) : null}
-      <View style={[styles.profileIdentityRow, showEstadoMandante && styles.profileIdentityRowWithStatus]}>
-        <View style={styles.avatarWrap}>
-          {fotoProveedor ? (
-            <Image source={{ uri: fotoProveedor }} style={[styles.avatar, { borderColor: I.hairline }]} />
-          ) : (
-            <View style={[styles.avatarPlaceholder, { backgroundColor: I.surfaceSoft, borderColor: I.hairline }]}>
-              <User size={28} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-            </View>
-          )}
-          {showFotoEdit ? (
-            <TouchableOpacity
-              style={[styles.fotoEditBtn, { backgroundColor: I.primary }]}
-              onPress={() => void cambiarFotoMecanico()}
-              disabled={subiendoFoto}
-              activeOpacity={0.85}
-            >
-              {subiendoFoto ? (
-                <ActivityIndicator size="small" color={I.onPrimary} />
-              ) : (
-                <Camera size={14} color={I.onPrimary} strokeWidth={ICON_STROKE_WIDTH} />
-              )}
-            </TouchableOpacity>
-          ) : null}
-        </View>
-        <View style={styles.profileMeta}>
-          <Text style={[styles.profileName, { color: I.ink }]} numberOfLines={2}>
-            {nombreDisplay}
-          </Text>
-          {subtituloTaller ? (
-            <Text style={[styles.profileSubtitle, { color: I.muted }]} numberOfLines={1}>
-              {subtituloTaller}
-            </Text>
-          ) : null}
-        </View>
-      </View>
-
-      {(etiquetasPerfil.length > 0 || showGestionarPerfil) ? (
-        <View style={styles.identityMetaRow}>
-          <View style={styles.identityTagsRow}>
-            {etiquetasPerfil.map((badge) => (
-              <InstitutionalTag
-                key={badge.label}
-                label={badge.label}
-                variant={perfilBadgeToTag(badge.variant)}
-                size="sm"
-              />
-            ))}
-          </View>
-          {showGestionarPerfil ? (
-            <InstitutionalButton
-              label="Gestionar perfil"
-              variant="outlineAccent"
-              size="compact"
-              onPress={() => router.push('/configuracion-perfil')}
-              accessibilityLabel="Gestionar perfil"
-              style={styles.gestionarPerfilBtn}
-            />
-          ) : null}
-        </View>
-      ) : null}
-    </Card>
-    );
-  };
-
-  if (isLoading) {
-    return (
-      <TabScreenWrapper style={marcoLista}>
-        <View style={styles.screen}>
-          <View style={styles.centeredContainer}>
-            <ActivityIndicator size="large" color={I.primary} />
-            <Text style={[styles.loadingText, { color: I.body }]}>Cargando menú…</Text>
-          </View>
-        </View>
-      </TabScreenWrapper>
-    );
-  }
+  ) : null;
 
   return (
-    <TabScreenWrapper style={marcoLista}>
-      <View style={styles.screen}>
-        <Stack.Screen options={{ headerShown: false }} />
-        <Header title="Menú" />
-
-        <ScrollView
-          style={hostScreenStyles.scroll}
-          contentContainerStyle={[hostScreenStyles.scrollInner, { paddingBottom: SPACING['2xl'] + 72 }]}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={hostScreenStyles.stretch}>
-            {!esMecanicoEquipo ? (
-              <>
-                <HostSectionKicker label="Tu perfil" />
-                {renderTallerIdentityCard()}
-
-                {cuentaAprobadaPorAdmin ? (
-                  <>
-                    <HostSectionKicker label="Tu negocio" />
-                    <View style={[styles.insightsStack, insightsWide && styles.insightsStackWide]}>
-                      <PerformanceWidget
-                        style={insightsWide ? styles.insightHalf : undefined}
-                        fill={insightsWide}
-                        progress={kpisResumen.progress}
-                        targetTierName={kpisResumen.targetTierName}
-                        periodSubtitle={rendimientoWidgetPeriod}
-                        isLoading={kpisResumen.loading && !kpisResumen.hasData}
-                        onPress={handlePerformanceWidgetPress}
-                      />
-                      {showFinanzasCard ? (
-                        saldoCreditos ? (
-                          <FinanzasTallerCard
-                            style={insightsWide ? styles.insightHalf : undefined}
-                            fill={insightsWide}
-                            ganancias={gananciasResumen}
-                            saldoCreditos={saldoCreditos}
-                            suscripcion={suscripcion}
-                            esSupervisor={esSupervisor}
-                            isLoadingGanancias={gananciasQuery.loading && !gananciasResumen}
-                            isLoadingCreditos={saldoCreditosQuery.loading && !saldoCreditos}
-                            warningEmphasis={warningEmphasis}
-                            onPress={handleFinanzasCardPress}
-                            onPressCanal={handleFinanzasCanalPress}
-                            onRecargarCreditos={handleRecargarCreditos}
-                            onPressPlan={handlePressPlanSuscripcion}
-                          />
-                        ) : (
-                          <FinanzasTallerCardSkeleton
-                            fill={insightsWide}
-                            style={insightsWide ? styles.insightHalf : undefined}
-                          />
-                        )
-                      ) : null}
-                    </View>
-                  </>
-                ) : null}
-
-                {menuSections.map((section) => renderMenuGroup(section))}
-              </>
-            ) : (
-              <>
-                <HostSectionKicker label="Tu perfil" />
-                {renderTallerIdentityCard(true)}
-
-                <HostSectionKicker label="Herramientas" />
-                <Card elevated padding={0} style={styles.groupCard}>
-                  {renderMenuRow(
-                    {
-                      Icon: Bookmark,
-                      title: 'Guías de reparación',
-                      subtitle: 'Procedimientos guardados por marca y modelo',
-                      onPress: () => router.push('/guias-reparacion' as never),
-                    },
-                    false,
-                    'guias-reparacion',
-                  )}
-                </Card>
-              </>
-            )}
-
-            <HostSectionKicker label="Cuenta" />
-            <Card elevated padding={0} style={styles.groupCard}>
-              {renderMenuRow(
-                {
-                  Icon: FileText,
-                  title: 'Privacidad, datos y términos',
-                  subtitle: 'Exportar datos, preferencias y baja',
-                  onPress: () => router.push('/privacidad-datos'),
-                },
-                true,
-                'privacidad-datos',
-              )}
-              {renderMenuRow(
-                {
-                  Icon: Headphones,
-                  title: 'Contactar soporte',
-                  subtitle: 'Ayuda por WhatsApp',
-                  onPress: handleContactarSoporte,
-                },
-                false,
-                'contactar-soporte',
-              )}
-              <WebPushSettingsRow showTopBorder />
-            </Card>
-
-            <InstitutionalButton
-              label={isLoggingOut ? 'Cerrando sesión…' : 'Cerrar sesión'}
-              variant="destructiveOutline"
-              onPress={handleCerrarSesion}
-              disabled={isLoggingOut}
-              loading={isLoggingOut}
-              accessibilityLabel="Cerrar sesión"
-            />
-          </View>
-        </ScrollView>
-      </View>
+    <View style={{ flex: 1, backgroundColor: MINIMAL.fondo }}>
+    <TabScreenWrapper style={[marcoLista, { backgroundColor: MINIMAL.fondo }]}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <PerfilTallerMinimal
+        cargando={isLoading}
+        ancho={windowWidth}
+        inter={interCargada}
+        nombre={nombreDisplay}
+        subtitulo={subtituloPerfil}
+        foto={fotoProveedor}
+        estado={rolTaller === 'mandante' ? getEstadoTag().label : null}
+        etiquetas={etiquetasPerfil
+          .map((b) => b.label.replace(/[^\p{L}\s]/gu, '').trim())
+          .filter((e) => e && !(rolTaller === 'mandante' && e.toLocaleUpperCase('es-CL') === 'TALLER'))
+          .filter((e) => !(subtituloPerfil || '').toLocaleLowerCase('es-CL').startsWith(e.toLocaleLowerCase('es-CL')))
+          .map((e) => e.charAt(0).toLocaleUpperCase('es-CL') + e.slice(1).toLocaleLowerCase('es-CL'))}
+        puedeCambiarFoto={esMecanicoEquipo}
+        subiendoFoto={subiendoFoto}
+        onCambiarFoto={() => void cambiarFotoMecanico()}
+        puedeGestionarPerfil={!esSupervisor && !esMecanicoEquipo}
+        onGestionarPerfil={() => router.push('/configuracion-perfil')}
+        datos={datosPerfil}
+        puedeVerHistorial={!esMecanicoEquipo}
+        onHistorial={() => router.push('/historial-cotizaciones' as never)}
+        negocio={negocio}
+        secciones={menuSections}
+        herramientasMecanico={[{
+          Icon: Bookmark,
+          title: 'Guías de reparación',
+          subtitle: 'Procedimientos guardados por marca y modelo',
+          onPress: () => router.push('/guias-reparacion' as never),
+        }]}
+        esMecanico={esMecanicoEquipo}
+        cuenta={[
+          {
+            Icon: FileText,
+            title: 'Privacidad, datos y términos',
+            subtitle: 'Exportar datos, preferencias y baja',
+            onPress: () => router.push('/privacidad-datos'),
+          },
+          {
+            Icon: Headphones,
+            title: 'Contactar soporte',
+            subtitle: 'Ayuda por WhatsApp',
+            onPress: handleContactarSoporte,
+          },
+        ]}
+        alertasNavegador={<WebPushSettingsRow oscuro />}
+        cerrandoSesion={isLoggingOut}
+        onCerrarSesion={handleCerrarSesion}
+        reservaInferior={96}
+        reservaFlotante={reservaFlotante}
+      />
     </TabScreenWrapper>
+    </View>
   );
 }
 
