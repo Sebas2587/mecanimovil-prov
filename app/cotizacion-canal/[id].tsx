@@ -658,6 +658,7 @@ export default function CotizacionCanalDetalleScreen() {
 
   const previewModal = (
     <VistaPreviaCotizacionClienteModal
+      oscuro
       visible={previewVisible}
       cotizacionId={draft.id}
       esActualizacion={cotizacionEsActualizacion(draft)}

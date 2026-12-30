@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { PanResponder, Pressable, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   Easing,
@@ -9,6 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { TextoMinimal } from '@/components/minimal/base';
+import { haptics } from '@/utils/haptics';
 import { MINIMAL } from '@/components/minimal/tokens';
 import { useVerMontos } from '@/hooks/useVerMontos';
 import { desglosePrecioCotizacion, type FuenteDesglose, type GrupoDesglose } from '@/utils/desgloseCotizacionMinimal';
@@ -54,6 +55,7 @@ export type SeccionDesplegableProps = {
   testID?: string;
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  sinBorde?: boolean;
 };
 
 /**
@@ -71,6 +73,7 @@ export function SeccionDesplegableMinimal({
   testID,
   children,
   style,
+  sinBorde = false,
 }: SeccionDesplegableProps) {
   const p = tono === 'claro' ? CLARO : OSCURO;
   const reducir = useReducedMotion();
@@ -119,19 +122,6 @@ export function SeccionDesplegableMinimal({
     transform: [{ rotate: `${abiertaSV.value * 180}deg` }],
   }));
 
-  const estadoGesto = React.useRef({ desplegable, animar });
-  estadoGesto.current = { desplegable, animar };
-  const gesto = React.useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_e, g) =>
-        estadoGesto.current.desplegable && Math.abs(g.dy) > 14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
-      onPanResponderRelease: (_e, g) => {
-        if (g.dy > 24) estadoGesto.current.animar(true);
-        else if (g.dy < -24) estadoGesto.current.animar(false);
-      },
-    }),
-  ).current;
-
   const resumen = `${cantidad} ${cantidad === 1 ? 'ítem' : 'ítems'}`;
   const encabezado = (
     <View style={s.encabezado}>
@@ -139,13 +129,13 @@ export function SeccionDesplegableMinimal({
         <TextoMinimal peso="medio" size={13} color={p.apagado}>
           {titulo}
         </TextoMinimal>
-        {desplegable && !abierta ? (
+        {desplegable ? (
           <TextoMinimal size={13} color={p.apagado} style={s.resumen}>
             {resumen}
           </TextoMinimal>
         ) : null}
       </View>
-      {desplegable && !abierta && subtotalTexto ? (
+      {desplegable && subtotalTexto ? (
         <TextoMinimal peso="medio" size={15} color={p.secundario} style={s.tabular}>
           {subtotalTexto}
         </TextoMinimal>
@@ -159,21 +149,22 @@ export function SeccionDesplegableMinimal({
   );
 
   return (
-    <View style={[s.seccion, { borderTopColor: p.borde }, style]} testID={testID}>
+    <View style={[s.seccion, sinBorde ? s.sinBorde : { borderTopColor: p.borde }, style]} testID={testID}>
       {desplegable ? (
-        <View {...gesto.panHandlers}>
           <Pressable
-            onPress={alternar}
+            onPress={() => {
+              haptics.seleccion();
+              alternar();
+            }}
+            style={({ pressed }) => [s.encabezadoToque, pressed ? s.encabezadoPresionado : null]}
             accessibilityRole="button"
             accessibilityState={{ expanded: abierta }}
             accessibilityLabel={`${titulo}, ${resumen}${abierta ? ', abierto' : ', cerrado'}`}
             accessibilityHint={abierta ? 'Toca para ocultar los ítems' : 'Toca para ver los ítems'}
-            style={s.encabezadoToque}
             testID={testID ? `${testID}-encabezado` : undefined}
           >
             {encabezado}
           </Pressable>
-        </View>
       ) : (
         <View style={s.encabezadoToque}>{encabezado}</View>
       )}
@@ -290,9 +281,10 @@ export function DesgloseCotizacionMinimal({
 
   return (
     <View style={style} testID={testID}>
-      {(soloTotales ? [] : d.grupos).map((g) => (
+      {(soloTotales ? [] : d.grupos).map((g, i) => (
         <SeccionDesplegableMinimal
           key={g.id}
+          sinBorde={i === 0}
           titulo={g.titulo}
           cantidad={g.cantidad}
           subtotalTexto={
@@ -326,8 +318,13 @@ export function DesgloseCotizacionMinimal({
               testID={`${testID}-descuento`}
             />
           ) : null}
-          {d.ivaIncluido ? (
-            <FilaMonto etiqueta="IVA" valor="Incluido" p={p} testID={`${testID}-iva`} />
+          {d.ivaIncluido && d.neto != null && d.iva != null ? (
+            <>
+              <FilaMonto etiqueta="Neto" valor={formatearMontoCLP(d.neto)} p={p} testID={testID + '-neto'} />
+              <FilaMonto etiqueta="IVA 19% (incluido)" valor={formatearMontoCLP(d.iva)} p={p} testID={testID + '-iva'} />
+            </>
+          ) : d.ivaIncluido ? (
+            <FilaMonto etiqueta="IVA" valor="Incluido" p={p} testID={testID + '-iva'} />
           ) : null}
           {d.recargoDomicilioIncluido ? (
             <TextoMinimal size={13} color={p.apagado} testID={`${testID}-recargo`}>
@@ -355,6 +352,8 @@ export function DesgloseCotizacionMinimal({
 
 const s = StyleSheet.create({
   seccion: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 4 },
+  sinBorde: { borderTopWidth: 0 },
+  encabezadoPresionado: { opacity: 0.55 },
   encabezadoToque: { minHeight: 44, justifyContent: 'center' },
   encabezado: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   flex: { flex: 1, minWidth: 0 },

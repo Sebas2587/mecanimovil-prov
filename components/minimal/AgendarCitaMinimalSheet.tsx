@@ -1019,7 +1019,7 @@ const styles = StyleSheet.create({
     height: 44,
   },
   doneScroll: {
-    paddingBottom: 24,
+    paddingBottom: 40,
   },
   doneIc: {
     width: 72,

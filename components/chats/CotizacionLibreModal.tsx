@@ -1220,6 +1220,7 @@ export function CotizacionLibreModal({
       </View>
       )}
       <VistaPreviaCotizacionClienteModal
+        oscuro={pasoPatenteMinimal}
         visible={previewVisible}
         cotizacionId={cotizacion?.id}
         esActualizacion={cotizacionEsActualizacion(cotizacion)}

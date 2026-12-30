@@ -40,6 +40,9 @@ export type DesglosePrecio = {
   parcialTexto: string | null;
   completos: boolean;
   ivaIncluido: boolean;
+  /** Neto e IVA 19% derivados del total (informativo, igual que el editor completo). */
+  neto: number | null;
+  iva: number | null;
   recargoDomicilioIncluido: number | null;
 };
 
@@ -60,6 +63,37 @@ export function alcanceDescuento(alcance: string | null | undefined): 'mano_obra
 }
 
 export type FuenteDesglose = CotizacionCanal & { descuento_etiqueta?: string | null };
+
+/**
+ * Tipo de descuento efectivo. Si la fuente no trae el tipo (vista previa pública
+ * antigua), se deduce de la etiqueta del backend: «Descuento 10% sobre …» es
+ * porcentaje; «Descuento $5.000 sobre …» es monto.
+ */
+export function tipoDescuentoEfectivo(c: FuenteDesglose): '' | 'monto' | 'porcentaje' {
+  const tipo = (c.descuento_tipo || '').trim();
+  if (tipo === 'monto' || tipo === 'porcentaje') return tipo;
+  if (entero(c.descuento_clp) <= 0) return '';
+  const et = (c.descuento_etiqueta || '').toLowerCase();
+  if (/\d\s*%/.test(et)) return 'porcentaje';
+  return 'monto';
+}
+
+function valorDescuentoEfectivo(c: FuenteDesglose): number {
+  const tipo = (c.descuento_tipo || '').trim();
+  if (tipo === 'monto' || tipo === 'porcentaje') return Number(c.descuento_valor || 0);
+  if (tipoDescuentoEfectivo(c) === 'porcentaje') {
+    const m = (c.descuento_etiqueta || '').match(/(\d+(?:[.,]\d+)?)\s*%/);
+    return m ? Number(m[1].replace(',', '.')) : 0;
+  }
+  return entero(c.descuento_clp);
+}
+
+function alcanceDescuentoEfectivo(c: FuenteDesglose): 'mano_obra' | 'total' {
+  if (c.descuento_alcance) return alcanceDescuento(c.descuento_alcance);
+  const et = (c.descuento_etiqueta || '').toLowerCase();
+  if (et.includes('total')) return 'total';
+  return 'mano_obra';
+}
 
 export function etiquetaDescuentoDesglose(c: FuenteDesglose, descuentoClp: number): string | null {
   if (descuentoClp <= 0) return null;
@@ -141,25 +175,25 @@ export function desglosePrecioCotizacion(c: FuenteDesglose): DesglosePrecio {
   const lineas = totalesDesdeLineas({
     repuestos: c.repuestos,
     manoObraLineas: resolverManoObraLineas(c),
-    descuentoTipo: c.descuento_tipo,
-    descuentoAlcance: c.descuento_alcance,
-    descuentoValor: c.descuento_valor,
+    descuentoTipo: tipoDescuentoEfectivo(c),
+    descuentoAlcance: alcanceDescuentoEfectivo(c),
+    descuentoValor: valorDescuentoEfectivo(c),
     totalPersistido: c.total_persistido_clp ?? c.total_clp,
   });
   const servidor = lecturaTotalServidor(c);
-  const completos = lineas.totales_completos && !servidor.incompleto;
+  const completos = lineas.totales_completos;
   const gMo = grupos.find((g) => g.id === 'mano_obra');
   const gRep = grupos.find((g) => g.id === 'repuestos');
   const manoObra = gMo ? gMo.subtotal : lineas.mano_obra_clp;
   const repuestos = gRep ? gRep.subtotal : 0;
   const subtotal = manoObra == null || repuestos == null ? null : manoObra + repuestos;
-  const tipoDesc = (c.descuento_tipo || '').trim();
-  // Sin tipo (vista previa pública) se usa el monto de descuento que entrega el backend.
-  const descuentoClp =
-    tipoDesc === 'monto' || tipoDesc === 'porcentaje'
-      ? Math.max(0, lineas.descuento_clp || 0)
-      : Math.max(0, entero(c.descuento_clp));
-  const total = completos ? (servidor.total ?? lineas.total_clp) : null;
+  // Una sola fuente: el descuento se recalcula desde las líneas actuales con la
+  // misma regla del backend y del editor completo (totalesDesdeLineas).
+  const tipoDesc = tipoDescuentoEfectivo(c);
+  const descuentoClp = Math.max(0, lineas.descuento_clp || 0);
+  // El total sale de las mismas líneas, así subtotal − descuento = total siempre,
+  // incluso con ediciones aún no guardadas o respuestas con totales desactualizados.
+  const total = completos ? lineas.total_clp : null;
   const parcial = !completos ? (servidor.parcial ?? lineas.total_conocido_parcial_clp) : null;
   const meta = (c.metadata || {}) as { recargo_domicilio_aplicado_clp?: unknown };
   const recargo = entero(meta.recargo_domicilio_aplicado_clp);
@@ -175,6 +209,8 @@ export function desglosePrecioCotizacion(c: FuenteDesglose): DesglosePrecio {
     parcialTexto: parcial != null && parcial > 0 ? formatearMontoCLP(parcial) : null,
     completos,
     ivaIncluido: !c.precios_iva || c.precios_iva === 'incluido',
+    neto: total == null ? null : Math.round(total / 1.19),
+    iva: total == null ? null : total - Math.round(total / 1.19),
     recargoDomicilioIncluido: recargo > 0 ? recargo : null,
   };
 }

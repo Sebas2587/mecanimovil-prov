@@ -17,6 +17,7 @@ import cotizacionCanalService, {
 import { formatearMontoCLP } from '@/utils/formatearMontoCLP';
 import { visibleAlCliente } from '@/utils/decisionCotizador';
 import { DesgloseCotizacionMinimal } from '@/components/minimal/DesgloseCotizacionMinimal';
+import { VistaPreviaCotizacionOscura } from '@/components/minimal/VistaPreviaCotizacionOscura';
 import type { FuenteDesglose } from '@/utils/desgloseCotizacionMinimal';
 
 const I = COLORS.institutional;
@@ -54,6 +55,8 @@ type Props = {
   enviando?: boolean;
   onClose: () => void;
   onEnviar: () => void;
+  /** Estilo oscuro v1 cuando se abre desde las vistas nuevas. */
+  oscuro?: boolean;
 };
 
 export function VistaPreviaCotizacionClienteModal({
@@ -65,6 +68,7 @@ export function VistaPreviaCotizacionClienteModal({
   enviando = false,
   onClose,
   onEnviar,
+  oscuro = false,
 }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -104,6 +108,23 @@ export function VistaPreviaCotizacionClienteModal({
   const desc = Math.max(0, Math.round(Number(doc?.descuento_clp) || 0));
   const clienteNombre = doc?.cliente?.nombre || doc?.cliente_nombre || '';
   const esEstimacion = tipoDocumento === 'estimacion';
+
+  if (oscuro) {
+    return (
+      <VistaPreviaCotizacionOscura
+        visible={visible}
+        doc={doc}
+        loading={loading}
+        error={error}
+        esActualizacion={esActualizacion}
+        esEstimacion={esEstimacion}
+        puedeEnviar={puedeEnviar}
+        enviando={enviando}
+        onClose={onClose}
+        onEnviar={onEnviar}
+      />
+    );
+  }
 
   return (
     <BottomSheet

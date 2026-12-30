@@ -96,6 +96,7 @@ import {
 } from '@/utils/margenRepuestos';
 import { totalesDesdeLineas } from '@/utils/totalesCotizacion';
 import { DesgloseCotizacionMinimal, SeccionDesplegableMinimal } from '@/components/minimal/DesgloseCotizacionMinimal';
+import { desglosePrecioCotizacion } from '@/utils/desgloseCotizacionMinimal';
 import { alertasValidacionVisibles } from '@/utils/validacionCotizacion';
 import { haptics } from '@/utils/haptics';
 import { showAlert } from '@/utils/platformAlert';
@@ -251,6 +252,17 @@ type EdicionItem =
   | { tipo: 'mo'; id: string; nombre: string; monto: string }
   | { tipo: 'rep'; id: string; nombre: string; cantidad: string; precio: string }
   | null;
+
+function subtotalGrupoCotizador(
+  cotizacion: CotizacionCanal | null | undefined,
+  grupo: 'mano_obra' | 'repuestos',
+
+): string | null {
+  if (!cotizacion) return null;
+  const g = desglosePrecioCotizacion(cotizacion).grupos.find((x) => x.id === grupo);
+  if (!g) return null;
+  return g.subtotal == null ? 'Sin precio' : formatearMontoCLP(g.subtotal);
+}
 
 export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   const {
@@ -1109,6 +1121,8 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                         desplegable={lineasMo.length + repuestosCobrados.length > 1 && lineasMo.length > 0}
                         inicialAbierta
                         testID="cotizador-minimal-mano-obra"
+                        sinBorde
+                        subtotalTexto={subtotalGrupoCotizador(cotizacion, 'mano_obra')}
                       >
                       {lineasMo.map((mo) => {
                         const editando = edicion?.tipo === 'mo' && edicion.id === mo.id;
@@ -1206,6 +1220,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                         desplegable={lineasMo.length + repuestosCobrados.length > 1 && repuestosCobrados.length > 0}
                         inicialAbierta
                         testID="cotizador-minimal-repuestos"
+                        subtotalTexto={subtotalGrupoCotizador(cotizacion, 'repuestos')}
                       >
                       {repuestosCobrados.length === 0 ? (
                         <TextoMinimal size={14} color={MINIMAL.apagado} style={styles.vacioLinea}>
@@ -2077,7 +2092,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingTop: 8,
-    paddingBottom: 24,
+    paddingBottom: 40,
   },
   vehiculoPill: {
     alignSelf: 'flex-start',

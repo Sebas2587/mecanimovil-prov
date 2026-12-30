@@ -722,7 +722,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   scrollContent: {
-    paddingBottom: 28,
+    paddingBottom: 40,
   },
   tl: {
     flexDirection: 'row',

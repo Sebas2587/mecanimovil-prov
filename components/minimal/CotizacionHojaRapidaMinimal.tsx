@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scrollContent: {
-    paddingBottom: 12,
+    paddingBottom: 28,
   },
   topRow: {
     flexDirection: 'row',

@@ -97,6 +97,41 @@ describe('desglosePrecioCotizacion', () => {
     expect(d.grupos[1].items[1].detalle).toBe('2 unidades');
     expect(d.grupos[1].subtotal).toBe(40000);
   });
+
+  it('vista previa con líneas editadas y totales guardados desactualizados: subtotal, descuento y total cuadran', () => {
+    // La línea de mano de obra pasó de 20.000 a 25.000, pero el mock guardó el descuento y total anteriores.
+    const editada = {
+      ...cot({
+        mano_obra_clp: 60000,
+        mano_obra_lineas: [
+          { id: 'mo-1', nombre: 'Cambio de aceite y filtro', monto_clp: 25000 },
+          { id: 'mo-2', nombre: 'Cambio de pastillas delanteras', monto_clp: 35000 },
+        ],
+        repuestos: [
+          { id: 'r1', nombre: 'Aceite', cantidad: 1, precio_unitario_clp: 34000 },
+          { id: 'r2', nombre: 'Filtro', cantidad: 1, precio_unitario_clp: 8000 },
+          { id: 'r3', nombre: 'Pastillas', cantidad: 1, precio_unitario_clp: 38900 },
+        ],
+        descuento_clp: 13590,
+        total_clp: 122310,
+      }),
+      descuento_etiqueta: 'Descuento 10% sobre total',
+    };
+    const d = desglosePrecioCotizacion(editada);
+    expect(d.subtotal).toBe(140900);
+    expect(d.descuentoClp).toBe(14090);
+    expect(d.total).toBe(126810);
+    expect((d.subtotal || 0) - d.descuentoClp).toBe(d.total);
+    expect((d.neto || 0) + (d.iva || 0)).toBe(d.total);
+  });
+
+  it('con tipo conocido recalcula el descuento desde las líneas aunque el total guardado esté viejo', () => {
+    const d = desglosePrecioCotizacion(
+      cot({ descuento_tipo: 'porcentaje', descuento_alcance: 'mano_obra', descuento_valor: 10, descuento_clp: 1000, total_clp: 1 }),
+    );
+    expect(d.descuentoClp).toBe(4000);
+    expect(d.total).toBe(76000);
+  });
 });
 
 describe('DesgloseCotizacionMinimal', () => {
@@ -108,7 +143,8 @@ describe('DesgloseCotizacionMinimal', () => {
     expect(getByTestId('desglose-cotizacion-subtotal').props.children).toBe('$80.000');
     expect(getByText('Descuento 10% · servicio completo')).toBeTruthy();
     expect(getByTestId('desglose-cotizacion-descuento').props.children).toBe('−$8.000');
-    expect(getByTestId('desglose-cotizacion-iva').props.children).toBe('Incluido');
+    expect(getByTestId('desglose-cotizacion-iva').props.children).toBe('$11.496');
+    expect(getByTestId('desglose-cotizacion-neto').props.children).toBe('$60.504');
     expect(getByTestId('desglose-cotizacion-total').props.children).toBe('$72.000');
   });
 
