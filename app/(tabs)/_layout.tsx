@@ -19,6 +19,7 @@ import { HapticTab } from '@/components/HapticTab';
 import { FondoBarraInferior } from '@/components/navigation/FondoBarraInferior';
 import MenuTabIcon from '@/components/navigation/MenuTabIcon';
 import { TallerShellContext } from '@/components/navigation/TallerShellContext';
+import { ocultarFlotantesEnRuta } from '@/components/navigation/rutasSinFlotantes';
 import { AgendaTabIcon, NuevaCotizacionFlotante, TallerChrome } from '@/components/navigation/TallerChrome';
 import { useAgenteBorradoresPendientesQuery } from '@/hooks/useAgenteIaQueries';
 import { usePipelineComercialQuery } from '@/hooks/usePipelineComercialQuery';
@@ -63,15 +64,16 @@ export default function TabLayout() {
   const fijarReservaLista = useCallback((alto: number) => {
     setReservaLista((prev) => (prev === alto ? prev : alto));
   }, []);
+  const sinFlotantes = ocultarFlotantesEnRuta(rutaActual);
   const shell = useMemo(
     () => ({
       ocupaTope: !esMecanicoEquipo,
-      accionFlotante: !escritorio && !esMecanicoEquipo,
-      reservaLista,
+      accionFlotante: !escritorio && !esMecanicoEquipo && !sinFlotantes,
+      reservaLista: sinFlotantes ? 0 : reservaLista,
       fijarReservaLista,
       abrirNuevaCotizacion,
     }),
-    [esMecanicoEquipo, escritorio, abrirNuevaCotizacion, reservaLista, fijarReservaLista],
+    [esMecanicoEquipo, escritorio, abrirNuevaCotizacion, reservaLista, fijarReservaLista, sinFlotantes],
   );
 
   useEffect(() => {
@@ -268,7 +270,7 @@ export default function TabLayout() {
     {shell.accionFlotante ? (
       <NuevaCotizacionFlotante bottom={barraInferior} />
     ) : null}
-    <PlanUpdateEdge bottom={barraInferior + reservaLista} />
+    <PlanUpdateEdge bottom={barraInferior + shell.reservaLista} />
     {needsConsent ? (
       <LegalConsentModal visible={needsConsent} onAccepted={clearNeedsConsent} />
     ) : null}

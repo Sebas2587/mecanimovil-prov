@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -14,7 +14,6 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   BarChart3,
-  Bell,
   Building2,
   Camera,
   ChevronDown,
@@ -24,17 +23,13 @@ import {
   Folder,
   History,
   Landmark,
-  MessageCircle,
   Pencil,
-  User,
   Wrench,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useAlerts } from '@/context/AlertsContext';
-import { useChats } from '@/context/ChatsContext';
-import websocketService from '@/app/services/websocketService';
-import { BotonIconoMinimal, FuenteMinimalContext, TextoMinimal } from '@/components/minimal/base';
+import { FuenteMinimalContext, TextoMinimal } from '@/components/minimal/base';
 import { MINIMAL } from '@/components/minimal/tokens';
+import { inicialesPerfil } from '@/utils/fotoPerfilMinimal';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -61,6 +56,8 @@ type Props = {
   nombre: string;
   subtitulo: string | null;
   foto: string | null;
+  /** Fotos alternativas si la principal no carga. */
+  fotosAlternativas?: string[];
   estado: string | null;
   etiquetas: string[];
   puedeCambiarFoto: boolean;
@@ -76,63 +73,28 @@ type Props = {
   herramientasMecanico: FilaPerfilMinimal[];
   esMecanico: boolean;
   cuenta: FilaPerfilMinimal[];
-  alertasNavegador: React.ReactNode;
   cerrandoSesion: boolean;
   onCerrarSesion: () => void;
-  reservaInferior: number;
-  reservaFlotante: number;
 };
 
 function animar() {
   LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
 }
 
-function AccesosPerfil() {
-  const { alertasNoLeidas } = useAlerts();
-  const { totalMensajesNoLeidos } = useChats();
-  const [nuevas, setNuevas] = useState(0);
-  useEffect(() => {
-    const cancelar = websocketService.onNuevaSolicitud(() => setNuevas((n) => n + 1));
-    return cancelar;
-  }, []);
-  return (
-    <View style={s.accesos} testID="perfil-accesos">
-      <View>
-        <BotonIconoMinimal onPress={() => router.push('/(tabs)/chats')} label="Mensajes" testID="perfil-mensajes">
-          <MessageCircle size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
-        </BotonIconoMinimal>
-        {totalMensajesNoLeidos > 0 ? <View style={s.punto} pointerEvents="none" /> : null}
-      </View>
-      <View>
-        <BotonIconoMinimal
-          onPress={() => {
-            setNuevas(0);
-            router.push('/notificaciones');
-          }}
-          label="Notificaciones"
-          testID="perfil-notificaciones"
-        >
-          <Bell size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
-        </BotonIconoMinimal>
-        {alertasNoLeidas + nuevas > 0 ? <View style={s.punto} pointerEvents="none" /> : null}
-      </View>
-    </View>
-  );
-}
-
-function Fila({ fila, compacta = false }: { fila: FilaPerfilMinimal; compacta?: boolean }) {
+function Fila({ fila, compacta = false, testID }: { fila: FilaPerfilMinimal; compacta?: boolean; testID?: string }) {
   return (
     <Pressable
       onPress={fila.onPress}
       style={({ pressed }) => [s.fila, compacta && s.filaInterna, pressed && s.presionado]}
       accessibilityRole="button"
       accessibilityLabel={fila.title}
+      testID={testID}
     >
-      <fila.Icon size={18} color={MINIMAL.tenue} strokeWidth={1.7} />
-      <TextoMinimal peso={compacta ? 'regular' : 'medio'} size={15} style={s.crece} numberOfLines={2}>
+      {compacta ? null : <fila.Icon size={18} color={MINIMAL.tenue} strokeWidth={1.6} />}
+      <TextoMinimal size={15} color={compacta ? MINIMAL.secundario : MINIMAL.tinta} style={s.crece} numberOfLines={2}>
         {fila.title === 'Privacidad, datos y términos' ? 'Privacidad y términos' : fila.title}
       </TextoMinimal>
-      <ChevronRight size={17} color={MINIMAL.apagado} strokeWidth={1.7} />
+      <ChevronRight size={16} color={MINIMAL.apagado} strokeWidth={1.6} />
     </Pressable>
   );
 }
@@ -162,11 +124,11 @@ function Plegable({
         accessibilityLabel={titulo}
         testID={testID}
       >
-        <Icon size={18} color={MINIMAL.tenue} strokeWidth={1.7} />
-        <TextoMinimal peso="medio" size={15} style={s.crece}>{titulo}</TextoMinimal>
+        <Icon size={18} color={MINIMAL.tenue} strokeWidth={1.6} />
+        <TextoMinimal size={15} style={s.crece}>{titulo}</TextoMinimal>
         {abierta
-          ? <ChevronDown size={17} color={MINIMAL.apagado} strokeWidth={1.7} />
-          : <ChevronRight size={17} color={MINIMAL.apagado} strokeWidth={1.7} />}
+          ? <ChevronDown size={16} color={MINIMAL.apagado} strokeWidth={1.6} />
+          : <ChevronRight size={16} color={MINIMAL.apagado} strokeWidth={1.6} />}
       </Pressable>
       {abierta ? <View style={s.interior}>{children}</View> : null}
     </View>
@@ -183,46 +145,22 @@ function iconoSeccion(kicker: string): LucideIcon {
 
 export function PerfilTallerMinimal(p: Props) {
   const insets = useSafeAreaInsets();
+  const [fallidas, setFallidas] = useState<string[]>([]);
   const escritorio = Platform.OS === 'web' && p.ancho >= 1024 && !p.esMecanico;
-  const anchoMax = p.ancho >= 768 ? 720 : undefined;
-  const conAccesos = !p.esMecanico && !escritorio;
-  const datos = p.datos.filter((d) => d.etiqueta !== 'Taller');
-  const detalle = [p.estado, ...p.etiquetas].filter(Boolean).join(' · ');
-
   const estrecho = p.ancho < 360;
-  const editarIcono = (
-    <BotonIconoMinimal onPress={p.onGestionarPerfil} label="Gestionar perfil" testID="perfil-gestionar" style={{ backgroundColor: 'transparent', borderColor: 'transparent' }}>
-      <Pencil size={15} color={MINIMAL.tenue} strokeWidth={1.7} />
-    </BotonIconoMinimal>
-  );
-  const meta = detalle || p.puedeGestionarPerfil || p.puedeCambiarFoto ? (
-                    <View style={s.meta}>
-                      {detalle ? <TextoMinimal size={13} color={MINIMAL.tenue} style={s.detalle}>{detalle}</TextoMinimal> : null}
-                      {p.puedeGestionarPerfil && !(conAccesos && estrecho) ? (
-                        <Pressable
-                          onPress={p.onGestionarPerfil}
-                          style={({ pressed }) => [s.editar, pressed && s.presionado]}
-                          accessibilityRole="button"
-                          accessibilityLabel="Gestionar perfil"
-                          testID="perfil-gestionar"
-                        >
-                          <Pencil size={13} color={MINIMAL.tenue} strokeWidth={1.7} />
-                          <TextoMinimal size={13} color={MINIMAL.tenue}>Editar</TextoMinimal>
-                        </Pressable>
-                      ) : null}
-                      {p.puedeCambiarFoto ? (
-                        <Pressable
-                          onPress={p.onCambiarFoto}
-                          disabled={p.subiendoFoto}
-                          style={({ pressed }) => [s.editar, pressed && s.presionado]}
-                          accessibilityRole="button"
-                          accessibilityLabel="Cambiar foto de perfil"
-                        >
-                          <TextoMinimal size={13} color={MINIMAL.tenue}>Cambiar foto</TextoMinimal>
-                        </Pressable>
-                      ) : null}
-                    </View>
-                  ) : null;
+  const datos = p.datos.filter((d) => d.etiqueta !== 'Taller');
+
+  const partesContexto: string[] = [];
+  for (const parte of [p.subtitulo, p.estado, ...p.etiquetas]) {
+    if (!parte) continue;
+    for (const trozo of parte.split(' · ')) {
+      const t = trozo.trim();
+      if (t && !partesContexto.some((x) => x.toLocaleLowerCase('es-CL') === t.toLocaleLowerCase('es-CL'))) {
+        partesContexto.push(t);
+      }
+    }
+  }
+  const contexto = partesContexto.join(' · ');
 
   if (p.cargando) {
     return (
@@ -234,16 +172,20 @@ export function PerfilTallerMinimal(p: Props) {
     );
   }
 
-  const items: { key: string; node: React.ReactNode }[] = [];
+  type Item = { key: string; node: React.ReactNode };
+  const principal: Item[] = [];
+  const gestion: Item[] = [];
+  const cuenta: Item[] = [];
+
   if (datos.length > 0) {
-    items.push({
+    principal.push({
       key: 'datos',
       node: (
         <Plegable titulo="Datos del taller" Icon={Building2} testID="perfil-datos">
           {datos.map((d) => (
             <View key={d.etiqueta} style={s.dato} testID={'perfil-dato-' + d.etiqueta}>
               <TextoMinimal size={14} color={MINIMAL.tenue}>{d.etiqueta}</TextoMinimal>
-              <TextoMinimal peso="medio" size={14} style={s.datoValor}>{d.valor}</TextoMinimal>
+              <TextoMinimal size={14} style={s.datoValor}>{d.valor}</TextoMinimal>
             </View>
           ))}
         </Plegable>
@@ -251,25 +193,13 @@ export function PerfilTallerMinimal(p: Props) {
     });
   }
   if (p.puedeVerHistorial) {
-    items.push({
+    principal.push({
       key: 'historial',
-      node: (
-        <Pressable
-          onPress={p.onHistorial}
-          style={({ pressed }) => [s.fila, pressed && s.presionado]}
-          accessibilityRole="button"
-          accessibilityLabel="Historial de cotizaciones"
-          testID="perfil-historial"
-        >
-          <History size={18} color={MINIMAL.tenue} strokeWidth={1.7} />
-          <TextoMinimal peso="medio" size={15} style={s.crece}>Historial de cotizaciones</TextoMinimal>
-          <ChevronRight size={17} color={MINIMAL.apagado} strokeWidth={1.7} />
-        </Pressable>
-      ),
+      node: <Fila fila={{ Icon: History, title: 'Historial de cotizaciones', onPress: p.onHistorial }} testID="perfil-historial" />,
     });
   }
   if (p.negocio) {
-    items.push({
+    principal.push({
       key: 'negocio',
       node: (
         <Plegable titulo="Tu negocio" Icon={BarChart3} testID="perfil-negocio">
@@ -280,7 +210,7 @@ export function PerfilTallerMinimal(p: Props) {
   }
   if (!p.esMecanico) {
     for (const seccion of p.secciones) {
-      items.push({
+      gestion.push({
         key: 'sec-' + seccion.kicker,
         node: (
           <Plegable titulo={seccion.kicker} Icon={iconoSeccion(seccion.kicker)} testID={'perfil-seccion-' + seccion.kicker}>
@@ -291,81 +221,114 @@ export function PerfilTallerMinimal(p: Props) {
     }
   }
   // La barra superior anterior daba acceso directo a Servicios a todo usuario que no fuera mecánico.
-  if (conAccesos && !p.secciones.some((sec) => sec.rows.some((fila) => fila.title === 'Servicios'))) {
-    items.push({
+  if (!p.esMecanico && !escritorio && !p.secciones.some((sec) => sec.rows.some((fila) => fila.title === 'Servicios'))) {
+    gestion.push({
       key: 'servicios',
       node: <Fila fila={{ Icon: ClipboardList, title: 'Servicios', onPress: () => router.push('/(tabs)/ordenes') }} />,
     });
   }
   if (p.esMecanico) {
-    for (const fila of p.herramientasMecanico) items.push({ key: fila.title, node: <Fila fila={fila} /> });
+    for (const fila of p.herramientasMecanico) principal.push({ key: fila.title, node: <Fila fila={fila} /> });
   }
-  for (const fila of p.cuenta) items.push({ key: fila.title, node: <Fila fila={fila} /> });
-  if (p.alertasNavegador) items.push({ key: 'alertas', node: p.alertasNavegador });
+  for (const fila of p.cuenta) cuenta.push({ key: fila.title, node: <Fila fila={fila} /> });
 
-  const avatar = p.foto ? (
-    <Image source={{ uri: p.foto }} style={s.avatar} />
-  ) : (
-    <View style={[s.avatar, s.avatarVacio]}>
-      <User size={26} color={MINIMAL.apagado} strokeWidth={1.6} />
+  const fotos = [p.foto, ...(p.fotosAlternativas || [])].filter((f): f is string => Boolean(f));
+  const fotoActual = fotos.find((f) => !fallidas.includes(f)) || null;
+  const avatar = (
+    <View style={s.avatar}>
+      {fotoActual ? (
+        <Image
+          key={fotoActual}
+          source={{ uri: fotoActual }}
+          style={s.imagen}
+          resizeMode="cover"
+          accessibilityLabel={'Foto de ' + p.nombre}
+          testID="perfil-foto"
+          onError={() => setFallidas((prev) => (prev.includes(fotoActual) ? prev : [...prev, fotoActual]))}
+        />
+      ) : (
+        <TextoMinimal peso="medio" size={32} color={MINIMAL.secundario} testID="perfil-iniciales">
+          {inicialesPerfil(p.nombre)}
+        </TextoMinimal>
+      )}
     </View>
   );
 
+  const grupos = [principal, gestion, cuenta].filter((g) => g.length > 0);
 
   return (
     <FuenteMinimalContext.Provider value={p.inter}>
       <View style={[s.pantalla, { paddingTop: insets.top }]} testID="perfil-minimal">
         <ScrollView
-          contentContainerStyle={[
-            s.contenido,
-            estrecho && { paddingHorizontal: 16 },
-            { paddingBottom: p.reservaInferior + p.reservaFlotante + 32 },
-          ]}
+          contentContainerStyle={[s.contenido, estrecho && { paddingHorizontal: 16 }, { paddingBottom: 32 }]}
           showsVerticalScrollIndicator={false}
         >
-          <View style={[s.marco, anchoMax ? { maxWidth: anchoMax } : null]}>
-            <View style={[s.encabezado, conAccesos && estrecho && s.encabezadoEstrecho]} testID="perfil-encabezado">
-              <View style={[s.identidad, estrecho && { gap: 10 }]}>
-                {p.puedeCambiarFoto ? (
+          <View style={s.marco}>
+            <View style={s.encabezado} testID="perfil-encabezado">
+              {p.puedeCambiarFoto ? (
+                <Pressable
+                  onPress={p.onCambiarFoto}
+                  disabled={p.subiendoFoto}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cambiar foto"
+                  style={s.avatarBoton}
+                >
+                  {avatar}
+                  <View style={s.camara}>
+                    {p.subiendoFoto
+                      ? <ActivityIndicator size="small" color={MINIMAL.tinta} />
+                      : <Camera size={14} color={MINIMAL.tinta} strokeWidth={1.8} />}
+                  </View>
+                </Pressable>
+              ) : p.puedeGestionarPerfil ? (
+                <Pressable
+                  onPress={p.onGestionarPerfil}
+                  accessibilityRole="button"
+                  accessibilityLabel="Editar foto del taller"
+                  style={s.avatarBoton}
+                >
+                  {avatar}
+                </Pressable>
+              ) : avatar}
+
+              <View style={s.identidad}>
+                <TextoMinimal peso="semi" size={28} style={s.titulo} accessibilityRole="header" testID="perfil-nombre">
+                  {p.nombre}
+                </TextoMinimal>
+                {contexto ? (
+                  <TextoMinimal size={14} color={MINIMAL.tenue} style={s.detalle} numberOfLines={1} testID="perfil-contexto">
+                    {contexto}
+                  </TextoMinimal>
+                ) : null}
+                {p.puedeGestionarPerfil ? (
+                  <Pressable
+                    onPress={p.onGestionarPerfil}
+                    style={({ pressed }) => [s.editar, pressed && s.presionado]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Gestionar perfil"
+                    testID="perfil-gestionar"
+                  >
+                    <Pencil size={14} color={MINIMAL.secundario} strokeWidth={1.7} />
+                    <TextoMinimal peso="medio" size={14} color={MINIMAL.secundario}>Editar perfil</TextoMinimal>
+                  </Pressable>
+                ) : p.puedeCambiarFoto ? (
                   <Pressable
                     onPress={p.onCambiarFoto}
                     disabled={p.subiendoFoto}
+                    style={({ pressed }) => [s.editar, pressed && s.presionado]}
                     accessibilityRole="button"
-                    accessibilityLabel="Cambiar foto"
-                    style={s.avatarBoton}
+                    accessibilityLabel="Cambiar foto de perfil"
                   >
-                    {avatar}
-                    <View style={s.camara}>
-                      {p.subiendoFoto
-                        ? <ActivityIndicator size="small" color={MINIMAL.tinta} />
-                        : <Camera size={12} color={MINIMAL.tinta} strokeWidth={1.8} />}
-                    </View>
+                    <TextoMinimal peso="medio" size={14} color={MINIMAL.secundario}>Cambiar foto</TextoMinimal>
                   </Pressable>
-                ) : avatar}
-                <View style={s.crece}>
-                  <View style={s.nombreFila}>
-                    <TextoMinimal peso="semi" size={escritorio || p.ancho >= 768 ? 26 : 21} style={[s.titulo, s.crece]} accessibilityRole="header" testID="perfil-nombre">
-                      {p.nombre}
-                    </TextoMinimal>
-                    {conAccesos && !estrecho ? <AccesosPerfil /> : null}
-                    {conAccesos && estrecho && p.puedeGestionarPerfil ? editarIcono : null}
-                  </View>
-                  {p.subtitulo ? <TextoMinimal size={14} color={MINIMAL.tenue}>{p.subtitulo}</TextoMinimal> : null}
-                  {!(conAccesos && estrecho) ? meta : null}
-                </View>
+                ) : null}
               </View>
-            {conAccesos && estrecho ? (
-              <View style={s.segundaFilaEstrecha}>
-                <View style={s.crece}>{meta}</View>
-                <AccesosPerfil />
-              </View>
-            ) : null}
             </View>
 
-            <View style={s.lista} testID="perfil-lista">
-              {items.map((item, i) => (
-                <View key={item.key} style={[i < items.length - 1 ? s.divisor : null]}>
-                  {item.node}
+            <View style={s.grupos} testID="perfil-lista">
+              {grupos.map((grupo, i) => (
+                <View key={i} style={s.lista} testID={'perfil-grupo-' + (i + 1)}>
+                  {grupo.map((item) => <View key={item.key}>{item.node}</View>)}
                 </View>
               ))}
             </View>
@@ -378,14 +341,13 @@ export function PerfilTallerMinimal(p: Props) {
               accessibilityLabel="Cerrar sesión"
               testID="perfil-cerrar-sesion"
             >
-              {p.cerrandoSesion ? <ActivityIndicator size="small" color="#E58A8A" /> : null}
-              <TextoMinimal peso="medio" size={15} color="#E58A8A">
+              {p.cerrandoSesion ? <ActivityIndicator size="small" color={MINIMAL.tenue} /> : null}
+              <TextoMinimal size={15} color={MINIMAL.tenue}>
                 {p.cerrandoSesion ? 'Cerrando sesión…' : 'Cerrar sesión'}
               </TextoMinimal>
             </Pressable>
           </View>
         </ScrollView>
-
       </View>
     </FuenteMinimalContext.Provider>
   );
@@ -394,35 +356,32 @@ export function PerfilTallerMinimal(p: Props) {
 const s = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: MINIMAL.fondo },
   centro: { alignItems: 'center', justifyContent: 'center' },
-  contenido: { paddingHorizontal: 20, paddingTop: 12 },
-  marco: { width: '100%', alignSelf: 'center', gap: 14 },
-  encabezado: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  encabezadoEstrecho: { flexDirection: 'column', alignItems: 'stretch', gap: 4 },
-  segundaFilaEstrecha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
-  accesos: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
-  punto: { position: 'absolute', top: 6, right: 6, width: 7, height: 7, borderRadius: 4, backgroundColor: MINIMAL.tinta },
-  titulo: { letterSpacing: -0.5 },
-  nombreFila: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  identidad: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: MINIMAL.elevado },
-  avatarBoton: { width: 48, height: 48 },
+  contenido: { paddingHorizontal: 20, paddingTop: 48 },
+  marco: { width: '100%', maxWidth: 600, alignSelf: 'center' },
+  encabezado: { alignItems: 'center', gap: 18, marginBottom: 40 },
+  identidad: { alignItems: 'center', alignSelf: 'stretch', gap: 6 },
+  titulo: { letterSpacing: -0.6, textAlign: 'center' },
+  detalle: { textAlign: 'center', alignSelf: 'stretch', color: MINIMAL.apagado },
+  avatar: { width: 104, height: 104, borderRadius: 52, backgroundColor: MINIMAL.elevado, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  imagen: { width: 104, height: 104, borderRadius: 52 },
+  avatarBoton: { width: 104, height: 104 },
   camara: {
-    position: 'absolute', right: -2, bottom: -2, width: 22, height: 22, borderRadius: 11,
+    position: 'absolute', right: -2, bottom: -2, width: 30, height: 30, borderRadius: 15,
     backgroundColor: MINIMAL.accionSecundaria, alignItems: 'center', justifyContent: 'center',
   },
-  avatarVacio: { alignItems: 'center', justifyContent: 'center' },
-  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
-  detalle: { flexShrink: 1 },
-  editar: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  editar: {
+    marginTop: 12, minHeight: 44, minWidth: 44, paddingHorizontal: 18, borderRadius: 22,
+    backgroundColor: MINIMAL.tarjeta, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
+  },
   crece: { flex: 1, minWidth: 0 },
-  lista: { backgroundColor: MINIMAL.tarjeta, borderRadius: 20, overflow: 'hidden' },
-  divisor: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.08)' },
-  fila: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 16, paddingVertical: 4 },
-  filaInterna: { paddingLeft: 30 },
-  interior: { backgroundColor: '#101012' },
-  presionado: { opacity: 0.75 },
-  dato: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, paddingHorizontal: 16, paddingLeft: 46, paddingVertical: 9 },
+  grupos: { gap: 14 },
+  lista: { backgroundColor: MINIMAL.tarjeta, borderRadius: 22, overflow: 'hidden', paddingVertical: 4 },
+  fila: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingHorizontal: 18, paddingVertical: 8 },
+  filaInterna: { minHeight: 46, paddingLeft: 50, paddingVertical: 6 },
+  interior: { paddingBottom: 4 },
+  presionado: { opacity: 0.65 },
+  dato: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, paddingHorizontal: 18, paddingLeft: 50, paddingVertical: 9 },
   datoValor: { flexShrink: 1, textAlign: 'right' },
   negocio: { padding: 12, gap: 12 },
-  salir: { minHeight: 44, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
+  salir: { marginTop: 24, minHeight: 48, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
 });

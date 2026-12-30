@@ -53,8 +53,9 @@ import {
 import type { InstitutionalTagVariant } from '@/app/design-system/styles/institutionalTags';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { showAlert, showConfirm } from '@/utils/platformAlert';
-import { WebPushSettingsRow } from '@/components/push/WebPushPermissionBanner';
-import { equipoTallerService, type MiembroTaller } from '@/services/equipoTallerService';
+import ServerConfig from '@/services/serverConfig';
+import { candidatasFotoPerfil, esFotoAbsoluta, resolverFotoPerfil } from '@/utils/fotoPerfilMinimal';
+import equipoTallerService, { type MiembroTaller } from '@/services/equipoTallerService';
 import {
   obtenerEtiquetasPerfil,
   obtenerNombreDisplayPerfil,
@@ -72,7 +73,6 @@ import {
   invalidateDashboardFinanzasQueries,
 } from '@/hooks/useDashboardFinanzas';
 import { navegarServiciosCompletados } from '@/utils/navegarServiciosCompletados';
-import { useMarcoListaStyle } from '@/components/navigation/marcoLista';
 import { PerfilTallerMinimal } from '@/components/minimal/PerfilTallerMinimal';
 import { useFuenteMinimal } from '@/components/minimal/fuente';
 import { MINIMAL } from '@/components/minimal/tokens';
@@ -105,8 +105,6 @@ export default function PerfilScreen() {
 
   const { width: windowWidth } = useWindowDimensions();
   const insightsWide = windowWidth >= 720;
-  const marcoLista = useMarcoListaStyle();
-  const reservaFlotante = Math.max(0, Number((marcoLista as { marginBottom?: number }).marginBottom ?? 0));
 
   const cuentaAprobadaPorAdmin = estadoProveedor?.estado_verificacion === 'aprobado';
   const dashboardFinanzasEnabled = Boolean(
@@ -208,13 +206,32 @@ export default function PerfilScreen() {
     };
   }, []);
 
-  const fotoProveedor = useMemo(() => {
-    if (esMecanicoEquipo && fotoMecanicoUrl) return fotoMecanicoUrl;
-    const fotoDesdeDatos = (estadoProveedor?.datos_proveedor as { foto_perfil?: string } | undefined)?.foto_perfil;
-    if (fotoDesdeDatos) return fotoDesdeDatos;
-    if (usuario?.foto_perfil) return usuario.foto_perfil;
-    return null;
-  }, [esMecanicoEquipo, fotoMecanicoUrl, estadoProveedor?.datos_proveedor, usuario?.foto_perfil]);
+  const [mediaBase, setMediaBase] = useState<string | null>(() => ServerConfig.getInstance().getMediaURLSync());
+  const candidatasFoto = useMemo(
+    () => candidatasFotoPerfil({
+      esMecanico: Boolean(esMecanicoEquipo),
+      fotoMecanico: fotoMecanicoUrl,
+      fotoTaller: (estadoProveedor?.datos_proveedor as { foto_perfil?: string | null } | undefined)?.foto_perfil,
+      fotoUsuario: usuario?.foto_perfil,
+    }),
+    [esMecanicoEquipo, fotoMecanicoUrl, estadoProveedor?.datos_proveedor, usuario?.foto_perfil],
+  );
+  const necesitaMediaBase = candidatasFoto.some((f) => !esFotoAbsoluta(f));
+  React.useEffect(() => {
+    if (!necesitaMediaBase) return;
+    let vigente = true;
+    ServerConfig.getInstance().getMediaBaseURL()
+      .then((base) => { if (vigente) setMediaBase(base); })
+      .catch(() => { /* Sin URL resoluble se muestran las iniciales. */ });
+    return () => { vigente = false; };
+  }, [necesitaMediaBase]);
+  const fotosResueltas = useMemo(() => {
+    // Esperar la base evita mostrar una foto secundaria antes que la principal.
+    if (necesitaMediaBase && !mediaBase) return [];
+    return candidatasFoto
+      .map((f) => resolverFotoPerfil(f, mediaBase))
+      .filter((f): f is string => Boolean(f));
+  }, [candidatasFoto, mediaBase, necesitaMediaBase]);
 
   const cargarMiembroEquipo = useCallback(async () => {
     if (!esMecanicoEquipo && !esSupervisor) {
@@ -573,7 +590,7 @@ export default function PerfilScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: MINIMAL.fondo }}>
-    <TabScreenWrapper style={[marcoLista, { backgroundColor: MINIMAL.fondo }]}>
+    <TabScreenWrapper style={{ flex: 1, backgroundColor: MINIMAL.fondo }}>
       <Stack.Screen options={{ headerShown: false }} />
       <PerfilTallerMinimal
         cargando={isLoading}
@@ -581,7 +598,8 @@ export default function PerfilScreen() {
         inter={interCargada}
         nombre={nombreDisplay}
         subtitulo={subtituloPerfil}
-        foto={fotoProveedor}
+        foto={fotosResueltas[0] || null}
+        fotosAlternativas={fotosResueltas.slice(1)}
         estado={rolTaller === 'mandante' ? getEstadoTag().label : null}
         etiquetas={etiquetasPerfil
           .map((b) => b.label.replace(/[^\p{L}\s]/gu, '').trim())
@@ -619,11 +637,8 @@ export default function PerfilScreen() {
             onPress: handleContactarSoporte,
           },
         ]}
-        alertasNavegador={<WebPushSettingsRow oscuro />}
         cerrandoSesion={isLoggingOut}
         onCerrarSesion={handleCerrarSesion}
-        reservaInferior={96}
-        reservaFlotante={reservaFlotante}
       />
     </TabScreenWrapper>
     </View>
