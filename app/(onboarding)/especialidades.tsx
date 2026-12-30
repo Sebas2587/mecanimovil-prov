@@ -1,12 +1,7 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-  TextInput,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text, EntradaOnboarding as TextInput } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { especialidadesAPI, type CategoriaServicio } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
@@ -14,16 +9,16 @@ import OnboardingHeader from '@/components/OnboardingHeader';
 import {
   OnboardingScreenLayout,
   OnboardingPrimaryButton,
-  OnboardingNotice,
 } from '@/components/onboarding';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { showAlert } from '@/utils/platformAlert';
 import logger from '@/utils/logger';
+import { MINIMAL_TEXTO } from '@/components/minimal/tokens';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 export default function EspecialidadesScreen() {
   const { tipo, ...otherParams } = useLocalSearchParams();
@@ -328,18 +323,12 @@ export default function EspecialidadesScreen() {
     >
       <OnboardingHeader
         title="Especialidades"
-        subtitle={`${esOpcional ? 'Opcionalmente, selecciona' : 'Selecciona'} las especialidades que ${tipo === 'taller' ? 'ofrece tu taller' : 'manejas como mecánico'}`}
+        subtitle={esOpcional ? 'Opcional: puedes continuar sin seleccionar.' : 'Selecciona al menos una especialidad.'}
         currentStep={3}
         totalSteps={6}
         icon="construct"
         backPath={getBackPath()}
       />
-
-      {esOpcional ? (
-        <OnboardingNotice>
-          Para talleres, las especialidades son opcionales. Puedes saltarte este paso.
-        </OnboardingNotice>
-      ) : null}
 
       {tipo === 'mecanico' ? (
         <View style={onboardingStyles.searchRow}>
@@ -392,7 +381,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   selectedCount: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.muted,
     fontWeight: '600',
   },
@@ -419,9 +408,9 @@ const styles = StyleSheet.create({
     paddingVertical: 40,
   },
   noResultsText: {
-    fontSize: 15,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     color: I.muted,
-    textAlign: 'center',
+    textAlign: 'left',
     marginTop: 16,
   },
 }); 

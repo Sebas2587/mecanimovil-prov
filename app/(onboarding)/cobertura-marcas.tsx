@@ -1,22 +1,24 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useMemo, useState, useCallback, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import OnboardingHeader from '@/components/OnboardingHeader';
 import {
   OnboardingScreenLayout,
   OnboardingPrimaryButton,
-  OnboardingNotice,
 } from '@/components/onboarding';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { useOnboardingDraft } from '@/context/OnboardingDraftContext';
 import { buildOnboardingHref, clearModalityDownstreamSelections, mergeRouteParamsIntoDraft } from '@/utils/onboardingDraftParams';
 import { readRouteParam } from '@/utils/extractApiList';
 import { showAlert } from '@/utils/platformAlert';
+import { MINIMAL_TEXTO } from '@/components/minimal/tokens';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 type ModoCobertura = 'multimarca' | 'especialista';
 
@@ -133,7 +135,7 @@ export default function CoberturaMarcasScreen() {
     >
       <OnboardingHeader
         title="Tipo de cobertura"
-        subtitle="Elige cómo quieres aparecer en las búsquedas de clientes."
+        subtitle="Elige cómo te encuentran los clientes."
         currentStep={3}
         totalSteps={modo === 'especialista' ? 6 : 5}
         icon="car"
@@ -146,15 +148,17 @@ export default function CoberturaMarcasScreen() {
           onPress={() => selectModo('multimarca')}
           activeOpacity={0.85}
         >
-          <View style={[onboardingStyles.optionCardBody, isCompact && styles.compactCardBody]}>
-            <View style={onboardingStyles.optionHeaderRow}>
-              <InstitutionalIcon
+          <View style={onboardingStyles.optionCardBody}>
+            <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
+<InstitutionalIcon
                 name="globe-outline"
-                size={24}
+                size={22}
                 color={modo === 'multimarca' ? I.primary : I.muted}
                 strokeWidth={ICON_STROKE_WIDTH}
               />
-              <Text
+</View>
+<View style={{ flex: 1, minWidth: 0 }}>
+<Text
                 style={[
                   onboardingStyles.optionTitle,
                   modo === 'multimarca' && onboardingStyles.optionTitleSelected,
@@ -162,19 +166,11 @@ export default function CoberturaMarcasScreen() {
               >
                 Multimarca
               </Text>
-            </View>
             <Text style={onboardingStyles.optionDescription}>
-              Atiendes vehículos de cualquier marca. Ideal si tu taller o servicio es generalista.
+              Recibes vehículos de todas las marcas.
             </Text>
-            {isCompact ? (
-              <Text style={styles.compactHint}>Pasas directo a configurar servicios.</Text>
-            ) : (
-              <View style={styles.bulletList}>
-                <Text style={styles.bullet}>• No eliges marcas en el siguiente paso</Text>
-                <Text style={styles.bullet}>• Pasas directo a configurar servicios</Text>
-                <Text style={styles.bullet}>• Mayor alcance en búsquedas</Text>
-              </View>
-            )}
+            <Text style={styles.compactHint}>Pasas directo a configurar servicios.</Text>
+</View>
           </View>
         </TouchableOpacity>
 
@@ -183,15 +179,17 @@ export default function CoberturaMarcasScreen() {
           onPress={() => selectModo('especialista')}
           activeOpacity={0.85}
         >
-          <View style={[onboardingStyles.optionCardBody, isCompact && styles.compactCardBody]}>
-            <View style={onboardingStyles.optionHeaderRow}>
-              <InstitutionalIcon
+          <View style={onboardingStyles.optionCardBody}>
+            <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
+<InstitutionalIcon
                 name="car-outline"
-                size={24}
+                size={22}
                 color={modo === 'especialista' ? I.primary : I.muted}
                 strokeWidth={ICON_STROKE_WIDTH}
               />
-              <Text
+</View>
+<View style={{ flex: 1, minWidth: 0 }}>
+<Text
                 style={[
                   onboardingStyles.optionTitle,
                   modo === 'especialista' && onboardingStyles.optionTitleSelected,
@@ -199,32 +197,16 @@ export default function CoberturaMarcasScreen() {
               >
                 Especialista
               </Text>
-            </View>
             <Text style={onboardingStyles.optionDescription}>
-              Atiendes solo marcas específicas. Te mostramos a usuarios con esos vehículos.
+              Solo las marcas que elijas.
             </Text>
-            {isCompact ? (
-              <Text style={styles.compactHint}>Luego eliges hasta 5 marcas.</Text>
-            ) : (
-              <View style={styles.bulletList}>
-                <Text style={styles.bullet}>• Eliges hasta 5 marcas en la siguiente pantalla</Text>
-                <Text style={styles.bullet}>• Más relevancia para esas marcas</Text>
-                <Text style={styles.bullet}>• Evitas consultas fuera de tu especialidad</Text>
-              </View>
-            )}
+            <Text style={styles.compactHint}>Luego eliges hasta 5 marcas.</Text>
+</View>
           </View>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.noticeWrap}>
-        <OnboardingNotice>
-          {modo === 'multimarca'
-            ? 'Siguiente paso: catálogo de servicios (sin selección de marcas).'
-            : modo === 'especialista'
-              ? 'Siguiente paso: pantalla dedicada para elegir tus marcas.'
-              : 'Debes elegir una opción antes de continuar.'}
-        </OnboardingNotice>
-      </View>
+      {!modo ? <Text style={onboardingStyles.noticeText}>Elige una opción para continuar.</Text> : null}
     </OnboardingScreenLayout>
   );
 }
@@ -232,26 +214,16 @@ export default function CoberturaMarcasScreen() {
 const styles = StyleSheet.create({
   optionsStack: {
     gap: 12,
-  },
-  noticeWrap: {
-    marginTop: 12,
+    marginBottom: 24,
   },
   compactCardBody: {
     paddingVertical: 12,
   },
-  bulletList: {
-    marginTop: 8,
-    gap: 4,
-  },
-  bullet: {
-    fontSize: 13,
-    color: I.muted,
-    lineHeight: 18,
-  },
   compactHint: {
-    marginTop: 8,
-    fontSize: 13,
+    marginTop: 4,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
+    fontFamily: 'Inter_400Regular',
     color: I.muted,
-    lineHeight: 18,
+    lineHeight: 20,
   },
 });

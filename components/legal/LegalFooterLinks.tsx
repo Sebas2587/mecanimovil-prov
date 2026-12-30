@@ -7,7 +7,8 @@ import { COLORS } from '@/app/design-system/tokens';
 type Props = {
   textStyle?: object;
   linkStyle?: object;
-  variant?: 'footer' | 'register';
+  variant?: 'footer' | 'register' | 'consent';
+  mostrarMotivo?: boolean;
 };
 
 const I = COLORS.institutional;
@@ -16,11 +17,28 @@ export default function LegalFooterLinks({
   textStyle,
   linkStyle,
   variant = 'footer',
+  mostrarMotivo = false,
 }: Props) {
   const goTerms = () => router.push('/terminos');
   const goPrivacy = () => router.push('/politica-privacidad');
 
   const linkBase = institutionalTextStyle('navLink', I.primary);
+
+  if (variant === 'consent') {
+    return (
+      <Text style={textStyle}>
+        <Text>Acepto </Text>
+        <Text style={linkStyle} onPress={goTerms} accessibilityRole="link" accessibilityLabel="Términos de uso">
+          términos
+        </Text>
+        <Text> y </Text>
+        <Text style={linkStyle} onPress={goPrivacy} accessibilityRole="link" accessibilityLabel="Política de privacidad">
+          privacidad
+        </Text>
+        <Text>{mostrarMotivo ? ' para continuar' : '.'}</Text>
+      </Text>
+    );
+  }
 
   if (variant === 'register') {
     return (

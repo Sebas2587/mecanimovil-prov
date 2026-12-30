@@ -1,13 +1,16 @@
-import React, { useCallback, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
 import { InstitutionalField } from '@/components/forms/InstitutionalField';
 import { Card } from '@/app/design-system/components';
 import { InstitutionalSectionHeader } from '@/app/design-system/components/InstitutionalSectionHeader';
-import { consultarPatente } from '@/services/vehiculoService';
+import { compactarPatente, consultarPatente } from '@/services/vehiculoService';
 import { VehiculoPatenteAcciones } from '@/components/chats/VehiculoPatenteAcciones';
 import type { CotizacionPlantilla } from '@/services/cotizacionCanalService';
-import { cilindrajeEfectivo } from '@/utils/extraerCilindrajeDesdeTexto';
-import { esErrorCuota, mensajeCuotaError } from '@/utils/cuotaError';
+import {
+  clasificarErrorPatente,
+  mapearConsultaPatente,
+  type VehiculoPatenteDatos,
+} from '@/utils/consultaPatente';
 import { COLORS, SPACING, TYPOGRAPHY } from '@/app/design-system/tokens';
 import { institutionalInputStyles } from '@/app/design-system/styles/institutionalInputs';
 import { withWebLineHeight } from '@/utils/webTypography';
@@ -16,18 +19,7 @@ const I = COLORS.institutional;
 const SPEC_LABEL = withWebLineHeight(TYPOGRAPHY.styles.caption);
 const SPEC_VALUE = withWebLineHeight(TYPOGRAPHY.styles.body);
 
-export type VehiculoPatenteState = {
-  patente: string;
-  marca: string;
-  modelo: string;
-  anio: string;
-  color: string;
-  vin: string;
-  cilindraje: string;
-  motor: string;
-  tipoMotor: string;
-  desdePatente: boolean;
-};
+export type VehiculoPatenteState = VehiculoPatenteDatos;
 
 export const VEHICULO_PATENTE_VACIO: VehiculoPatenteState = {
   patente: '',
@@ -41,12 +33,6 @@ export const VEHICULO_PATENTE_VACIO: VehiculoPatenteState = {
   tipoMotor: '',
   desdePatente: false,
 };
-
-function etiquetaCombustible(raw: string): string {
-  const limpio = raw.trim();
-  if (!limpio) return '';
-  return limpio.charAt(0).toUpperCase() + limpio.slice(1).toLowerCase();
-}
 
 function valorSpec(text: string): string {
   return text.trim() || 'N/A';
@@ -96,61 +82,61 @@ export function VehiculoPatenteSection({
   accionesDisabled = false,
   lookupRequest = null,
 }: Props) {
-  const consultada = useRef('');
+  const consultada = useRef(value.desdePatente ? compactarPatente(value.patente) : '');
+  const enCurso = useRef('');
   const valueRef = useRef(value);
   valueRef.current = value;
+  const [errorConsulta, setErrorConsulta] = useState(false);
 
-  const consultar = useCallback(async (patenteRaw: string) => {
-    const patente = patenteRaw.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (patente.length < 5) {
-      onPatenteHintChange(null);
-      return;
-    }
-    consultada.current = patente;
-    onBuscandoPatenteChange(true);
-    onPatenteHintChange(null);
-    try {
-      const data = await consultarPatente(patente);
-      onChange({
-        patente: data.patente || patente,
-        marca: data.marca_nombre?.trim() || '',
-        modelo: data.modelo_nombre?.trim() || '',
-        anio: data.year ? String(data.year) : '',
-        color: data.color?.trim() || '',
-        vin: data.vin?.trim() || '',
-        cilindraje: cilindrajeEfectivo(data.cilindraje, data.marca_nombre, data.modelo_nombre),
-        motor: data.motor?.trim() || '',
-        tipoMotor: etiquetaCombustible(data.tipo_motor || ''),
-        desdePatente: true,
-      });
-      onPatenteHintChange('Datos del vehículo cargados desde la patente.');
-    } catch (err) {
-      const previo = valueRef.current;
-      onChange({
-        ...previo,
-        patente,
-        desdePatente: false,
-      });
-      if (esErrorCuota(err)) {
-        const mensaje = mensajeCuotaError(
-          err,
-          'Necesitás una suscripción activa para consultar patentes.',
-        );
-        onPatenteHintChange(mensaje);
-        onCuotaError?.(mensaje);
-      } else {
-        onPatenteHintChange('No se encontró la patente. Completa marca y modelo manualmente.');
+  const consultar = useCallback(
+    async (patenteRaw: string, opts?: { forzar?: boolean }) => {
+      const patente = compactarPatente(patenteRaw);
+      if (patente.length < 5) {
+        onPatenteHintChange(null);
+        setErrorConsulta(false);
+        return;
       }
-    } finally {
-      onBuscandoPatenteChange(false);
-    }
-  }, [onChange, onBuscandoPatenteChange, onPatenteHintChange, onCuotaError]);
+      if (enCurso.current === patente) return;
+      if (!opts?.forzar && consultada.current === patente) return;
+
+      enCurso.current = patente;
+      consultada.current = patente;
+      onBuscandoPatenteChange(true);
+      onPatenteHintChange(null);
+      setErrorConsulta(false);
+      try {
+        const data = await consultarPatente(patente);
+        onChange(mapearConsultaPatente(data, patente));
+        onPatenteHintChange('Datos del vehículo cargados desde la patente.');
+      } catch (err) {
+        const previo = valueRef.current;
+        onChange({
+          ...previo,
+          patente,
+          desdePatente: false,
+        });
+        const { esCuota, mensaje } = clasificarErrorPatente(err);
+        setErrorConsulta(true);
+        onPatenteHintChange(mensaje);
+        if (esCuota) {
+          onCuotaError?.(mensaje);
+        }
+      } finally {
+        if (enCurso.current === patente) {
+          enCurso.current = '';
+        }
+        onBuscandoPatenteChange(false);
+      }
+    },
+    [onChange, onBuscandoPatenteChange, onPatenteHintChange, onCuotaError],
+  );
 
   const handlePatenteChange = useCallback(
     (text: string) => {
       const nextPatente = stripNonAlphanumeric
         ? text.toUpperCase().replace(/[^A-Z0-9]/g, '')
         : text.toUpperCase();
+      setErrorConsulta(false);
       if (value.desdePatente) {
         onChange({
           ...VEHICULO_PATENTE_VACIO,
@@ -161,9 +147,11 @@ export function VehiculoPatenteSection({
         onChange({ ...value, patente: nextPatente });
         onPatenteHintChange(null);
       }
-      const compacta = nextPatente.replace(/[^A-Z0-9]/g, '');
+      const compacta = compactarPatente(nextPatente);
+      if (compacta.length < 5) {
+        consultada.current = '';
+      }
       if (compacta.length === 6 && compacta !== consultada.current) {
-        consultada.current = compacta;
         void consultar(compacta);
       }
     },
@@ -171,12 +159,19 @@ export function VehiculoPatenteSection({
   );
 
   const handlePatenteBlur = useCallback(() => {
-    void consultar(value.patente);
+    const compacta = compactarPatente(value.patente);
+    if (compacta.length >= 5 && compacta !== consultada.current) {
+      void consultar(compacta);
+    }
+  }, [consultar, value.patente]);
+
+  const handleReintentar = useCallback(() => {
+    void consultar(value.patente, { forzar: true });
   }, [consultar, value.patente]);
 
   useEffect(() => {
     if (!lookupRequest?.nonce || !lookupRequest.patente) return;
-    void consultar(lookupRequest.patente);
+    void consultar(lookupRequest.patente, { forzar: true });
   }, [lookupRequest?.nonce]);
 
   return (
@@ -189,7 +184,7 @@ export function VehiculoPatenteSection({
         placeholder="ABCD12"
         autoCapitalize="characters"
         inputStyle={institutionalInputStyles.inputSheet}
-        onBlur={() => void handlePatenteBlur()}
+        onBlur={handlePatenteBlur}
         editable={!buscandoPatente}
       />
       {buscandoPatente ? (
@@ -198,7 +193,22 @@ export function VehiculoPatenteSection({
           <Text style={styles.patenteHint}>Consultando patente…</Text>
         </View>
       ) : patenteHint ? (
-        <Text style={styles.patenteHint}>{patenteHint}</Text>
+        <View style={errorConsulta ? styles.patenteErrorBox : undefined}>
+          <Text style={[styles.patenteHint, errorConsulta && styles.patenteErrorText]}>
+            {patenteHint}
+          </Text>
+          {errorConsulta && compactarPatente(value.patente).length >= 5 ? (
+            <Pressable
+              onPress={handleReintentar}
+              style={styles.reintentarBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Reintentar consulta de patente"
+              testID="vehiculo-patente-reintentar"
+            >
+              <Text style={styles.reintentarText}>Reintentar</Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
 
       <VehiculoPatenteAcciones
@@ -305,6 +315,28 @@ const styles = StyleSheet.create({
   patenteHint: {
     ...SPEC_LABEL,
     color: I.muted,
+  },
+  patenteErrorBox: {
+    gap: SPACING.fixed.xs,
+    alignItems: 'flex-start',
+  },
+  patenteErrorText: {
+    color: I.ink,
+  },
+  reintentarBtn: {
+    minHeight: 44,
+    paddingHorizontal: SPACING.fixed.md,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: I.hairline,
+    backgroundColor: I.paper,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reintentarText: {
+    ...SPEC_LABEL,
+    fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
+    color: I.ink,
   },
   vehiculoResumen: {
     gap: SPACING.sm,

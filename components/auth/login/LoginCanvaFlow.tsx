@@ -1,45 +1,69 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
-  Text,
-  TouchableOpacity,
+  TextInput,
+  Pressable,
   StyleSheet,
   ActivityIndicator,
   Platform,
+  Image,
+  useWindowDimensions,
 } from 'react-native';
-import { ChevronLeft, ChevronRight, Mail, UserMinus } from 'lucide-react-native';
-import { COLORS, SPACING, TYPOGRAPHY, BORDERS } from '@/app/design-system/tokens';
-import {
-  HostPaperSection,
-  HostSectionKicker,
-  HostAvatar,
-  InstitutionalButton,
-} from '@/app/design-system/components';
-import { InstitutionalField } from '@/components/forms/InstitutionalField';
-import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
+import { ChevronRight, Mail, UserMinus } from 'lucide-react-native';
 import type { ConnectedGoogleAccount } from '@/hooks/auth/useGoogleSignInFlow';
-import LegalAcceptanceRow from '@/components/legal/LegalAcceptanceRow';
 import { GoogleLogoMark } from '@/components/auth/GoogleLogoMark';
-import { webFocusRingStyle, webKeyboardProps } from '@/utils/webKeyboard';
+import { FuenteMinimalContext, TextoMinimal } from '@/components/minimal/base';
+import { useFuenteMinimal } from '@/components/minimal/fuente';
+import ConsentimientoMinimal from '@/components/minimal/ConsentimientoMinimal';
+import EncabezadoMinimal from '@/components/minimal/EncabezadoMinimal';
+import {
+  MINIMAL_ESPACIO as E,
+  MINIMAL_MEDIDA as M,
+  MINIMAL_RADIO as R,
+  MINIMAL_TEXTO as T,
+  MINIMAL,
+  MINIMAL_ESTADO,
+  MINIMAL_FUENTE,
+} from '@/components/minimal/tokens';
 
-const I = COLORS.institutional;
-const FF = TYPOGRAPHY.fontFamily;
-const TS = TYPOGRAPHY.styles;
+const LOGO = require('@/assets/images/logo_blanco_mecanimovil.png');
 
-export type LoginStep = 'accounts' | 'methods' | 'email';
+function Cabecera({ title, subtitle, onBack }: { title: string; subtitle: string; onBack?: () => void }) {
+  const { width } = useWindowDimensions();
+  return (
+    <EncabezadoMinimal
+      title={title}
+      subtitle={subtitle}
+      onBack={onBack}
+      distribuir={width < 768}
+      marca={<Image source={LOGO} style={s.logo} resizeMode="contain" accessibilityLabel="Mecanímóvil" />}
+    />
+  );
+}
+
+export type LoginStep = 'accounts' | 'methods' | 'email' | 'code';
+export type EmailAuthMode = 'code' | 'password';
 
 type Props = {
   step: LoginStep;
+  emailMode?: EmailAuthMode;
+  onEmailModeChange?: (mode: EmailAuthMode) => void;
   connectedAccounts: ConnectedGoogleAccount[];
   googleLoading: boolean;
   emailLoading: boolean;
+  codeLoading?: boolean;
   email: string;
   password: string;
+  otpCode?: string;
+  resendCooldown?: number;
   emailError?: string;
   passwordError?: string;
+  codeError?: string;
   loginError?: string;
+  infoMessage?: string;
   onEmailChange: (v: string) => void;
   onPasswordChange: (v: string) => void;
+  onOtpCodeChange?: (v: string) => void;
   onAccountTap: (email: string) => void;
   onUseAnotherGoogle: () => void;
   onGoMethods: () => void;
@@ -47,434 +71,676 @@ type Props = {
   onGoEmail: () => void;
   onClearGoogleAccounts: () => void;
   onEmailLogin: () => void;
+  onRequestEmailCode?: () => void;
+  onVerifyEmailCode?: () => void;
+  onResendEmailCode?: () => void;
   onGoRegister: (email?: string) => void;
   acceptTerms: boolean;
   onToggleAcceptTerms: () => void;
   termsError?: string;
 };
 
-function BackLink({ onPress, label = 'Volver' }: { onPress: () => void; label?: string }) {
+const webCursor = Platform.OS === 'web' ? ({ cursor: 'pointer' } as const) : null;
+const sinContorno = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
+
+function iniciales(nombre: string) {
+  const partes = nombre.trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return '?';
+  return ((partes[0][0] || '') + (partes.length > 1 ? partes[partes.length - 1][0] || '' : '')).toUpperCase();
+}
+
+function BotonBlanco({
+  label,
+  onPress,
+  disabled,
+  loading,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  loading?: boolean;
+}) {
   return (
-    <TouchableOpacity
+    <Pressable
       onPress={onPress}
-      style={[styles.backRow, webCursor]}
-      activeOpacity={0.7}
+      disabled={disabled || loading}
       accessibilityRole="button"
       accessibilityLabel={label}
-      {...webKeyboardProps(false, onPress)}
+      accessibilityState={{ disabled: Boolean(disabled || loading), busy: Boolean(loading) }}
+      style={({ pressed }) => [s.botonBlanco, (disabled || loading) && s.apagado, pressed && s.presionado, webCursor]}
     >
-      <ChevronLeft size={20} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-      <Text style={styles.backText}>{label}</Text>
-    </TouchableOpacity>
+      {loading ? <ActivityIndicator color={MINIMAL.sobreBlanco} /> : null}
+      <TextoMinimal peso="semi" size={16} color={MINIMAL.sobreBlanco}>{label}</TextoMinimal>
+    </Pressable>
   );
 }
 
-function MethodRow({
-  disabled,
+function BotonOscuro({
+  label,
   onPress,
-  accessibilityLabel,
-  bordered,
+  disabled,
   children,
 }: {
-  disabled: boolean;
+  label: string;
   onPress: () => void;
-  accessibilityLabel: string;
-  bordered?: boolean;
-  children: React.ReactNode;
+  disabled?: boolean;
+  children?: React.ReactNode;
 }) {
-  const [focused, setFocused] = useState(false);
   return (
-    <TouchableOpacity
+    <Pressable
       onPress={onPress}
       disabled={disabled}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={[
-        styles.row,
-        bordered && styles.rowBorder,
-        webCursor,
-        disabled && styles.disabled,
-        focused && !disabled && webFocusRingStyle,
-      ]}
-      activeOpacity={0.75}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
-      {...webKeyboardProps(disabled, onPress)}
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      style={({ pressed }) => [s.botonOscuro, disabled && s.apagado, pressed && s.presionado, webCursor]}
     >
       {children}
-    </TouchableOpacity>
+      <TextoMinimal peso="medio" size={16}>{label}</TextoMinimal>
+    </Pressable>
   );
 }
 
-/**
- * Login Host (Airbnb): kickers, paper única, filas hairline, CTAs InstitutionalButton.
- */
-export function LoginCanvaFlow({
-  step,
-  connectedAccounts,
-  googleLoading,
-  emailLoading,
-  email,
-  password,
-  emailError,
-  passwordError,
-  loginError,
-  onEmailChange,
-  onPasswordChange,
-  onAccountTap,
-  onUseAnotherGoogle,
-  onGoMethods,
-  onGoAccounts,
-  onGoEmail,
-  onClearGoogleAccounts,
-  onEmailLogin,
-  onGoRegister,
-  acceptTerms,
-  onToggleAcceptTerms,
-  termsError,
-}: Props) {
-  if (step === 'accounts') {
-    return (
-      <>
-        <View style={styles.heading}>
-          <HostSectionKicker label="Cuentas guardadas" style={styles.kickerFlush} />
-          <Text style={styles.h1}>¿Con qué cuenta continuarás?</Text>
-          <Text style={styles.subtitle}>
-            Elige una cuenta para entrar rápido o usa otra.
-          </Text>
-        </View>
+function Campo({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  error,
+  secure,
+  keyboardType,
+  inter,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  placeholder: string;
+  error?: string;
+  secure?: boolean;
+  keyboardType?: 'default' | 'email-address' | 'number-pad';
+  inter: boolean;
+}) {
+  return (
+    <View style={s.campo}>
+      <TextoMinimal peso="medio" size={14} color={MINIMAL.secundario}>{label}</TextoMinimal>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={MINIMAL.apagado}
+        selectionColor={MINIMAL.tinta}
+        autoCapitalize="none"
+        autoCorrect={false}
+        secureTextEntry={secure}
+        keyboardType={keyboardType}
+        accessibilityLabel={label}
+        style={[s.input, error ? s.inputError : null, inter ? { fontFamily: MINIMAL_FUENTE.regular } : null, sinContorno]}
+      />
+      {error ? <TextoMinimal size={14} color={MINIMAL_ESTADO.rechazada.texto}>{error}</TextoMinimal> : null}
+    </View>
+  );
+}
 
-        <HostPaperSection style={styles.paper}>
+function Terminos({ checked, onToggle, error }: { checked: boolean; onToggle: () => void; error?: string }) {
+  return (
+    <View style={s.terminos}>
+      <ConsentimientoMinimal checked={checked} onToggle={onToggle} error={error} accion="ingresar" />
+    </View>
+  );
+}
+
+export function LoginCanvaFlow(props: Props) {
+  const inter = useFuenteMinimal();
+  const {
+    step,
+    emailMode = 'code',
+    onEmailModeChange,
+    connectedAccounts,
+    googleLoading,
+    emailLoading,
+    codeLoading = false,
+    email,
+    password,
+    otpCode = '',
+    resendCooldown = 0,
+    emailError,
+    passwordError,
+    codeError,
+    loginError,
+    infoMessage,
+    onEmailChange,
+    onPasswordChange,
+    onOtpCodeChange,
+    onAccountTap,
+    onUseAnotherGoogle,
+    onGoMethods,
+    onGoAccounts,
+    onGoEmail,
+    onClearGoogleAccounts,
+    onEmailLogin,
+    onRequestEmailCode,
+    onVerifyEmailCode,
+    onResendEmailCode,
+    onGoRegister,
+    acceptTerms,
+    onToggleAcceptTerms,
+    termsError,
+  } = props;
+
+  const { width: anchoVentana } = useWindowDimensions();
+  const ancho = anchoVentana >= 768;
+  let cuerpo: React.ReactNode = null;
+
+  if (step === 'accounts') {
+    cuerpo = (
+      <>
+        <Cabecera title="¿Con qué cuenta continuarás?" subtitle="Elige una cuenta para entrar rápido o usa otra." />
+
+        <View style={s.lista}>
           {connectedAccounts.map((acc, index) => (
-            <TouchableOpacity
+            <Pressable
               key={acc.email}
               onPress={() => onAccountTap(acc.email)}
               disabled={googleLoading || !acceptTerms}
-              style={[
-                styles.row,
-                index < connectedAccounts.length - 1 && styles.rowBorder,
+              accessibilityRole="button"
+              accessibilityLabel={acc.email}
+              style={({ pressed }) => [
+                s.fila,
+                index < connectedAccounts.length - 1 && s.filaBorde,
+                (googleLoading || !acceptTerms) && s.apagado,
+                pressed && s.presionado,
                 webCursor,
-                (googleLoading || !acceptTerms) && styles.disabled,
               ]}
-              activeOpacity={0.7}
             >
-              <HostAvatar name={acc.name || acc.email} uri={acc.picture} size={40} />
-              <View style={styles.rowCopy}>
-                {acc.name ? (
-                  <Text style={styles.rowTitle} numberOfLines={1}>
-                    {acc.name}
-                  </Text>
-                ) : null}
-                <Text style={styles.rowMeta} numberOfLines={1}>
-                  {acc.email}
-                </Text>
+              {acc.picture ? (
+                <Image source={{ uri: acc.picture }} style={s.avatar} />
+              ) : (
+                <View style={s.avatar}>
+                  <TextoMinimal peso="medio" size={13} color={MINIMAL.secundario}>
+                    {iniciales(acc.name || acc.email)}
+                  </TextoMinimal>
+                </View>
+              )}
+              <View style={s.filaTexto}>
+                {acc.name ? <TextoMinimal peso="medio" size={16} numberOfLines={1}>{acc.name}</TextoMinimal> : null}
+                <TextoMinimal size={14} color={MINIMAL.tenue} numberOfLines={1}>{acc.email}</TextoMinimal>
               </View>
               {googleLoading ? (
-                <ActivityIndicator size="small" color={I.muted} />
+                <ActivityIndicator size="small" color={MINIMAL.tenue} />
               ) : (
-                <ChevronRight size={18} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
+                <ChevronRight size={18} color={MINIMAL.apagado} strokeWidth={1.7} />
               )}
-            </TouchableOpacity>
+            </Pressable>
           ))}
-
-          <View style={styles.orRow}>
-            <View style={styles.orLine} />
-            <Text style={styles.orText}>o</Text>
-            <View style={styles.orLine} />
-          </View>
-
-          <InstitutionalButton
-            label="Usar otra cuenta"
-            variant="secondary"
-            onPress={onGoMethods}
-            disabled={googleLoading}
-          />
-        </HostPaperSection>
-
-        <LegalAcceptanceRow
-          checked={acceptTerms}
-          onToggle={onToggleAcceptTerms}
-          error={termsError}
-        />
-
-        <TouchableOpacity
-          onPress={onClearGoogleAccounts}
-          disabled={googleLoading}
-          style={[styles.clearBtn, webCursor]}
-          activeOpacity={0.7}
-        >
-          <UserMinus size={14} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.clearBtnText}>Quitar las cuentas</Text>
-        </TouchableOpacity>
-      </>
-    );
-  }
-
-  if (step === 'methods') {
-    return (
-      <>
-        {connectedAccounts.length > 0 ? <BackLink onPress={onGoAccounts} /> : null}
-
-        <View style={styles.heading}>
-          <HostSectionKicker label="Portal de proveedores" style={styles.kickerFlush} />
-          <Text style={styles.h1}>Inicia sesión o regístrate</Text>
-          <Text style={styles.subtitle}>
-            Elige cómo quieres acceder a tu cuenta.
-          </Text>
         </View>
 
-        <HostPaperSection style={styles.paper}>
-          <MethodRow
-            disabled={googleLoading || !acceptTerms}
-            onPress={onUseAnotherGoogle}
-            accessibilityLabel="Continuar con Google"
-            bordered
-          >
-            <View style={styles.googleIcon}>
-              {googleLoading ? (
-                <ActivityIndicator size="small" color={I.ink} />
-              ) : (
-                <GoogleLogoMark size={20} />
-              )}
-            </View>
-            <View style={styles.rowCopy}>
-              <Text style={styles.rowTitle}>Continuar con Google</Text>
-              <Text style={styles.rowMeta}>Acceso rápido con tu cuenta Google</Text>
-            </View>
-            <ChevronRight size={18} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-          </MethodRow>
+        <View style={s.acciones}>
+          <BotonBlanco label="Usar otra cuenta" onPress={onGoMethods} disabled={googleLoading} />
+        </View>
 
-          <MethodRow
-            disabled={!acceptTerms}
-            onPress={onGoEmail}
-            accessibilityLabel="Usar correo electrónico"
-          >
-            <View style={styles.mailIcon}>
-              <Mail size={18} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-            </View>
-            <View style={styles.rowCopy}>
-              <Text style={styles.rowTitle}>Usar correo electrónico</Text>
-              <Text style={styles.rowMeta}>Inicia sesión o crea tu cuenta</Text>
-            </View>
-            <ChevronRight size={18} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-          </MethodRow>
-        </HostPaperSection>
+        <Terminos checked={acceptTerms} onToggle={onToggleAcceptTerms} error={termsError} />
 
-        <LegalAcceptanceRow
-          checked={acceptTerms}
-          onToggle={onToggleAcceptTerms}
-          error={termsError}
+        <Pressable
+          onPress={onClearGoogleAccounts}
+          disabled={googleLoading}
+          style={[s.enlaceFila, webCursor]}
+          accessibilityRole="button"
+          accessibilityLabel="Quitar las cuentas"
+        >
+          <UserMinus size={15} color={MINIMAL.tenue} strokeWidth={1.7} />
+          <TextoMinimal size={14} color={MINIMAL.tenue}>Quitar las cuentas de este dispositivo</TextoMinimal>
+        </Pressable>
+      </>
+    );
+  } else if (step === 'methods') {
+    cuerpo = (
+      <>
+        <Cabecera
+          title="Inicia sesión en tu taller"
+          subtitle="Elige cómo quieres entrar a MecaniMóvil Proveedores."
+          onBack={connectedAccounts.length > 0 ? onGoAccounts : undefined}
         />
+
+        <View style={s.lista}>
+          <Pressable
+            onPress={onUseAnotherGoogle}
+            disabled={googleLoading || !acceptTerms}
+            accessibilityRole="button"
+            accessibilityLabel="Continuar con Google"
+            style={({ pressed }) => [
+              s.fila,
+              s.filaBorde,
+              (googleLoading || !acceptTerms) && s.apagado,
+              pressed && s.presionado,
+              webCursor,
+            ]}
+          >
+            <View style={s.icono}>
+              {googleLoading ? <ActivityIndicator size="small" color={MINIMAL.tinta} /> : <GoogleLogoMark size={20} />}
+            </View>
+            <View style={s.filaTexto}>
+              <TextoMinimal peso="medio" size={16}>Continuar con Google</TextoMinimal>
+              <TextoMinimal size={14} color={MINIMAL.tenue}>Acceso rápido con Google</TextoMinimal>
+            </View>
+            <ChevronRight size={18} color={MINIMAL.apagado} strokeWidth={1.7} />
+          </Pressable>
+
+          <Pressable
+            onPress={onGoEmail}
+            disabled={!acceptTerms}
+            accessibilityRole="button"
+            accessibilityLabel="Usar correo electrónico"
+            style={({ pressed }) => [s.fila, !acceptTerms && s.apagado, pressed && s.presionado, webCursor]}
+          >
+            <View style={s.icono}>
+              <Mail size={18} color={MINIMAL.tinta} strokeWidth={1.7} />
+            </View>
+            <View style={s.filaTexto}>
+              <TextoMinimal peso="medio" size={16}>Usar correo electrónico</TextoMinimal>
+              <TextoMinimal size={14} color={MINIMAL.tenue}>Código al correo o contraseña</TextoMinimal>
+            </View>
+            <ChevronRight size={18} color={MINIMAL.apagado} strokeWidth={1.7} />
+          </Pressable>
+        </View>
+
+        <Terminos checked={acceptTerms} onToggle={onToggleAcceptTerms} error={termsError} />
+      </>
+    );
+  } else if (step === 'code') {
+    const digitos = otpCode.replace(/\D/g, '').slice(0, 6);
+    const cajas = Array.from({ length: 6 }, (_, i) => digitos[i] || '');
+    cuerpo = (
+      <>
+        <Cabecera
+          title="Revisa tu correo"
+          subtitle="Escribe los 6 dígitos que te enviamos."
+          onBack={onGoEmail}
+        />
+
+        <View style={s.correoCard}>
+          <Mail size={18} color={MINIMAL.secundario} strokeWidth={1.7} />
+          <View style={s.filaTexto}>
+            <TextoMinimal size={13} color={MINIMAL.tenue}>Enviado a</TextoMinimal>
+            <TextoMinimal peso="medio" size={15} numberOfLines={1}>{email}</TextoMinimal>
+          </View>
+        </View>
+
+        {loginError || codeError ? (
+          <View style={s.error}>
+            <TextoMinimal size={15} color={MINIMAL_ESTADO.rechazada.texto}>
+              {codeError || loginError}
+            </TextoMinimal>
+          </View>
+        ) : null}
+
+        {infoMessage ? (
+          <View style={s.infoBox}>
+            <TextoMinimal size={14} color={MINIMAL.secundario}>{infoMessage}</TextoMinimal>
+          </View>
+        ) : null}
+
+        <View style={s.otpWrap}>
+          <View style={s.otpCajas} pointerEvents="none">
+            {cajas.map((ch, idx) => (
+              <View
+                key={idx}
+                style={[
+                  s.otpCaja,
+                  idx === digitos.length && s.otpCajaActiva,
+                  ch ? s.otpCajaLlena : null,
+                ]}
+              >
+                <TextoMinimal peso="semi" size={22}>{ch}</TextoMinimal>
+              </View>
+            ))}
+          </View>
+          <TextInput
+            value={digitos}
+            onChangeText={(txt) => onOtpCodeChange?.(txt.replace(/\D/g, '').slice(0, 6))}
+            keyboardType="number-pad"
+            maxLength={6}
+            autoComplete="one-time-code"
+            textContentType="oneTimeCode"
+            placeholder="000000"
+            placeholderTextColor="transparent"
+            accessibilityLabel="Código de 6 dígitos"
+            style={[s.otpInputOverlay, sinContorno]}
+          />
+        </View>
+
+        <View style={s.otpEnlaces}>
+          <Pressable
+            onPress={onResendEmailCode}
+            disabled={resendCooldown > 0 || codeLoading}
+            accessibilityRole="button"
+            accessibilityLabel={resendCooldown > 0 ? `Reenviar código en ${resendCooldown} segundos` : 'Reenviar código'}
+            style={({ pressed }) => [
+              s.botonEnlace,
+              (resendCooldown > 0 || codeLoading) && s.apagado,
+              pressed && s.presionado,
+              webCursor,
+            ]}
+          >
+            <TextoMinimal size={14} color={MINIMAL.tenue}>
+              {resendCooldown > 0 ? `¿No llegó? Reenviar en ${resendCooldown}s` : '¿No llegó? '}
+            </TextoMinimal>
+            {resendCooldown <= 0 ? (
+              <TextoMinimal peso="semi" size={14} color={MINIMAL.tinta}>Reenviar código</TextoMinimal>
+            ) : null}
+          </Pressable>
+
+          <Pressable
+            onPress={onGoEmail}
+            accessibilityRole="button"
+            accessibilityLabel="Cambiar correo"
+            style={({ pressed }) => [s.botonEnlace, pressed && s.presionado, webCursor]}
+          >
+            <TextoMinimal peso="semi" size={14} color={MINIMAL.tinta}>Cambiar correo</TextoMinimal>
+          </Pressable>
+
+          <TextoMinimal size={13} color={MINIMAL.tenue} style={s.ayudaCentro}>
+            Revisa también la carpeta de correo no deseado.
+          </TextoMinimal>
+        </View>
+
+        <View style={s.acciones}>
+          <BotonBlanco
+            label={codeLoading ? 'Verificando…' : 'Entrar'}
+            onPress={() => onVerifyEmailCode?.()}
+            loading={codeLoading}
+            disabled={digitos.length !== 6}
+          />
+        </View>
+      </>
+    );
+  } else {
+    const modoCodigo = emailMode === 'code';
+    cuerpo = (
+      <>
+        <Cabecera
+          title={modoCodigo ? 'Entra con tu correo' : 'Inicia sesión'}
+          subtitle={
+            modoCodigo
+              ? 'Sirve para el administrador del taller y para sus mecánicos.'
+              : 'Usa tu usuario o correo del taller.'
+          }
+          onBack={onGoMethods}
+        />
+
+        <View style={s.selectorModo} accessibilityRole="tablist">
+          <Pressable
+            onPress={() => onEmailModeChange?.('code')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: modoCodigo }}
+            style={[s.tabModo, modoCodigo && s.tabModoActivo, webCursor]}
+          >
+            <TextoMinimal peso={modoCodigo ? 'semi' : 'medio'} size={14} color={modoCodigo ? MINIMAL.tinta : MINIMAL.tenue}>
+              Código al correo
+            </TextoMinimal>
+          </Pressable>
+          <Pressable
+            onPress={() => onEmailModeChange?.('password')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: !modoCodigo }}
+            style={[s.tabModo, !modoCodigo && s.tabModoActivo, webCursor]}
+          >
+            <TextoMinimal peso={!modoCodigo ? 'semi' : 'medio'} size={14} color={!modoCodigo ? MINIMAL.tinta : MINIMAL.tenue}>
+              Contraseña
+            </TextoMinimal>
+          </Pressable>
+        </View>
+
+        {loginError ? (
+          <View style={s.error}>
+            <TextoMinimal size={15} color={MINIMAL_ESTADO.rechazada.texto}>{loginError}</TextoMinimal>
+          </View>
+        ) : null}
+
+        <Campo
+          label={modoCodigo ? 'Correo electrónico' : 'Usuario o correo'}
+          value={email}
+          onChangeText={onEmailChange}
+          placeholder={modoCodigo ? 'sebastian@example.com' : 'usuario o ejemplo@correo.com'}
+          error={emailError}
+          keyboardType="email-address"
+          inter={inter}
+        />
+
+        {modoCodigo ? (
+          <TextoMinimal size={14} color={MINIMAL.tenue} style={s.notaCodigo}>
+            Te enviaremos un código de 6 dígitos. Al entrar, verás lo que corresponde a tu cuenta.
+          </TextoMinimal>
+        ) : (
+          <Campo
+            label="Contraseña"
+            value={password}
+            onChangeText={onPasswordChange}
+            placeholder="••••••••"
+            error={passwordError}
+            secure
+            inter={inter}
+          />
+        )}
+
+        <View style={s.acciones}>
+          {modoCodigo ? (
+            <BotonBlanco
+              label={codeLoading ? 'Enviando…' : 'Enviar código'}
+              onPress={() => onRequestEmailCode?.()}
+              loading={codeLoading}
+              disabled={!acceptTerms}
+            />
+          ) : (
+            <BotonBlanco
+              label={emailLoading ? 'Entrando…' : 'Iniciar sesión'}
+              onPress={onEmailLogin}
+              loading={emailLoading}
+              disabled={!acceptTerms}
+            />
+          )}
+          <BotonOscuro label="Registrar mi taller" onPress={() => onGoRegister(email)} />
+        </View>
+
+        <Terminos checked={acceptTerms} onToggle={onToggleAcceptTerms} error={termsError} />
       </>
     );
   }
 
   return (
-    <>
-      <BackLink onPress={onGoMethods} />
-
-      <View style={styles.heading}>
-        <HostSectionKicker label="Acceso" style={styles.kickerFlush} />
-        <Text style={styles.h1}>Inicia sesión</Text>
-        <Text style={styles.subtitle}>
-          <Text>Usa tu usuario o correo del taller. </Text>
-          <Text style={styles.link} onPress={() => onGoRegister(email)}>
-            Regístrate aquí.
-          </Text>
-        </Text>
-      </View>
-
-      <HostPaperSection style={styles.paper}>
-        {loginError ? (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorBannerText}>{loginError}</Text>
-          </View>
-        ) : null}
-
-        <InstitutionalField
-          label="Usuario o correo"
-          value={email}
-          onChangeText={onEmailChange}
-          placeholder="usuario o ejemplo@correo.com"
-          autoCapitalize="none"
-          error={emailError}
-          textInputProps={{ autoCorrect: false, keyboardType: 'default' }}
-        />
-
-        <View style={styles.fieldGap} />
-
-        <InstitutionalField
-          label="Contraseña"
-          value={password}
-          onChangeText={onPasswordChange}
-          placeholder="••••••••"
-          autoCapitalize="none"
-          error={passwordError}
-          textInputProps={{ secureTextEntry: true, autoCorrect: false }}
-        />
-
-        <View style={styles.ctaGap} />
-
-        <InstitutionalButton
-          label={emailLoading ? 'Entrando…' : 'Iniciar sesión'}
-          variant="primary"
-          loading={emailLoading}
-          disabled={emailLoading || !acceptTerms}
-          onPress={onEmailLogin}
-        />
-      </HostPaperSection>
-
-      <LegalAcceptanceRow
-        checked={acceptTerms}
-        onToggle={onToggleAcceptTerms}
-        error={termsError}
-      />
-    </>
+    <FuenteMinimalContext.Provider value={inter}>
+      <View style={[s.flujo, ancho && s.flujoAncho]}>{cuerpo}</View>
+    </FuenteMinimalContext.Provider>
   );
 }
 
-const styles = StyleSheet.create({
-  heading: {
-    marginBottom: SPACING.fixed.lg,
-    gap: SPACING.fixed.xs,
+const s = StyleSheet.create({
+  flujo: { flexGrow: 1 },
+  flujoAncho: { flexGrow: 0, marginVertical: 'auto' },
+
+  logo: { width: 112, height: 20, opacity: 0.72 },
+  lista: {
+    backgroundColor: MINIMAL.tarjeta,
+    borderRadius: R.tarjeta,
+    overflow: 'hidden',
   },
-  kickerFlush: {
-    marginTop: 0,
-  },
-  h1: {
-    fontSize: TS.h3.fontSize,
-    lineHeight: Math.round(TS.h3.fontSize * TS.h3.lineHeight),
-    fontFamily: FF.sansSemiBold,
-    color: I.ink,
-    letterSpacing: TS.h3.letterSpacing ?? 0,
-  },
-  subtitle: {
-    fontSize: TS.body.fontSize,
-    lineHeight: Math.round(TS.body.fontSize * 1.4),
-    fontFamily: FF.sansRegular,
-    color: I.body,
-  },
-  link: {
-    color: COLORS.primary[700],
-    fontFamily: FF.sansSemiBold,
-  },
-  paper: {
-    marginBottom: SPACING.fixed.lg,
-    gap: 0,
-  },
-  row: {
+  fila: {
+    minHeight: M.fila,
+    paddingHorizontal: E.lg,
+    paddingVertical: E.lg,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.fixed.sm,
-    paddingVertical: 14,
+    gap: E.md,
   },
-  rowBorder: {
+  filaBorde: {
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: I.hairline,
+    borderBottomColor: MINIMAL.borde,
   },
-  rowCopy: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  rowTitle: {
-    fontSize: TYPOGRAPHY.fontSize.base,
-    fontFamily: FF.sansSemiBold,
-    color: I.ink,
-  },
-  rowMeta: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontFamily: FF.sansRegular,
-    color: I.muted,
-  },
-  googleIcon: {
+  filaTexto: { flex: 1, minWidth: 0, gap: E.xs },
+  icono: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: I.canvas,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: I.hairline,
+    backgroundColor: MINIMAL.elevado,
     alignItems: 'center',
     justifyContent: 'center',
-    flexShrink: 0,
   },
-  mailIcon: {
+  avatar: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: I.surfaceStrong,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: I.hairline,
+    backgroundColor: MINIMAL.elevado,
     alignItems: 'center',
     justifyContent: 'center',
-    flexShrink: 0,
   },
-  orRow: {
+  selectorModo: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: SPACING.fixed.md,
-    gap: SPACING.fixed.sm,
+    backgroundColor: MINIMAL.tarjeta,
+    borderRadius: R.pildora,
+    padding: 4,
+    gap: 4,
+    marginBottom: E.lg,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
   },
-  orLine: {
+  tabModo: {
     flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: I.hairline,
-  },
-  orText: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontFamily: FF.sansRegular,
-    color: I.muted,
-  },
-  clearBtn: {
-    flexDirection: 'row',
+    minHeight: M.controlMinimo,
+    borderRadius: R.pildora,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    marginTop: SPACING.fixed.sm,
-    paddingVertical: SPACING.fixed.sm,
+    paddingHorizontal: E.md,
   },
-  clearBtnText: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontFamily: FF.sansRegular,
-    color: I.muted,
+  tabModoActivo: {
+    backgroundColor: MINIMAL.elevado,
   },
-  backRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginBottom: SPACING.fixed.md,
-    gap: 2,
+  campo: { gap: E.sm, marginBottom: E.entreCampos },
+  input: {
+    minHeight: M.control,
+    borderRadius: R.control,
+    paddingHorizontal: E.lg,
+    paddingVertical: E.md,
+    ...T.cuerpo,
+    fontSize: 16,
+    backgroundColor: MINIMAL.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.bordeChip,
+    color: MINIMAL.tinta,
   },
-  backText: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontFamily: FF.sansMedium,
-    color: I.ink,
-  },
-  fieldGap: {
-    height: SPACING.fixed.md,
-  },
-  ctaGap: {
-    height: SPACING.fixed.lg,
-  },
-  errorBanner: {
-    backgroundColor: I.surfaceStrong,
-    borderRadius: BORDERS.radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: I.semanticDown,
-    padding: SPACING.fixed.sm,
-    marginBottom: SPACING.fixed.md,
-  },
-  errorBannerText: {
-    fontFamily: FF.sansRegular,
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    color: I.semanticDown,
+  inputError: { borderColor: MINIMAL_ESTADO.rechazada.texto },
+  notaCodigo: {
+    marginTop: -E.sm,
+    marginBottom: E.lg,
     lineHeight: 20,
   },
-  disabled: {
-    opacity: 0.55,
+  correoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: E.md,
+    backgroundColor: MINIMAL.tarjeta,
+    borderRadius: R.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
+    paddingHorizontal: E.lg,
+    paddingVertical: E.md,
+    marginBottom: E.lg,
   },
+  otpWrap: {
+    position: 'relative',
+    marginBottom: E.lg,
+  },
+  otpCajas: {
+    flexDirection: 'row',
+    gap: E.sm,
+    justifyContent: 'space-between',
+  },
+  otpCaja: {
+    flex: 1,
+    minHeight: 56,
+    borderRadius: R.control,
+    backgroundColor: MINIMAL.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.bordeChip,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  otpCajaActiva: {
+    borderColor: MINIMAL.tinta,
+  },
+  otpCajaLlena: {
+    backgroundColor: MINIMAL.elevado,
+  },
+  otpInputOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    opacity: 0.02,
+    fontSize: 16,
+    color: MINIMAL.tinta,
+  },
+  otpEnlaces: {
+    alignItems: 'center',
+    gap: E.xs,
+    marginBottom: E.lg,
+  },
+  botonEnlace: {
+    minHeight: M.controlMinimo,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: E.md,
+  },
+  ayudaCentro: {
+    textAlign: 'center',
+    marginTop: E.xs,
+  },
+  acciones: { gap: E.md, marginTop: E.md, marginBottom: E.lg },
+  botonBlanco: {
+    minHeight: M.control,
+    borderRadius: R.pildora,
+    backgroundColor: MINIMAL.blanco,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: E.sm,
+    paddingHorizontal: E.xl,
+  },
+  botonOscuro: {
+    minHeight: M.control,
+    borderRadius: R.pildora,
+    backgroundColor: MINIMAL.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.bordeChip,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: E.sm,
+    paddingHorizontal: E.xl,
+  },
+  error: {
+    backgroundColor: MINIMAL_ESTADO.rechazada.fondo,
+    borderRadius: R.control,
+    padding: E.lg,
+    marginBottom: E.entreCampos,
+  },
+  infoBox: {
+    backgroundColor: MINIMAL.tarjeta,
+    borderRadius: R.control,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
+    padding: E.md,
+    marginBottom: E.entreCampos,
+  },
+  terminos: { flexGrow: 1, justifyContent: 'flex-end', paddingTop: E.xxl },
+  enlaceFila: {
+    minHeight: M.controlMinimo,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: E.sm,
+    marginTop: E.sm,
+  },
+  apagado: { opacity: 0.45 },
+  presionado: { opacity: 0.75 },
 });
-
-const webCursor =
-  Platform.OS === 'web' ? ({ cursor: 'pointer' } as const) : null;

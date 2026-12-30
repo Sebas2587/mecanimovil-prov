@@ -32,6 +32,11 @@ export function puedeVerMontos(rol: RolTaller, permisos: Permisos): boolean {
   return rol !== 'mecanico' || puedeEnTaller(rol, permisos, 'finanzas');
 }
 
+/** Costos internos de caja: solo el dueño y supervisores con «finanzas». */
+export function puedeAccederCostosCaja(rol: RolTaller, permisos: Permisos): boolean {
+  return rol === 'mandante' || (rol === 'supervisor' && permisos?.finanzas === true);
+}
+
 /** El agente responde con datos de todo el taller: nunca para el mecánico de equipo. */
 export function puedeUsarAgente(rol: RolTaller): boolean {
   return rol !== 'mecanico';

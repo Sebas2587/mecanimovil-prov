@@ -47,6 +47,66 @@ export interface PermisosSupervisor {
   agenda?: boolean;
   zonas_cobertura?: boolean;
   finanzas?: boolean;
+  cotizaciones?: boolean;
+  cobros?: boolean;
+}
+
+export interface InvitacionMiembroTaller {
+  id: number;
+  email: string;
+  nombre: string;
+  rol: 'supervisor' | 'mecanico';
+  rol_display: string;
+  permisos?: PermisosSupervisor;
+  especialidades?: number[];
+  especialidades_detalle?: Array<{ id: number; nombre: string }>;
+  modalidad_tecnico: ModalidadTecnico;
+  estado: 'pendiente' | 'aceptada' | 'revocada' | 'expirada';
+  estado_display: string;
+  esta_expirada: boolean;
+  expira_en: string;
+  aceptada_en?: string | null;
+  reenvios: number;
+  invitado_por_nombre?: string | null;
+  correo_enviado?: boolean;
+  fecha_creacion: string;
+  fecha_actualizacion: string;
+}
+
+export interface CrearInvitacionData {
+  email: string;
+  nombre?: string;
+  rol: 'supervisor' | 'mecanico';
+  permisos?: PermisosSupervisor;
+  especialidades?: number[];
+  modalidad_tecnico?: ModalidadTecnico;
+}
+
+export interface DetalleInvitacionPublica {
+  valid: boolean;
+  taller_id: number;
+  taller_nombre: string;
+  taller_telefono: string;
+  administrador_nombre: string;
+  email: string;
+  nombre: string;
+  rol: 'supervisor' | 'mecanico';
+  rol_display: string;
+  permisos?: PermisosSupervisor;
+  requiere_crear_cuenta: boolean;
+  expira_en: string;
+}
+
+export interface AceptarInvitacionResponse {
+  token: string;
+  user: any;
+  taller: {
+    id: number;
+    nombre: string;
+    telefono: string;
+    administrador_nombre: string;
+  };
+  miembro_id: number;
 }
 
 export interface ArchivoFotoMiembro {
@@ -326,6 +386,47 @@ const equipoTallerService = {
     }
 
     return response.json();
+  },
+
+  async listarInvitaciones(estado?: string): Promise<InvitacionMiembroTaller[]> {
+    const api = await getAPI();
+    const q = estado ? `?estado=${encodeURIComponent(estado)}` : '';
+    const response = await api.get(`/usuarios/taller/invitaciones/${q}`);
+    return response.data || [];
+  },
+
+  async crearInvitacion(data: CrearInvitacionData): Promise<InvitacionMiembroTaller> {
+    const api = await getAPI();
+    const response = await api.post('/usuarios/taller/invitaciones/', data);
+    return response.data;
+  },
+
+  async reenviarInvitacion(id: number): Promise<InvitacionMiembroTaller> {
+    const api = await getAPI();
+    const response = await api.post(`/usuarios/taller/invitaciones/${id}/reenviar/`);
+    return response.data;
+  },
+
+  async revocarInvitacion(id: number): Promise<InvitacionMiembroTaller> {
+    const api = await getAPI();
+    const response = await api.post(`/usuarios/taller/invitaciones/${id}/revocar/`);
+    return response.data;
+  },
+
+  async validarInvitacion(token: string): Promise<DetalleInvitacionPublica> {
+    const api = await getAPI();
+    const response = await api.post('/usuarios/invitaciones/validar/', { token });
+    return response.data;
+  },
+
+  async aceptarInvitacion(data: {
+    token: string;
+    nombre?: string;
+    password?: string;
+  }): Promise<AceptarInvitacionResponse> {
+    const api = await getAPI();
+    const response = await api.post('/usuarios/invitaciones/aceptar/', data);
+    return response.data;
   },
 };
 

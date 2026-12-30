@@ -1,12 +1,7 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-  TextInput,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text, EntradaOnboarding as TextInput } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { vehiculoAPI, type MarcaVehiculo } from '@/services/api';
 import { useOnboardingDraft } from '@/context/OnboardingDraftContext';
@@ -14,18 +9,18 @@ import OnboardingHeader from '@/components/OnboardingHeader';
 import {
   OnboardingScreenLayout,
   OnboardingPrimaryButton,
-  OnboardingNotice,
 } from '@/components/onboarding';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS, BORDERS, SPACING, TYPOGRAPHY } from '@/app/design-system/tokens';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { buildOnboardingHref, mergeRouteParamsIntoDraft } from '@/utils/onboardingDraftParams';
 import { marcasIdsKeyFromParam, normalizeMarcasIds, readRouteParam } from '@/utils/extractApiList';
 import { showAlert } from '@/utils/platformAlert';
 import logger from '@/utils/logger';
+import { MINIMAL_TEXTO } from '@/components/minimal/tokens';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 const MAX_MARCAS = 5;
 
 export default function SeleccionMarcasScreen() {
@@ -289,16 +284,13 @@ export default function SeleccionMarcasScreen() {
     >
       <OnboardingHeader
         title="Marcas que atiendes"
-        subtitle="Como especialista, elige hasta 5 marcas de vehículos que trabajas."
+        subtitle={"Elige entre 1 y " + MAX_MARCAS + " marcas."}
         currentStep={4}
         totalSteps={6}
         icon="car"
         backPath={getBackPath()}
       />
 
-      <OnboardingNotice>
-        Selecciona entre 1 y {MAX_MARCAS} marcas. Te mostraremos a clientes con esos vehículos.
-      </OnboardingNotice>
 
       <View style={onboardingStyles.searchRow}>
         <InstitutionalIcon name="search" size={20} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
@@ -346,7 +338,7 @@ export default function SeleccionMarcasScreen() {
 
 const styles = StyleSheet.create({
   counterText: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.muted,
     textAlign: 'center',
     fontWeight: '600',
@@ -380,7 +372,7 @@ const styles = StyleSheet.create({
   },
   marcaCardTitle: {
     fontSize: TYPOGRAPHY.fontSize.base,
-    fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
+    fontFamily: 'Inter_600SemiBold',
     color: I.ink,
     lineHeight: 20,
     textAlign: 'left',
@@ -392,13 +384,13 @@ const styles = StyleSheet.create({
   marcaNombreDisabled: { color: I.mutedSoft },
   emptyContainer: { alignItems: 'center', paddingVertical: 48 },
   emptyText: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     fontWeight: '600',
     color: I.muted,
     marginTop: 16,
   },
   emptySubtext: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.mutedSoft,
     marginTop: 8,
     textAlign: 'center',

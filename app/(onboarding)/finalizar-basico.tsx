@@ -1,11 +1,7 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useMemo, useCallback, useRef } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { onboardingAPI, tallerAPI, mecanicoAPI, especialidadesAPI, authAPI, serviciosAPI } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
@@ -20,7 +16,7 @@ import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
 import { Card } from '@/app/design-system/components';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { showAlert, showAlertButtons } from '@/utils/platformAlert';
 import { appendOnboardingParams, finalizarBasicoStep } from '@/utils/onboardingNavigation';
 import {
@@ -29,8 +25,9 @@ import {
   type FinalizarBasicoDatos,
 } from '@/utils/onboardingDraftParams';
 import logger from '@/utils/logger';
+import { MINIMAL_TEXTO, MINIMAL, MINIMAL_RADIO, MINIMAL_ESPACIO } from '@/components/minimal/tokens';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 export default function FinalizarBasicoScreen() {
   const rawParams = useLocalSearchParams();
@@ -487,8 +484,8 @@ export default function FinalizarBasicoScreen() {
       }
     >
       <OnboardingHeader
-          title="Finalizar Onboarding Básico"
-          subtitle="Revisa tu información y completa el registro de tu perfil"
+          title="Finalizar registro"
+          subtitle="Revisa tu información antes de finalizar"
           currentStep={pasoFinalizar.current}
           totalSteps={pasoFinalizar.total}
           icon="checkmark-circle"
@@ -496,7 +493,7 @@ export default function FinalizarBasicoScreen() {
         />
 
         <View style={styles.resumenContainer}>
-          <Card elevated padding="host" style={styles.seccionResumen}>
+          <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.seccionResumen]}>
             <View style={styles.seccionHeader}>
               <InstitutionalIcon 
                 name={datosCompletos.tipo === 'taller' ? 'business' : 'person'} 
@@ -504,7 +501,7 @@ export default function FinalizarBasicoScreen() {
                 color={I.primary}
                strokeWidth={ICON_STROKE_WIDTH} />
               <Text style={styles.seccionTitulo}>
-                {datosCompletos.tipo === 'taller' ? 'Información del Taller' : 'Información del Mecánico'}
+                {datosCompletos.tipo === 'taller' ? 'Información del taller' : 'Información del mecánico'}
               </Text>
             </View>
             
@@ -552,7 +549,7 @@ export default function FinalizarBasicoScreen() {
             )}
           </Card>
 
-          <Card elevated padding="host" style={styles.seccionResumen}>
+          <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.seccionResumen]}>
             <View style={styles.seccionHeader}>
               <InstitutionalIcon name="construct" size={24} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
               <Text style={styles.seccionTitulo}>Servicios del catálogo</Text>
@@ -563,7 +560,7 @@ export default function FinalizarBasicoScreen() {
                   {serviciosCount} servicio{serviciosCount !== 1 ? 's' : ''} seleccionado{serviciosCount !== 1 ? 's' : ''}
                 </Text>
                 <Text style={styles.estadisticaHint}>
-                  Aparecerán en Mis servicios al completar el registro (podrás configurar precios después).
+                  Los precios se configuran después en Mis servicios.
                 </Text>
               </>
             ) : (
@@ -572,16 +569,16 @@ export default function FinalizarBasicoScreen() {
                   Ningún servicio detectado
                 </Text>
                 <Text style={styles.estadisticaHint}>
-                  Vuelve al paso anterior y selecciona al menos un servicio antes de finalizar.
+                  Vuelve atrás y selecciona al menos un servicio.
                 </Text>
               </>
             )}
           </Card>
 
-          <Card elevated padding="host" style={styles.seccionResumen}>
+          <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.seccionResumen]}>
             <View style={styles.seccionHeader}>
               <InstitutionalIcon name="car" size={24} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-              <Text style={styles.seccionTitulo}>Cobertura de Marcas</Text>
+              <Text style={styles.seccionTitulo}>Cobertura de marcas</Text>
             </View>
             {datosCompletos.tipo_cobertura_marca === 'multimarca' ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -595,7 +592,7 @@ export default function FinalizarBasicoScreen() {
             )}
           </Card>
 
-          <Card elevated padding="host" style={styles.seccionResumen}>
+          <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.seccionResumen]}>
             <View style={styles.seccionHeader}>
               <InstitutionalIcon name="build" size={24} color={I.semanticUp} strokeWidth={ICON_STROKE_WIDTH} />
               <Text style={styles.seccionTitulo}>Especialidades</Text>
@@ -626,7 +623,7 @@ export default function FinalizarBasicoScreen() {
         </View>
 
       <OnboardingNotice>
-        Completaremos tu registro básico y luego te guiaremos para subir documentos. Nuestro equipo revisará tu información para activar tu cuenta.
+        Después podrás subir tus documentos para revisión.
       </OnboardingNotice>
 
       {isSubmitting && progresoSubida ? (
@@ -641,10 +638,10 @@ export default function FinalizarBasicoScreen() {
 
 const styles = StyleSheet.create({
   resumenContainer: {
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   seccionResumen: {
-    marginBottom: 15,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   seccionHeader: {
     flexDirection: 'row',
@@ -652,7 +649,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   seccionTitulo: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginLeft: 10,
@@ -664,25 +661,25 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   datoLabel: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.muted,
     fontWeight: '500',
   },
   datoValor: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.ink,
     fontWeight: 'bold',
     flex: 1,
     textAlign: 'right',
   },
   estadisticaHint: {
-    fontSize: 13,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.muted,
     marginTop: 8,
     lineHeight: 18,
   },
   estadisticaValor: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     color: I.ink,
     fontWeight: 'bold',
   },
@@ -693,11 +690,11 @@ const styles = StyleSheet.create({
     backgroundColor: I.surfaceSoft,
     padding: 15,
     borderRadius: 12,
-    marginBottom: 12,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   progresoTexto: {
     marginLeft: 10,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.primary,
     fontWeight: '500',
   },

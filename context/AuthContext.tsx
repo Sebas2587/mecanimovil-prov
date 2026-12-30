@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 import { authAPI, EstadoProveedor } from '@/services/api';
 import { puedeEnTaller, resolverRolTaller } from '@/utils/permisosTaller';
 import { googleLoginProveedor, type GoogleLoginProveedorResponse } from '@/services/auth/googleAuth';
+import { verificarCodigoCorreo, type VerificarCodigoResponse } from '@/services/auth/emailCodeAuth';
 import NotificationService from '@/services/push/notificationService';
 import { deleteItem, getItem, setItem } from '@/utils/authStorage';
 import {
@@ -72,6 +73,14 @@ interface AuthContextType {
     manageLoading?: boolean,
     aceptaTerminos?: boolean,
   ) => Promise<{ estadoProveedor: EstadoProveedor | null }>;
+  loginWithEmailCode: (
+    email: string,
+    codigo: string,
+    aceptaTerminos?: boolean,
+  ) => Promise<{ success: boolean; error?: string; estadoProveedor?: EstadoProveedor | null }>;
+  applyDirectSession: (
+    session: { token: string; user: any },
+  ) => Promise<{ success: boolean; estadoProveedor?: EstadoProveedor | null }>;
   loginWithGoogle: (
     idToken: string,
     flow?: 'login' | 'register',
@@ -516,6 +525,76 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       if (__DEV__) {
         logger.log('🏁 checkAuthStatus completado, estableciendo isLoading = false');
       }
+      setIsLoading(false);
+    }
+  };
+
+
+  const applyDirectSession = async (session: { token: string; user: any }) => {
+    await setItem('authToken', session.token);
+    await setItem('userData', JSON.stringify(session.user));
+    completeAuthHydration(session.token);
+    setUsuario({
+      id: session.user.id,
+      username: session.user.username,
+      email: session.user.email,
+      first_name: session.user.first_name,
+      last_name: session.user.last_name,
+      telefono: session.user.telefono,
+      direccion: session.user.direccion,
+      es_mecanico: session.user.es_mecanico,
+      rol_taller: (session.user as { rol_taller?: Usuario['rol_taller'] }).rol_taller,
+      foto_perfil: session.user.foto_perfil ?? undefined,
+    });
+    setIsAuthenticated(true);
+
+    let estadoProveedorActual: EstadoProveedor | null = null;
+    try {
+      const estado = await obtenerEstadoProveedorWithRetries();
+      estadoProveedorActual = await applyEstadoProveedor(setEstadoProveedor, estado);
+    } catch (error: any) {
+      if (error.response?.status === 404 || error.response?.status === 403) {
+        const estadoSinPerfil = {
+          tiene_perfil: false,
+          estado_verificacion: 'pendiente' as const,
+          verificado: false,
+          onboarding_iniciado: false,
+          onboarding_completado: false,
+          activo: false,
+          necesita_onboarding: true,
+        } as EstadoProveedor;
+        estadoProveedorActual = await applyEstadoProveedor(setEstadoProveedor, estadoSinPerfil);
+      } else {
+        estadoProveedorActual = await resolveEstadoProveedorOrCache(setEstadoProveedor, error);
+      }
+    }
+    void registerPushForUser(session.user.id);
+    return { success: true, estadoProveedor: estadoProveedorActual };
+  };
+
+  const loginWithEmailCode = async (
+    email: string,
+    codigo: string,
+    aceptaTerminos = false,
+  ) => {
+    try {
+      setIsLoading(true);
+      const response: VerificarCodigoResponse = await verificarCodigoCorreo(
+        email,
+        codigo,
+        aceptaTerminos,
+      );
+      return await applyDirectSession(response);
+    } catch (error: any) {
+      const data = error?.response?.data;
+      const msg =
+        (Array.isArray(data?.non_field_errors) ? data.non_field_errors[0] : null) ||
+        data?.detail ||
+        data?.error ||
+        error?.message ||
+        'Código inválido o expirado. Solicita uno nuevo.';
+      return { success: false, error: msg };
+    } finally {
       setIsLoading(false);
     }
   };
@@ -1073,6 +1152,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     isLoading,
     isAuthenticated,
     login,
+    loginWithEmailCode,
+    applyDirectSession,
     loginWithGoogle,
     logout,
     registro,

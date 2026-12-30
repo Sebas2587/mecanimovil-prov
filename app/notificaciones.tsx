@@ -28,6 +28,7 @@ import {
 import { useAlerts, type Alerta, type TipoAlerta } from '@/context/AlertsContext';
 import { showConfirm } from '@/utils/platformAlert';
 import Header from '@/components/Header';
+import { WebPushSettingsRow } from '@/components/push/WebPushPermissionBanner';
 import { COLORS, TYPOGRAPHY, SPACING, BORDERS, withOpacity } from '@/app/design-system/tokens';
 import {
   Card,
@@ -266,6 +267,8 @@ export default function NotificacionesScreen() {
             </Text>
           </View>
         </Animated.View>
+
+        <WebPushSettingsRow />
 
         <HostSectionKicker label="Alertas" />
         {alertasOrdenadas.length === 0 ? (

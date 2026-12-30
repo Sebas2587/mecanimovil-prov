@@ -1,6 +1,7 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import {
+  ActivityIndicator,
   FlatList,
   Platform,
   Pressable,
@@ -15,39 +16,40 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Archive,
   CalendarCheck,
-  ChevronRight,
   Eye,
   FileEdit,
   MoreHorizontal,
+  RotateCw,
   Search,
   Trash2,
   X,
 } from 'lucide-react-native';
-import { InstitutionalText } from '@/design-system/components/InstitutionalText';
-import {
-  COLORS,
-  SPACING,
-  SURFACE,
-  SURFACE_ELEVATION,
-  SURFACE_RADIUS,
-  TYPOGRAPHY,
-} from '@/app/design-system/tokens';
-import { ICON_STROKE_WIDTH } from '@/design-system/iconography';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCotizacionesCanalTallerQuery } from '@/hooks/useCotizacionesCanalTallerQuery';
 import { PIPELINE_COMERCIAL_QUERY_KEY } from '@/hooks/usePipelineComercialQuery';
 import { useTallerShell } from '@/components/navigation/TallerShellContext';
 import type { CotizacionCanal } from '@/services/cotizacionCanalService';
 import { CotizacionDetalleSheet } from '@/components/taller/CotizacionDetalleSheet';
-import { CotizacionEstadoBadge } from '@/components/taller/CotizacionEstadoBadge';
-import { ANCHO_ACCION, FilaDeslizable } from '@/components/home/hoy21/FilaDeslizable';
+import { AgendarCitaMinimalSheet } from '@/components/minimal/AgendarCitaMinimalSheet';
+import {
+  ANCHO_ACCION_MINIMAL,
+  FilaDeslizableMinimal,
+} from '@/components/minimal/FilaDeslizableMinimal';
+import {
+  BotonIconoMinimal,
+  ChipFiltro,
+  EstadoPildora,
+  FuenteMinimalContext,
+  PlacaPatente,
+  TextoMinimal,
+} from '@/components/minimal/base';
+import { useFuenteMinimal } from '@/components/minimal/fuente';
+import { MINIMAL } from '@/components/minimal/tokens';
 import { formatearMontoCLP } from '@/utils/formatearMontoCLP';
 import { showAlert, showConfirm } from '@/utils/platformAlert';
 import { limpiarVistaTaller, ocultarFichaTaller } from '@/services/vistaTallerService';
 import {
   estadoCotizacionVista,
-  etiquetaEstadoCotizacion,
-  fechaCortaCotizacion,
   textoTotalCobradoAlCliente,
   type EstadoCotizacionVista,
 } from '@/utils/cotizacionPresentacion';
@@ -57,23 +59,26 @@ import { coincideBusquedaCotizacion } from '@/utils/busquedaCotizacion';
 import { esperaRevisionTaller, resumenRevisionTaller } from '@/utils/decisionCotizador';
 import { pendientesPrecioCotizacion } from '@/components/cotizacion/repuestoCerteza';
 import {
+  detalleSeguimiento,
+  estadoSeguimiento,
+  patenteSeguimiento,
+  vehiculoSeguimiento,
+} from '@/utils/seguimientoCotizacion';
+import {
   pedirConfirmacionEliminarCotizacion,
   puedeEliminarCotizacion,
 } from '@/utils/eliminarCotizacionTaller';
 import { haptics } from '@/utils/haptics';
 import cotizacionCanalService from '@/services/cotizacionCanalService';
 
-const I = COLORS.institutional;
-const FF = TYPOGRAPHY.fontFamily;
-
 type Filtro = 'todas' | 'revision' | EstadoCotizacionVista;
 
 const FILTROS: { value: Filtro; label: string }[] = [
+  { value: 'revision', label: 'Requieren acción' },
   { value: 'todas', label: 'Todas' },
-  { value: 'revision', label: 'Por revisar' },
   { value: 'borrador', label: 'Borradores' },
   { value: 'enviada', label: 'Enviadas' },
-  { value: 'aceptada', label: 'Aceptadas' },
+  { value: 'aceptada', label: 'Aprobadas' },
   { value: 'agendada', label: 'En agenda' },
   { value: 'entregada', label: 'Terminadas' },
   { value: 'rechazada', label: 'Rechazadas' },
@@ -89,6 +94,7 @@ export function CotizacionesVista({ estadoInicial }: Props) {
   const { width } = useWindowDimensions();
   const ancha = width >= 768;
   const columnas = width >= 1100 ? 3 : width >= 768 ? 2 : 1;
+  const interCargada = useFuenteMinimal();
 
   const [filtro, setFiltro] = useState<Filtro>(filtroInicial(estadoInicial));
   useEffect(() => {
@@ -97,9 +103,10 @@ export function CotizacionesVista({ estadoInicial }: Props) {
 
   const [busqueda, setBusqueda] = useState('');
   const [consulta, setConsulta] = useState('');
+  const [buscadorAbierto, setBuscadorAbierto] = useState(false);
   const [ocultarPruebas, setOcultarPruebas] = useState(true);
   const [abiertaId, setAbiertaId] = useState<number | null>(null);
-  const [mostrarTipSwipe, setMostrarTipSwipe] = useState(true);
+  const [agendarCotizacion, setAgendarCotizacion] = useState<CotizacionCanal | null>(null);
 
   useEffect(() => {
     const handle = setTimeout(() => setConsulta(busqueda.trim()), 300);
@@ -149,41 +156,25 @@ export function CotizacionesVista({ estadoInicial }: Props) {
     });
   }, [baseLista, busqueda, filtro, servidorYaFiltro]);
 
-  const sumaEstados = useCallback(
-    (estados: EstadoCotizacionVista[]) => {
-      const buscados = new Set(estados);
-      return baseLista
-        .filter((c) => buscados.has(estadoCotizacionVista(c)))
-        .reduce(
-          (acc, c) => {
-            const lectura = lecturaTotalServidor(c);
-            if (lectura.total == null) return { ...acc, incompletos: acc.incompletos + 1 };
-            return { ...acc, total: acc.total + lectura.total };
-          },
-          { total: 0, incompletos: 0 },
-        );
-    },
-    [baseLista],
-  );
-
-  const esperando = useMemo(() => sumaEstados(['enviada']), [sumaEstados]);
-  const aceptado = useMemo(() => sumaEstados(['aceptada', 'agendada', 'entregada']), [sumaEstados]);
-
-  // Índice de la primera tarjeta accionable para respetar la regla de máximo 1 CTA primario magenta por vista
-  const primerAccionableId = useMemo(() => {
-    const primera = visibles.find((c) => {
-      const est = estadoCotizacionVista(c);
-      return est === 'borrador' || est === 'aceptada';
-    });
-    return primera?.id ?? null;
-  }, [visibles]);
+  const esperando = useMemo(() => {
+    return baseLista
+      .filter((c) => estadoCotizacionVista(c) === 'enviada')
+      .reduce(
+        (acc, c) => {
+          const lectura = lecturaTotalServidor(c);
+          if (lectura.total == null) return { ...acc, incompletos: acc.incompletos + 1, cantidad: acc.cantidad + 1 };
+          return { ...acc, total: acc.total + lectura.total, cantidad: acc.cantidad + 1 };
+        },
+        { total: 0, incompletos: 0, cantidad: 0 },
+      );
+  }, [baseLista]);
 
   const seleccionarFiltro = useCallback((valor: Filtro) => {
     haptics.seleccion();
     setFiltro(valor);
   }, []);
 
-  const tocarKpi = useCallback((valor: Filtro) => {
+  const tocarResumen = useCallback((valor: Filtro) => {
     haptics.ligero();
     setFiltro((actual) => (actual === valor ? 'todas' : valor));
   }, []);
@@ -201,8 +192,12 @@ export function CotizacionesVista({ estadoInicial }: Props) {
   const agendar = useCallback((cotizacion: CotizacionCanal) => {
     haptics.medio();
     const citaId = cotizacion.cita_personal_id || cotizacion.cita_origen_id;
-    if (citaId) {
+    if (cotizacion.tiene_horario_agendado && citaId) {
       router.push(`/cita-agenda-personal/${citaId}`);
+      return;
+    }
+    if (cotizacion.estado === 'aceptada' || citaId) {
+      setAgendarCotizacion(cotizacion);
       return;
     }
     router.push(`/cotizacion-canal/${cotizacion.id}`);
@@ -212,6 +207,13 @@ export function CotizacionesVista({ estadoInicial }: Props) {
   const limpiarBusqueda = useCallback(() => {
     haptics.seleccion();
     setBusqueda('');
+  }, []);
+  const alternarBuscador = useCallback(() => {
+    haptics.seleccion();
+    setBuscadorAbierto((abierto) => {
+      if (abierto) setBusqueda('');
+      return !abierto;
+    });
   }, []);
 
   const puedeLimpiarLista = filtro === 'rechazada' || filtro === 'entregada';
@@ -271,113 +273,120 @@ export function CotizacionesVista({ estadoInicial }: Props) {
     });
   }, [query, queryClient]);
 
+  const mostrarBuscador = buscadorAbierto || busqueda.length > 0;
+
   const cabecera = (
-    <View style={[styles.topWrap, ancha && styles.topWrapAncha]}>
-      {/* KPI mini-cards clicables (gramática 2.1 Hoy) */}
-      <View style={styles.kpiRow} testID="cotizaciones-kpi-row">
-        <KpiMiniCard
-          valor={cargandoLista ? '–' : String(conteos.revision)}
-          etiqueta="Por revisar"
-          activo={filtro === 'revision'}
-          onPress={() => tocarKpi('revision')}
-        />
-        <KpiMiniCard
-          valor={cargandoLista ? '–' : String(conteos.enviada)}
-          etiqueta="Esperando"
-          sub={!cargandoLista && esperando.total > 0 ? formatearMontoCLP(esperando.total) : undefined}
-          activo={filtro === 'enviada'}
-          onPress={() => tocarKpi('enviada')}
-        />
-        <KpiMiniCard
-          valor={cargandoLista ? '–' : String(conteos.aceptada + conteos.agendada)}
-          etiqueta="Aceptadas"
-          sub={!cargandoLista && aceptado.total > 0 ? formatearMontoCLP(aceptado.total) : undefined}
-          activo={filtro === 'aceptada'}
-          onPress={() => tocarKpi('aceptada')}
-        />
-      </View>
-
-      {/* Buscador limpio pill (>= 44px, input >= 16px) */}
-      <View style={styles.buscador}>
-        <Search size={18} color={SURFACE.neutral} strokeWidth={ICON_STROKE_WIDTH} />
-        <TextInput
-          value={busqueda}
-          onChangeText={setBusqueda}
-          placeholder="Cliente, patente, marca o modelo"
-          placeholderTextColor={SURFACE.neutral}
-          style={styles.input}
-          autoCorrect={false}
-          autoCapitalize="none"
-          accessibilityLabel="Buscar cotizaciones"
-        />
-        {busqueda ? (
-          <Pressable
-            onPress={limpiarBusqueda}
-            style={styles.clearBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Limpiar búsqueda"
-          >
-            <X size={16} color={SURFACE.ink} strokeWidth={ICON_STROKE_WIDTH} />
-          </Pressable>
-        ) : null}
-      </View>
-
-      {/* Riel horizontal segmentado con scroll (nunca apilado) */}
-      <View style={styles.railOuter}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.railContent}
+    <View style={[styles.topWrap, ancha && styles.anchoMax]}>
+      <View style={styles.tituloFila}>
+        <TextoMinimal peso="semi" size={ancha ? 40 : 36} style={styles.titulo} accessibilityRole="header">
+          Cotizaciones
+        </TextoMinimal>
+        <BotonIconoMinimal
+          onPress={alternarBuscador}
+          label={mostrarBuscador ? 'Cerrar búsqueda' : 'Buscar cotizaciones'}
+          activo={mostrarBuscador}
+          testID="cotizaciones-buscar-toggle"
         >
-          {FILTROS.map((item) => {
-            const activo = filtro === item.value;
-            const conteo = cargandoLista ? null : conteos[item.value];
-            return (
-              <Pressable
-                key={item.value}
-                onPress={() => seleccionarFiltro(item.value)}
-                style={[styles.railTab, activo && styles.railTabActivo]}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: activo }}
-                testID={`filtro-cotizacion-${item.value}`}
-              >
-                <InstitutionalText
-                  role="captionBold"
-                  style={[styles.railLabel, activo && styles.railLabelActivo]}
-                >
-                  {conteo == null ? item.label : `${item.label} ${conteo}`}
-                </InstitutionalText>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+          {mostrarBuscador ? (
+            <X size={20} color={MINIMAL.sobreBlanco} strokeWidth={1.8} />
+          ) : (
+            <Search size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
+          )}
+        </BotonIconoMinimal>
       </View>
 
-      {/* Sugerencia de gesto swipe en móvil (descartable) */}
-      {!ancha && mostrarTipSwipe && visibles.length > 0 ? (
-        <View style={styles.swipeHint} testID="cotizaciones-swipe-hint">
-          <InstitutionalText role="caption" style={styles.swipeHintText}>
-            Desliza ← en una tarjeta para acciones rápidas
-          </InstitutionalText>
-          <Pressable
-            onPress={() => {
-              haptics.seleccion();
-              setMostrarTipSwipe(false);
-            }}
-            style={styles.swipeHintClose}
-            accessibilityRole="button"
-            accessibilityLabel="Ocultar sugerencia de gesto"
-          >
-            <X size={14} color="#C4155F" />
-          </Pressable>
+      {mostrarBuscador ? (
+        <View style={styles.buscador}>
+          <Search size={18} color={MINIMAL.tenue} strokeWidth={1.8} />
+          <TextInput
+            value={busqueda}
+            onChangeText={setBusqueda}
+            placeholder="Cliente, patente, marca o modelo"
+            placeholderTextColor={MINIMAL.apagado}
+            style={[styles.input, interCargada ? styles.inputInter : null]}
+            autoCorrect={false}
+            autoCapitalize="none"
+            autoFocus
+            accessibilityLabel="Buscar cotizaciones"
+          />
+          {busqueda ? (
+            <Pressable
+              onPress={limpiarBusqueda}
+              style={styles.clearBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Limpiar búsqueda"
+            >
+              <X size={16} color={MINIMAL.tinta} strokeWidth={1.8} />
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
-      {/* Mensajes auxiliares */}
-      {query.isError ? (
-        <InstitutionalText role="caption" color="body">
-          No se pudieron cargar las cotizaciones. Desliza hacia abajo para reintentar.
-        </InstitutionalText>
+      {/* Resumen: monto pendiente de respuesta y cuántas necesitan acción del taller */}
+      <View style={styles.resumenFila} testID="cotizaciones-kpi-row">
+        <Pressable
+          onPress={() => tocarResumen('enviada')}
+          style={[styles.resumenPrincipal, filtro === 'enviada' && styles.resumenActivo]}
+          accessibilityRole="button"
+          accessibilityState={{ selected: filtro === 'enviada' }}
+          accessibilityLabel={`Por cobrar si los clientes aprueban: ${cargandoLista ? 'cargando' : formatearMontoCLP(esperando.total)}`}
+          testID="cotizaciones-resumen-esperando"
+        >
+          <TextoMinimal size={14} color={MINIMAL.secundario}>
+            Por cobrar si los clientes aprueban
+          </TextoMinimal>
+          <TextoMinimal peso="semi" size={30} style={styles.cifra}>
+            {cargandoLista ? '–' : formatearMontoCLP(esperando.total)}
+          </TextoMinimal>
+          <TextoMinimal size={13} color={MINIMAL.apagado} style={styles.resumenNota}>
+            {cargandoLista
+              ? 'Cargando…'
+              : esperando.cantidad === 0
+                ? 'No hay cotizaciones esperando respuesta'
+                : `Suma de ${esperando.cantidad} ${esperando.cantidad === 1 ? 'cotización que espera' : 'cotizaciones que esperan'} respuesta${esperando.incompletos > 0 ? ` · ${esperando.incompletos} sin total` : ''}`}
+          </TextoMinimal>
+        </Pressable>
+        <Pressable
+          onPress={() => tocarResumen('revision')}
+          style={[styles.resumenLateral, filtro === 'revision' && styles.resumenActivo]}
+          accessibilityRole="button"
+          accessibilityState={{ selected: filtro === 'revision' }}
+          accessibilityLabel={`Necesitan tu acción: ${cargandoLista ? 'cargando' : conteos.revision}`}
+          testID="cotizaciones-resumen-accion"
+        >
+          <TextoMinimal peso="semi" size={30} style={styles.cifra}>
+            {cargandoLista ? '–' : String(conteos.revision)}
+          </TextoMinimal>
+          <TextoMinimal size={13} color={MINIMAL.tenue} style={styles.resumenLateralTexto}>
+            {conteos.revision === 1 && !cargandoLista ? 'necesita tu acción' : 'necesitan tu acción'}
+          </TextoMinimal>
+        </Pressable>
+      </View>
+
+      {/* Filtros en una fila que se desliza */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filtrosScroll}
+        contentContainerStyle={styles.filtros}
+      >
+        {FILTROS.map((item) => (
+          <ChipFiltro
+            key={item.value}
+            etiqueta={item.label}
+            activo={filtro === item.value}
+            onPress={() => seleccionarFiltro(item.value)}
+            testID={`filtro-cotizacion-${item.value}`}
+          />
+        ))}
+      </ScrollView>
+
+      {query.isError && query.data != null ? (
+        <View style={styles.avisoError} testID="cotizaciones-error-parcial">
+          <TextoMinimal size={13} color={MINIMAL.secundario} style={styles.flexUno}>
+            No se pudo actualizar. Desliza hacia abajo para reintentar.
+          </TextoMinimal>
+        </View>
       ) : null}
 
       {!cargandoLista && (pruebas.length > 0 || (puedeLimpiarLista && visibles.length > 0)) ? (
@@ -388,22 +397,18 @@ export function CotizacionesVista({ estadoInicial }: Props) {
               style={styles.auxLink}
               accessibilityRole="button"
             >
-              <InstitutionalText role="captionBold" color="muted">
+              <TextoMinimal peso="semi" size={13} color={MINIMAL.tenue}>
                 {ocultarPruebas
                   ? `${pruebas.length === 1 ? '1 prueba oculta' : `${pruebas.length} pruebas ocultas`} · Ver`
                   : 'Ocultar pruebas'}
-              </InstitutionalText>
+              </TextoMinimal>
             </Pressable>
           ) : null}
           {puedeLimpiarLista && visibles.length > 0 ? (
-            <Pressable
-              onPress={limpiarLista}
-              style={styles.auxLink}
-              accessibilityRole="button"
-            >
-              <InstitutionalText role="captionBold" color="primary">
+            <Pressable onPress={limpiarLista} style={styles.auxLink} accessibilityRole="button">
+              <TextoMinimal peso="semi" size={13} color={MINIMAL.tinta}>
                 Limpiar lista
-              </InstitutionalText>
+              </TextoMinimal>
             </Pressable>
           ) : null}
         </View>
@@ -411,57 +416,116 @@ export function CotizacionesVista({ estadoInicial }: Props) {
     </View>
   );
 
-  return (
-    <View style={[styles.screen, { paddingTop: ocupaTope ? SPACING.fixed.sm : insets.top }]}>
-      <FlatList
-        key={columnas}
-        data={visibles}
-        keyExtractor={(item) => String(item.id)}
-        numColumns={columnas}
-        columnWrapperStyle={columnas > 1 ? styles.gridRow : undefined}
-        contentContainerStyle={[
-          styles.lista,
-          ancha && styles.listaAncha,
-          { paddingBottom: accionFlotante ? 150 : 120 },
-        ]}
-        ListHeaderComponent={cabecera}
-        refreshControl={(
-          <RefreshControl
-            refreshing={query.isRefetching}
-            onRefresh={() => void query.refetch()}
-            tintColor={I.primary}
-          />
-        )}
-        ListEmptyComponent={(
-          <View style={styles.vacio}>
-            <InstitutionalText role="bodyBold">
-              {cargandoLista ? 'Cargando cotizaciones…' : 'Sin cotizaciones en esta vista'}
-            </InstitutionalText>
-            <InstitutionalText role="caption" color="muted" style={styles.vacioSub}>
-              {busqueda.trim()
-                ? 'Prueba con otra patente, marca o nombre de cliente.'
-                : 'Cuando crees o recibas una cotización aparecerá aquí.'}
-            </InstitutionalText>
+  const vacio = cargandoLista ? (
+    <View style={styles.esqueleto} testID="cotizaciones-cargando" accessibilityLabel="Cargando cotizaciones">
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={styles.esqueletoTarjeta}>
+          <View style={styles.esqueletoFila}>
+            <View style={[styles.esqueletoBloque, { width: 76, height: 24 }]} />
+            <View style={[styles.esqueletoBloque, { width: 120, height: 24, borderRadius: 12 }]} />
           </View>
-        )}
-        renderItem={({ item }) => (
-          <View style={columnas > 1 ? [styles.gridCell, { maxWidth: `${100 / columnas}%` }] : styles.mobileCell}>
-            <CotizacionTarjeta
-              cotizacion={item}
-              esPrimaria={item.id === primerAccionableId}
-              usarSwipe={!ancha}
-              onAbrirDetalle={abrirSheet}
-              onAbrirDocumento={abrirDocumento}
-              onAgendar={agendar}
-              onQuitar={quitarCotizacion}
-              onEliminar={eliminarCotizacion}
-            />
-          </View>
-        )}
-      />
-
-      <CotizacionDetalleSheet cotizacionId={abiertaId} onClose={cerrarSheet} />
+          <View style={[styles.esqueletoBloque, { width: '60%', height: 18, marginTop: 12 }]} />
+          <View style={[styles.esqueletoBloque, { width: '40%', height: 14, marginTop: 8 }]} />
+        </View>
+      ))}
+      <ActivityIndicator color={MINIMAL.tenue} style={styles.esqueletoSpinner} />
     </View>
+  ) : query.isError ? (
+    <View style={styles.vacio} testID="cotizaciones-error">
+      <TextoMinimal peso="semi" size={17}>
+        No se pudieron cargar las cotizaciones
+      </TextoMinimal>
+      <TextoMinimal size={14} color={MINIMAL.tenue} style={styles.vacioSub}>
+        Revisa tu conexión e intenta de nuevo.
+      </TextoMinimal>
+      <Pressable
+        onPress={() => void query.refetch()}
+        style={styles.reintentar}
+        accessibilityRole="button"
+        accessibilityLabel="Reintentar"
+      >
+        <RotateCw size={16} color={MINIMAL.sobreBlanco} strokeWidth={2} />
+        <TextoMinimal peso="semi" size={15} color={MINIMAL.sobreBlanco}>
+          Reintentar
+        </TextoMinimal>
+      </Pressable>
+    </View>
+  ) : (
+    <View style={styles.vacio} testID="cotizaciones-vacio">
+      <TextoMinimal peso="semi" size={17}>
+        {busqueda.trim() ? 'Sin resultados' : 'Sin cotizaciones en esta vista'}
+      </TextoMinimal>
+      <TextoMinimal size={14} color={MINIMAL.tenue} style={styles.vacioSub}>
+        {busqueda.trim()
+          ? 'Prueba con otra patente, marca o nombre de cliente.'
+          : 'Cuando crees o recibas una cotización aparecerá aquí.'}
+      </TextoMinimal>
+    </View>
+  );
+
+  return (
+    <FuenteMinimalContext.Provider value={interCargada}>
+      <View
+        style={[styles.screen, { paddingTop: ocupaTope ? 4 : insets.top }]}
+        testID="cotizaciones-minimal"
+      >
+        <FlatList
+          key={columnas}
+          data={query.isError && query.data == null ? [] : visibles}
+          keyExtractor={(item) => String(item.id)}
+          numColumns={columnas}
+          columnWrapperStyle={columnas > 1 ? styles.gridRow : undefined}
+          contentContainerStyle={[
+            styles.lista,
+            ancha && styles.listaAncha,
+            { paddingBottom: accionFlotante ? 96 : 120 },
+          ]}
+          ListHeaderComponent={cabecera}
+          refreshControl={(
+            <RefreshControl
+              refreshing={query.isRefetching}
+              onRefresh={() => void query.refetch()}
+              tintColor={MINIMAL.tinta}
+              colors={[MINIMAL.tinta]}
+              progressBackgroundColor={MINIMAL.elevado}
+            />
+          )}
+          ListEmptyComponent={vacio}
+          renderItem={({ item }) => (
+            <View style={columnas > 1 ? [styles.gridCell, { maxWidth: `${100 / columnas}%` }] : styles.mobileCell}>
+              <CotizacionTarjeta
+                cotizacion={item}
+                usarSwipe={!ancha}
+                mostrarMas={ancha}
+                onAbrirDetalle={abrirSheet}
+                onAbrirDocumento={abrirDocumento}
+                onAgendar={agendar}
+                onQuitar={quitarCotizacion}
+                onEliminar={eliminarCotizacion}
+              />
+            </View>
+          )}
+        />
+
+        <CotizacionDetalleSheet
+          cotizacionId={abiertaId}
+          onClose={cerrarSheet}
+          oscuro
+          onAgendarCotizacion={setAgendarCotizacion}
+        />
+
+        <AgendarCitaMinimalSheet
+          visible={agendarCotizacion != null}
+          cotizacion={agendarCotizacion}
+          citaId={agendarCotizacion?.cita_personal_id ?? agendarCotizacion?.cita_origen_id ?? null}
+          onClose={() => setAgendarCotizacion(null)}
+          onAgendada={() => {
+            void query.refetch();
+          }}
+          onAbrirAgendaCompleta={(cid) => router.push(`/cita-agenda-personal/${cid}?agendar=1`)}
+        />
+      </View>
+    </FuenteMinimalContext.Provider>
   );
 }
 
@@ -480,49 +544,10 @@ function filtroInicial(value: string | null | undefined): Filtro {
   return 'todas';
 }
 
-const KpiMiniCard = memo(function KpiMiniCard({
-  valor,
-  etiqueta,
-  sub,
-  activo,
-  onPress,
-}: {
-  valor: string;
-  etiqueta: string;
-  sub?: string;
-  activo: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.kpiCard, activo && styles.kpiCardActivo]}
-      accessibilityRole="button"
-      accessibilityState={{ selected: activo }}
-      accessibilityLabel={`${etiqueta}: ${valor}`}
-    >
-      <View style={styles.kpiTop}>
-        <InstitutionalText role="h4" style={styles.kpiValor}>
-          {valor}
-        </InstitutionalText>
-        <ChevronRight size={14} color={activo ? I.primary : SURFACE.neutral} />
-      </View>
-      <InstitutionalText role="caption" color={activo ? 'primary' : 'muted'} numberOfLines={1}>
-        {etiqueta}
-      </InstitutionalText>
-      {sub ? (
-        <InstitutionalText role="caption" color="muted" numberOfLines={1} style={styles.kpiSub}>
-          {sub}
-        </InstitutionalText>
-      ) : null}
-    </Pressable>
-  );
-});
-
 const CotizacionTarjeta = memo(function CotizacionTarjeta({
   cotizacion,
-  esPrimaria,
   usarSwipe,
+  mostrarMas,
   onAbrirDetalle,
   onAbrirDocumento,
   onAgendar,
@@ -530,48 +555,37 @@ const CotizacionTarjeta = memo(function CotizacionTarjeta({
   onEliminar,
 }: {
   cotizacion: CotizacionCanal;
-  esPrimaria: boolean;
   usarSwipe: boolean;
+  mostrarMas: boolean;
   onAbrirDetalle: (id: number) => void;
   onAbrirDocumento: (id: number) => void;
   onAgendar: (cotizacion: CotizacionCanal) => void;
   onQuitar: (cotizacion: CotizacionCanal) => void;
   onEliminar: (cotizacion: CotizacionCanal) => void;
 }) {
-  const estado = estadoCotizacionVista(cotizacion);
-  const etiqueta = etiquetaEstadoCotizacion(cotizacion);
+  const estadoVista = estadoCotizacionVista(cotizacion);
   const revision = resumenRevisionTaller(cotizacion);
   const pendientesPrecio = pendientesPrecioCotizacion(cotizacion).length;
-  const vehiculo = [
-    cotizacion.vehiculo_marca,
-    cotizacion.vehiculo_modelo,
-  ].filter(Boolean).join(' ');
-  const fecha = fechaCortaCotizacion(
-    cotizacion.enviada_en || cotizacion.creado_en || cotizacion.actualizado_en,
-  );
+  const estado = estadoSeguimiento(cotizacion, revision.espera);
+  const avisoRevision = pendientesPrecio > 0 && estadoVista === 'borrador'
+    ? (pendientesPrecio === 1 ? '1 precio sin fijar' : `${pendientesPrecio} precios sin fijar`)
+    : revision.espera
+      ? (revision.dudas > 0
+        ? (revision.dudas === 1 ? '1 aviso por confirmar' : `${revision.dudas} avisos por confirmar`)
+        : (revision.sugerencias === 1 ? '1 sugerencia por decidir' : `${revision.sugerencias} sugerencias por decidir`))
+      : null;
+  const detalle = detalleSeguimiento(cotizacion, estado, avisoRevision);
+  const vehiculo = vehiculoSeguimiento(cotizacion);
+  const patente = patenteSeguimiento(cotizacion.vehiculo_patente);
   const cliente = cotizacion.cliente_nombre?.trim() || 'Cliente';
-  const servicio = cotizacion.servicio_nombre?.trim() || 'Servicio mecánico';
   const totalTexto = textoTotalCobradoAlCliente(cotizacion);
-  const metaLinea = [vehiculo, cotizacion.vehiculo_patente, cliente].filter(Boolean).join(' · ');
+  const sinPrecio = totalTexto === 'Incompleto' || !totalTexto || totalTexto === '$0';
 
-  const puedeBorrar = estado === 'borrador' && puedeEliminarCotizacion(cotizacion);
-  const puedeQuitar = estado === 'rechazada' || estado === 'entregada';
+  const [deslizada, setDeslizada] = useState(false);
+  const { width: anchoPantalla } = useWindowDimensions();
 
-  const accionPrincipal = useMemo(() => {
-    if (estado === 'borrador') {
-      return {
-        label: pendientesPrecio > 0 ? 'Revisar y fijar' : 'Revisar y enviar',
-        onPress: () => onAbrirDocumento(cotizacion.id),
-      };
-    }
-    if (estado === 'aceptada') {
-      return {
-        label: 'Agendar visita',
-        onPress: () => onAgendar(cotizacion),
-      };
-    }
-    return null;
-  }, [cotizacion, estado, onAbrirDocumento, onAgendar, pendientesPrecio]);
+  const puedeBorrar = estadoVista === 'borrador' && puedeEliminarCotizacion(cotizacion);
+  const puedeQuitar = estadoVista === 'rechazada' || estadoVista === 'entregada';
 
   const cardInner = (
     <Pressable
@@ -580,81 +594,16 @@ const CotizacionTarjeta = memo(function CotizacionTarjeta({
         haptics.medio();
         onAbrirDetalle(cotizacion.id);
       }}
-      style={({ pressed }) => [styles.cardInner, pressed && styles.cardPressed]}
+      style={({ pressed }) => [styles.cardInner, deslizada && { paddingLeft: ANCHO_ACCION_MINIMAL * 2 + 16 }, pressed && styles.cardPressed]}
       accessibilityRole="button"
-      accessibilityLabel={`Cotización ${servicio} para ${cliente}, ${totalTexto}`}
+      accessibilityLabel={`Cotización ${vehiculo}, patente ${patente}, ${cliente}, ${estado.etiqueta}, ${totalTexto}`}
+      accessibilityHint="Mantén presionado para ver más acciones"
       testID={`cotizacion-card-${cotizacion.id}`}
     >
-      {/* Fila 1: Estado + Fecha */}
-      <View style={styles.cardRow}>
-        <CotizacionEstadoBadge estado={estado} label={etiqueta} />
-        <InstitutionalText role="caption" color="muted">
-          {cotizacion.numero_publico ? `${cotizacion.numero_publico} · ${fecha}` : fecha}
-        </InstitutionalText>
-      </View>
-
-      {/* Fila 2: Servicio + Monto */}
-      <View style={styles.cardRow}>
-        <InstitutionalText role="bodyBold" numberOfLines={1} style={styles.servicio}>
-          {servicio}
-        </InstitutionalText>
-        <InstitutionalText role="bodyBold" style={styles.monto}>
-          {totalTexto}
-        </InstitutionalText>
-      </View>
-
-      {/* Fila 3: Vehículo · Patente · Cliente */}
-      <InstitutionalText role="caption" color="muted" numberOfLines={1}>
-        {metaLinea}
-      </InstitutionalText>
-
-      {/* Aviso puntual si falta decidir o fijar precios */}
-      {pendientesPrecio > 0 && estado === 'borrador' ? (
-        <View style={styles.avisoPill}>
-          <View style={styles.avisoDot} />
-          <InstitutionalText role="captionBold" style={styles.avisoText}>
-            {pendientesPrecio === 1 ? '1 precio sin fijar' : `${pendientesPrecio} precios sin fijar`}
-          </InstitutionalText>
-        </View>
-      ) : revision.espera ? (
-        <View style={styles.avisoPill}>
-          <View style={styles.avisoDot} />
-          <InstitutionalText role="captionBold" style={styles.avisoText} numberOfLines={1}>
-            {revision.dudas > 0
-              ? `${revision.dudas === 1 ? '1 aviso por confirmar' : `${revision.dudas} avisos por confirmar`}`
-              : `${revision.sugerencias === 1 ? '1 sugerencia por decidir' : `${revision.sugerencias} sugerencias por decidir`}`}
-          </InstitutionalText>
-        </View>
-      ) : null}
-
-      {/* Fila de acción + botón ··· (toque guiado) */}
-      <View style={styles.cardActions}>
-        {accionPrincipal ? (
-          <Pressable
-            onPress={accionPrincipal.onPress}
-            style={[
-              styles.cardCta,
-              esPrimaria ? styles.cardCtaPrimary : styles.cardCtaDark,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={`${accionPrincipal.label} — ${cliente}`}
-          >
-            <InstitutionalText role="captionBold" color="onPrimary">
-              {accionPrincipal.label}
-            </InstitutionalText>
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={() => onAbrirDocumento(cotizacion.id)}
-            style={styles.cardCtaSoft}
-            accessibilityRole="button"
-            accessibilityLabel={`Ver cotización de ${cliente}`}
-          >
-            <InstitutionalText role="captionBold" color="ink">
-              Ver cotización
-            </InstitutionalText>
-          </Pressable>
-        )}
+      <View style={[styles.cardTop, deslizada && anchoPantalla < 360 && styles.soloInicio]}>
+        <PlacaPatente texto={patente} />
+        {deslizada && anchoPantalla < 360 ? null : <EstadoPildora etiqueta={estado.etiqueta} tono={estado.tono} />}
+      {mostrarMas ? (
         <Pressable
           onPress={() => onAbrirDetalle(cotizacion.id)}
           style={styles.moreBtn}
@@ -662,8 +611,27 @@ const CotizacionTarjeta = memo(function CotizacionTarjeta({
           accessibilityLabel={`Más acciones para ${cliente}`}
           testID={`cotizacion-more-${cotizacion.id}`}
         >
-          <MoreHorizontal size={18} color={SURFACE.ink} />
+          <MoreHorizontal size={18} color={MINIMAL.tenue} />
         </Pressable>
+      ) : null}
+      </View>
+      <TextoMinimal peso="semi" size={18} style={styles.vehiculo} numberOfLines={1}>
+        {vehiculo}
+      </TextoMinimal>
+      <View style={[styles.cardBot, deslizada && anchoPantalla < 360 && styles.soloInicio]}>
+        {deslizada && anchoPantalla < 360 ? null : (
+          <TextoMinimal size={15} color={MINIMAL.servicio} style={styles.detalle} numberOfLines={1}>
+            {detalle}
+          </TextoMinimal>
+        )}
+        <TextoMinimal
+          peso="semi"
+          size={16}
+          color={sinPrecio ? MINIMAL.servicio : MINIMAL.tinta}
+          style={styles.monto}
+        >
+          {sinPrecio ? 'Sin precio' : totalTexto}
+        </TextoMinimal>
       </View>
     </Pressable>
   );
@@ -672,32 +640,33 @@ const CotizacionTarjeta = memo(function CotizacionTarjeta({
     return <View style={styles.cardFrame}>{cardInner}</View>;
   }
 
-  const anchoSwipe = ANCHO_ACCION * 2;
+  const anchoSwipe = ANCHO_ACCION_MINIMAL * 2;
   return (
-    <FilaDeslizable
+    <FilaDeslizableMinimal
       anchoAcciones={anchoSwipe}
+      onCambioAbierto={setDeslizada}
       acciones={(cerrar) => (
         <>
           <Pressable
             onPress={() => {
               cerrar();
-              if (estado === 'aceptada') onAgendar(cotizacion);
+              if (estadoVista === 'aceptada') onAgendar(cotizacion);
               else onAbrirDocumento(cotizacion.id);
             }}
-            style={[styles.swipeBtn, styles.swipeBtnDark]}
+            style={[styles.swipeBtn, styles.swipeBtnClaro]}
             accessibilityRole="button"
-            accessibilityLabel={estado === 'aceptada' ? 'Agendar' : 'Abrir'}
+            accessibilityLabel={estadoVista === 'aceptada' ? 'Agendar' : estadoVista === 'borrador' ? 'Revisar' : 'Abrir'}
           >
-            {estado === 'aceptada' ? (
-              <CalendarCheck size={18} color="#FFFFFF" />
-            ) : estado === 'borrador' ? (
-              <FileEdit size={18} color="#FFFFFF" />
+            {estadoVista === 'aceptada' ? (
+              <CalendarCheck size={20} color={MINIMAL.sobreBlanco} strokeWidth={1.8} />
+            ) : estadoVista === 'borrador' ? (
+              <FileEdit size={20} color={MINIMAL.sobreBlanco} strokeWidth={1.8} />
             ) : (
-              <Eye size={18} color="#FFFFFF" />
+              <Eye size={20} color={MINIMAL.sobreBlanco} strokeWidth={1.8} />
             )}
-            <InstitutionalText role="captionBold" color="onPrimary">
-              {estado === 'aceptada' ? 'Agendar' : estado === 'borrador' ? 'Revisar' : 'Abrir'}
-            </InstitutionalText>
+            <TextoMinimal peso="medio" size={12.5} color={MINIMAL.sobreBlanco}>
+              {estadoVista === 'aceptada' ? 'Agendar' : estadoVista === 'borrador' ? 'Revisar' : 'Abrir'}
+            </TextoMinimal>
           </Pressable>
           <Pressable
             onPress={() => {
@@ -706,103 +675,79 @@ const CotizacionTarjeta = memo(function CotizacionTarjeta({
               else if (puedeQuitar) onQuitar(cotizacion);
               else onAbrirDetalle(cotizacion.id);
             }}
-            style={[
-              styles.swipeBtn,
-              puedeBorrar ? styles.swipeBtnDanger : styles.swipeBtnSlate,
-            ]}
+            style={[styles.swipeBtn, styles.swipeBtnOscuro]}
             accessibilityRole="button"
-            accessibilityLabel={puedeBorrar ? 'Eliminar' : puedeQuitar ? 'Quitar' : 'Resumen'}
+            accessibilityLabel={puedeBorrar ? 'Eliminar' : puedeQuitar ? 'Quitar' : 'Opciones'}
           >
             {puedeBorrar ? (
-              <Trash2 size={18} color="#FFFFFF" />
+              <Trash2 size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
             ) : puedeQuitar ? (
-              <Archive size={18} color="#FFFFFF" />
+              <Archive size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
             ) : (
-              <MoreHorizontal size={18} color="#FFFFFF" />
+              <MoreHorizontal size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
             )}
-            <InstitutionalText role="captionBold" color="onPrimary">
+            <TextoMinimal peso="medio" size={12.5} color={MINIMAL.tinta}>
               {puedeBorrar ? 'Eliminar' : puedeQuitar ? 'Quitar' : 'Opciones'}
-            </InstitutionalText>
+            </TextoMinimal>
           </Pressable>
         </>
       )}
     >
       {cardInner}
-    </FilaDeslizable>
+    </FilaDeslizableMinimal>
   );
 });
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: SURFACE.canvas,
+    backgroundColor: MINIMAL.fondo,
   },
+  flexUno: { flex: 1 },
   topWrap: {
-    gap: SPACING.fixed.sm,
-    marginBottom: SPACING.fixed.md,
+    paddingBottom: 10,
   },
-  topWrapAncha: {
+  anchoMax: {
     maxWidth: 1200,
     width: '100%',
     alignSelf: 'center',
   },
-  kpiRow: {
-    flexDirection: 'row',
-    gap: SPACING.fixed.xs,
-  },
-  kpiCard: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 72,
-    backgroundColor: SURFACE.paper,
-    borderRadius: SURFACE_RADIUS.card,
-    borderWidth: 1,
-    borderColor: SURFACE.border,
-    paddingHorizontal: SPACING.fixed.sm,
-    paddingVertical: SPACING.fixed.sm,
-    justifyContent: 'center',
-    ...SURFACE_ELEVATION,
-  },
-  kpiCardActivo: {
-    borderColor: I.primary,
-    backgroundColor: SURFACE.brandSoft,
-  },
-  kpiTop: {
+  tituloFila: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 2,
+    paddingTop: 10,
+    gap: 12,
   },
-  kpiValor: {
-    fontVariant: ['tabular-nums'],
-  },
-  kpiSub: {
-    fontSize: 11,
-    marginTop: 1,
-    fontVariant: ['tabular-nums'],
+  titulo: {
+    letterSpacing: -1,
+    lineHeight: 40,
+    flexShrink: 1,
   },
   buscador: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: SURFACE.paper,
-    borderRadius: 999,
+    marginTop: 14,
+    backgroundColor: MINIMAL.chip,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: SURFACE.border,
-    paddingLeft: SPACING.fixed.md,
-    paddingRight: SPACING.fixed.xs,
+    borderColor: MINIMAL.bordeChip,
+    paddingLeft: 16,
+    paddingRight: 4,
     minHeight: 48,
-    gap: SPACING.fixed.xs,
-    ...SURFACE_ELEVATION,
+    gap: 8,
   },
   input: {
     flex: 1,
     minWidth: 0,
     minHeight: 44,
-    fontFamily: FF.sansRegular,
     fontSize: 16,
-    color: SURFACE.ink,
+    color: MINIMAL.tinta,
     paddingVertical: 8,
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as Record<string, string>) : {}),
+  },
+  inputInter: {
+    fontFamily: 'Inter_400Regular',
   },
   clearBtn: {
     width: 44,
@@ -811,68 +756,79 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  railOuter: {
-    backgroundColor: SURFACE.rail,
-    borderRadius: 12,
-    padding: 4,
-  },
-  railContent: {
+  resumenFila: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    gap: 10,
+    marginTop: 18,
   },
-  railTab: {
-    minHeight: 44,
+  resumenPrincipal: {
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: MINIMAL.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
+    borderRadius: 22,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+  },
+  resumenLateral: {
+    width: 104,
+    backgroundColor: MINIMAL.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
+    borderRadius: 22,
     paddingHorizontal: 14,
-    borderRadius: SURFACE_RADIUS.control,
-    alignItems: 'center',
+    paddingVertical: 16,
     justifyContent: 'center',
   },
-  railTabActivo: {
-    backgroundColor: SURFACE.paper,
-    ...SURFACE_ELEVATION,
+  resumenActivo: {
+    borderColor: 'rgba(255,255,255,0.32)',
+    backgroundColor: MINIMAL.tarjetaActiva,
   },
-  railLabel: {
-    color: SURFACE.neutral,
+  cifra: {
+    letterSpacing: -0.9,
+    marginTop: 6,
     fontVariant: ['tabular-nums'],
   },
-  railLabelActivo: {
-    color: SURFACE.ink,
+  resumenNota: {
+    marginTop: 6,
+    lineHeight: 17,
   },
-  swipeHint: {
+  resumenLateralTexto: {
+    marginTop: 4,
+    lineHeight: 17,
+  },
+  filtrosScroll: {
+    marginTop: 16,
+    flexGrow: 0,
+  },
+  filtros: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: SURFACE.brandSoft,
-    borderRadius: 12,
-    paddingLeft: SPACING.fixed.md,
-    paddingRight: 4,
-    minHeight: 44,
+    gap: 6,
+    paddingBottom: 6,
   },
-  swipeHintText: {
-    color: '#C4155F',
-    flex: 1,
-  },
-  swipeHintClose: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
+  avisoError: {
+    marginTop: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: MINIMAL.tarjeta,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
   },
   auxRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: SPACING.fixed.sm,
+    gap: 8,
   },
   auxLink: {
     minHeight: 44,
     justifyContent: 'center',
   },
   lista: {
-    paddingHorizontal: SPACING.fixed.md,
-    paddingTop: SPACING.fixed.xs,
-    gap: SPACING.fixed.sm,
+    paddingHorizontal: 16,
+    paddingTop: 4,
   },
   listaAncha: {
     maxWidth: 1232,
@@ -880,134 +836,132 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   gridRow: {
-    gap: SPACING.fixed.md,
-    marginBottom: SPACING.fixed.md,
+    gap: 12,
+    marginBottom: 10,
   },
   gridCell: {
     flex: 1,
     minWidth: 0,
   },
   mobileCell: {
-    marginBottom: SPACING.fixed.sm,
+    marginBottom: 10,
   },
   cardFrame: {
-    backgroundColor: SURFACE.paper,
-    borderRadius: SURFACE_RADIUS.card,
-    borderWidth: 1,
-    borderColor: SURFACE.border,
+    backgroundColor: MINIMAL.tarjeta,
+    borderRadius: 22,
     overflow: 'hidden',
-    ...SURFACE_ELEVATION,
   },
   cardInner: {
-    padding: SPACING.fixed.md,
-    gap: 6,
-    backgroundColor: SURFACE.paper,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: MINIMAL.tarjeta,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
+  },
+  cardInnerConMas: {
+    paddingRight: 44,
+  },
+  soloInicio: {
+    justifyContent: 'flex-start',
   },
   cardPressed: {
-    opacity: 0.94,
+    backgroundColor: MINIMAL.tarjetaActiva,
   },
-  cardRow: {
+  cardTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: SPACING.fixed.sm,
+    gap: 8,
   },
-  servicio: {
+  vehiculo: {
+    marginTop: 10,
+    letterSpacing: -0.27,
+  },
+  cardBot: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 4,
+  },
+  detalle: {
     flex: 1,
     minWidth: 0,
-    fontSize: 16,
+  },
+  montoConMas: {
+    marginRight: 40,
   },
   monto: {
-    fontSize: 16,
     fontVariant: ['tabular-nums'],
     flexShrink: 0,
-  },
-  avisoPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-    backgroundColor: '#FFFBEB',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginTop: 2,
-  },
-  avisoDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#e6a817',
-  },
-  avisoText: {
-    color: '#7A5B00',
-  },
-  cardActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.fixed.xs,
-    marginTop: 6,
-  },
-  cardCta: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: SPACING.fixed.md,
-  },
-  cardCtaPrimary: {
-    backgroundColor: I.primary,
-  },
-  cardCtaDark: {
-    backgroundColor: '#1F1F23',
-  },
-  cardCtaSoft: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 12,
-    backgroundColor: SURFACE.canvas,
-    borderWidth: 1,
-    borderColor: SURFACE.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: SPACING.fixed.md,
   },
   moreBtn: {
     width: 44,
     height: 44,
-    borderRadius: 12,
-    backgroundColor: SURFACE.canvas,
+    marginVertical: -8,
+    marginRight: -10,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-  },
+      },
   swipeBtn: {
-    width: ANCHO_ACCION,
+    width: ANCHO_ACCION_MINIMAL,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 6,
     paddingHorizontal: 6,
   },
-  swipeBtnDark: {
-    backgroundColor: '#1F1F23',
+  swipeBtnClaro: {
+    backgroundColor: MINIMAL.blanco,
   },
-  swipeBtnSlate: {
-    backgroundColor: '#4B5563',
+  swipeBtnOscuro: {
+    backgroundColor: MINIMAL.accionSecundaria,
   },
-  swipeBtnDanger: {
-    backgroundColor: '#d93049',
+  esqueleto: {
+    gap: 10,
+    paddingTop: 4,
+  },
+  esqueletoTarjeta: {
+    backgroundColor: MINIMAL.tarjeta,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: MINIMAL.borde,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  esqueletoFila: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  esqueletoBloque: {
+    backgroundColor: MINIMAL.elevado,
+    borderRadius: 8,
+  },
+  esqueletoSpinner: {
+    marginTop: 8,
   },
   vacio: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 48,
-    paddingHorizontal: SPACING.fixed.lg,
+    paddingHorizontal: 24,
     gap: 6,
   },
   vacioSub: {
     textAlign: 'center',
     maxWidth: 280,
+  },
+  reintentar: {
+    marginTop: 12,
+    minHeight: 48,
+    paddingHorizontal: 22,
+    borderRadius: 24,
+    backgroundColor: MINIMAL.blanco,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
 });
 

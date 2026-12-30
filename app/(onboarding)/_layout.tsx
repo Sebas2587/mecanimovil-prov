@@ -1,9 +1,11 @@
 import { Stack } from 'expo-router';
+import { ProveedorFuenteOnboarding } from '@/components/minimal/textoOnboarding';
 import { OnboardingDraftProvider } from '@/context/OnboardingDraftContext';
 
 export default function OnboardingLayout() {
   return (
     <OnboardingDraftProvider>
+    <ProveedorFuenteOnboarding>
     <Stack
       screenOptions={{
         presentation: 'card',
@@ -14,14 +16,14 @@ export default function OnboardingLayout() {
       <Stack.Screen 
         name="tipo-cuenta" 
         options={{ 
-          title: 'Tipo de Cuenta',
+          title: 'Tipo de cuenta',
           headerShown: false 
         }} 
       />
       <Stack.Screen 
         name="informacion-basica" 
         options={{ 
-          title: 'Información Básica',
+          title: 'Información básica',
           headerShown: false 
         }} 
       />
@@ -49,7 +51,7 @@ export default function OnboardingLayout() {
       <Stack.Screen
         name="marcas"
         options={{
-          title: 'Marcas de Vehículos',
+          title: 'Marcas de vehículos',
           headerShown: false,
         }}
       />
@@ -70,39 +72,40 @@ export default function OnboardingLayout() {
       <Stack.Screen 
         name="finalizar" 
         options={{ 
-          title: 'Finalizar Registro',
+          title: 'Finalizar registro',
           headerShown: false 
         }} 
       />
       <Stack.Screen 
         name="revision" 
         options={{ 
-          title: 'En Revisión',
+          title: 'En revisión',
           headerShown: false 
         }} 
       />
       <Stack.Screen 
         name="subir-documentos" 
         options={{ 
-          title: 'Subir Documentos',
+          title: 'Subir documentos',
           headerShown: false 
         }} 
       />
       <Stack.Screen 
         name="cuenta-en-revision" 
         options={{ 
-          title: 'Cuenta en Revisión',
+          title: 'Cuenta en revisión',
           headerShown: false 
         }} 
       />
       <Stack.Screen 
         name="finalizar-basico" 
         options={{ 
-          title: 'Finalizar Onboarding Básico',
+          title: 'Finalizar registro básico',
           headerShown: false 
         }} 
       />
     </Stack>
+    </ProveedorFuenteOnboarding>
     </OnboardingDraftProvider>
   );
 } 

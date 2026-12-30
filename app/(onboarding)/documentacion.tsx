@@ -1,13 +1,7 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  Platform,
-  Image,
-  ActivityIndicator,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Platform, Image, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { documentosAPI, type TipoDocumento } from '@/services/api';
@@ -22,11 +16,12 @@ import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
 import { Card } from '@/app/design-system/components';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { showAlert, showAlertButtons } from '@/utils/platformAlert';
 import logger from '@/utils/logger';
+import { MINIMAL_TEXTO, MINIMAL, MINIMAL_RADIO, MINIMAL_ESPACIO } from '@/components/minimal/tokens';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 interface DocumentoLocal {
   uri: string;
@@ -271,7 +266,7 @@ export default function DocumentacionScreen() {
     const icono = getIconoParaTipo(tipoDoc.key);
 
     return (
-      <Card key={tipoDoc.key} elevated padding="host" style={styles.documentoItem}>
+      <Card key={tipoDoc.key} elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.documentoItem]}>
         <View style={styles.documentoHeader}>
           <InstitutionalIcon name={icono} size={24} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
           <View style={styles.documentoInfo}>
@@ -309,7 +304,7 @@ export default function DocumentacionScreen() {
             onPress={() => seleccionarImagen(tipoDoc.key, tipoDoc.label)}
           >
             <InstitutionalIcon name="cloud-upload" size={32} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-            <Text style={styles.textoSubir}>Seleccionar Documento</Text>
+            <Text style={styles.textoSubir}>Seleccionar documento</Text>
             <Text style={styles.textoSubirSecundario}>Toca para elegir imagen</Text>
           </TouchableOpacity>
         )}
@@ -346,7 +341,7 @@ export default function DocumentacionScreen() {
       </View>
 
       <OnboardingNotice>
-        Las imágenes se subirán al completar el registro. Asegúrate de que sean claras y legibles.
+        Usa imágenes claras y legibles.
       </OnboardingNotice>
     </OnboardingScreenLayout>
   );
@@ -355,7 +350,7 @@ export default function DocumentacionScreen() {
 const styles = StyleSheet.create({
   documentosContainer: {
     gap: 12,
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   documentoItem: {
     overflow: 'hidden',
@@ -371,13 +366,13 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   documentoNombre: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     fontWeight: '600',
     color: I.ink,
     flex: 1,
   },
   opcionalText: {
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.mutedSoft,
     fontStyle: 'italic',
   },
@@ -391,13 +386,13 @@ const styles = StyleSheet.create({
     backgroundColor: I.surfaceSoft,
   },
   textoSubir: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     fontWeight: '600',
     color: I.muted,
     marginTop: 8,
   },
   textoSubirSecundario: {
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.mutedSoft,
     marginTop: 4,
   },
@@ -423,7 +418,7 @@ const styles = StyleSheet.create({
     backgroundColor: I.surfaceStrong,
   },
   textoBotonCambiar: {
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.primary,
     marginLeft: 4,
     fontWeight: '600',
@@ -437,7 +432,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(207, 32, 47, 0.08)',
   },
   textoBotonEliminar: {
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.semanticDown,
     marginLeft: 4,
     fontWeight: '600',

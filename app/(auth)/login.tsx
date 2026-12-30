@@ -6,32 +6,31 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Image,
   ActivityIndicator,
   StatusBar,
   TouchableWithoutFeedback,
   Keyboard,
 } from 'react-native';
-import { showAlert } from '@/utils/platformAlert';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
+import { MINIMAL_ESPACIO as E, MINIMAL_MEDIDA as M } from '@/components/minimal/tokens';
 import {
   useGoogleSignInFlow,
   getConnectedGoogleAccountsAsync,
   clearConnectedGoogleAccountsAsync,
 } from '@/hooks/auth/useGoogleSignInFlow';
-import { LoginCanvaFlow, type LoginStep } from '@/components/auth/login/LoginCanvaFlow';
+import { LoginCanvaFlow, type EmailAuthMode, type LoginStep } from '@/components/auth/login/LoginCanvaFlow';
+import { solicitarCodigoCorreo } from '@/services/auth/emailCodeAuth';
 import { navigateAfterLogin } from '@/utils/auth/navigateAfterLogin';
 import { COLORS, SPACING } from '@/app/design-system/tokens';
 import { hostScreenStyles } from '@/app/design-system/components';
 
-const LOGO = require('@/assets/images/Group 27logo_negro_mecanimovil.png');
 
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { login, loginWithGoogle } = useAuth();
+  const { login, loginWithGoogle, loginWithEmailCode } = useAuth();
 
   const [connectedAccounts, setConnectedAccounts] = useState<
     Awaited<ReturnType<typeof getConnectedGoogleAccountsAsync>>
@@ -39,7 +38,13 @@ export default function LoginScreen() {
   const [accountsLoaded, setAccountsLoaded] = useState(false);
   const [step, setStep] = useState<LoginStep | null>(null);
 
+  const [emailMode, setEmailMode] = useState<EmailAuthMode>('code');
   const [email, setEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [codeLoading, setCodeLoading] = useState(false);
+  const [codeError, setCodeError] = useState<string | undefined>();
+  const [infoMessage, setInfoMessage] = useState<string | undefined>();
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [password, setPassword] = useState('');
   const [emailLoading, setEmailLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
@@ -54,7 +59,6 @@ export default function LoginScreen() {
     }
     const msg = 'Debes aceptar los términos y la política de privacidad';
     setTermsError(msg);
-    showAlert('Aceptación requerida', msg);
     return false;
   }, [acceptTerms]);
 
@@ -131,11 +135,90 @@ export default function LoginScreen() {
     if (Object.keys(next).length > 0) {
       const message = Object.values(next).join('\n');
       setLoginError(message);
-      showAlert('Datos incorrectos', message);
       return false;
     }
     setLoginError(null);
     return true;
+  };
+
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  const handleRequestEmailCode = async () => {
+    if (!ensureAcceptTerms()) return;
+    const clean = email.trim().toLowerCase();
+    if (!clean || !clean.includes('@')) {
+      setErrors({ email: 'Ingresa un correo electrónico válido' });
+      return;
+    }
+    setErrors({});
+    setLoginError(null);
+    setCodeError(undefined);
+    setInfoMessage(undefined);
+    setCodeLoading(true);
+    try {
+      await solicitarCodigoCorreo(clean);
+      setOtpCode('');
+      setResendCooldown(60);
+      setStep('code');
+    } catch (error: any) {
+      const msg =
+        error?.response?.data?.detail ||
+        error?.response?.data?.email?.[0] ||
+        'No se pudo enviar el código. Intenta nuevamente.';
+      setLoginError(msg);
+    } finally {
+      setCodeLoading(false);
+    }
+  };
+
+  const handleResendEmailCode = async () => {
+    if (resendCooldown > 0 || codeLoading) return;
+    setCodeError(undefined);
+    setInfoMessage(undefined);
+    setCodeLoading(true);
+    try {
+      await solicitarCodigoCorreo(email.trim().toLowerCase());
+      setResendCooldown(60);
+      setInfoMessage('Enviamos un nuevo código a tu correo.');
+    } catch (error: any) {
+      const msg =
+        error?.response?.data?.detail ||
+        'No se pudo reenviar el código. Intenta en unos momentos.';
+      setCodeError(msg);
+    } finally {
+      setCodeLoading(false);
+    }
+  };
+
+  const handleVerifyEmailCode = async () => {
+    const cleanCode = otpCode.replace(/\D/g, '').slice(0, 6);
+    if (cleanCode.length !== 6) {
+      setCodeError('Ingresa los 6 dígitos del código.');
+      return;
+    }
+    setCodeError(undefined);
+    setLoginError(null);
+    setCodeLoading(true);
+    try {
+      const result = await loginWithEmailCode(email.trim().toLowerCase(), cleanCode, true);
+      if (result.success) {
+        const navigated = navigateAfterLogin(router, result.estadoProveedor);
+        if (!navigated) router.replace('/');
+      } else {
+        setCodeError(result.error || 'Código inválido o expirado.');
+      }
+    } catch (error: any) {
+      setCodeError(error?.message || 'Error al verificar el código.');
+    } finally {
+      setCodeLoading(false);
+    }
   };
 
   const handleEmailLogin = async () => {
@@ -150,9 +233,12 @@ export default function LoginScreen() {
         router.replace('/');
       }
     } catch (error: any) {
-      const message = error?.message || 'Verifica tus credenciales e intenta nuevamente.';
+      const original = error?.message || '';
+      const credencialesInvalidas = /no autorizado|credenciales proporcionadas|unauthorized|invalid credentials|correo electrónico o contraseña incorrectos|credenciales inválidas/i.test(original);
+      const message = credencialesInvalidas
+        ? 'Usuario o contraseña incorrectos'
+        : original || 'No pudimos iniciar sesión. Intenta nuevamente.';
       setLoginError(message);
-      showAlert('Error al iniciar sesión', message);
     } finally {
       setEmailLoading(false);
     }
@@ -177,28 +263,42 @@ export default function LoginScreen() {
       contentContainerStyle={[
         hostScreenStyles.scrollInner,
         styles.scrollInner,
-        { paddingTop: insets.top + SPACING.lg, paddingBottom: insets.bottom + SPACING.xl },
+        { paddingTop: insets.top + E.md, paddingBottom: insets.bottom + E.xxl },
       ]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'web' ? undefined : 'on-drag'}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.logoWrap}>
-        <Image source={LOGO} style={styles.logo} resizeMode="contain" />
-      </View>
-
       {step === null ? (
         <View style={styles.loaderWrap}>
-          <ActivityIndicator size="large" color={COLORS.institutional.primary} />
+          <ActivityIndicator size="large" color="#A1A1A6" />
         </View>
       ) : (
         <LoginCanvaFlow
           step={step}
+          emailMode={emailMode}
+          onEmailModeChange={(mode) => {
+            setEmailMode(mode);
+            setLoginError(null);
+            setErrors({});
+          }}
           connectedAccounts={connectedAccounts}
           googleLoading={googleLoading}
           emailLoading={emailLoading}
+          codeLoading={codeLoading}
           email={email}
           password={password}
+          otpCode={otpCode}
+          resendCooldown={resendCooldown}
+          codeError={codeError}
+          infoMessage={infoMessage}
+          onOtpCodeChange={(v) => {
+            setOtpCode(v);
+            setCodeError(undefined);
+          }}
+          onRequestEmailCode={handleRequestEmailCode}
+          onVerifyEmailCode={handleVerifyEmailCode}
+          onResendEmailCode={handleResendEmailCode}
           emailError={errors.email}
           passwordError={errors.password}
           loginError={loginError ?? undefined}
@@ -239,7 +339,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.flex}
@@ -259,23 +359,17 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.institutional.canvas,
+    backgroundColor: '#0A0A0B',
   },
   flex: {
     flex: 1,
   },
   scrollInner: {
-    maxWidth: 440,
+    flexGrow: 1,
+    maxWidth: M.anchoAcceso,
     width: '100%',
     alignSelf: 'center',
-  },
-  logoWrap: {
-    alignItems: 'center',
-    marginBottom: SPACING.lg,
-  },
-  logo: {
-    width: 160,
-    height: 42,
+    paddingHorizontal: E.margen,
   },
   loaderWrap: {
     paddingTop: 60,

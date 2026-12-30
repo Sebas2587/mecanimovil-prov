@@ -1,4 +1,4 @@
-import { Tabs } from 'expo-router';
+import { Tabs, usePathname } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { Home, ClipboardList, ArrowRight, FileText, Users } from 'lucide-react-native';
@@ -19,6 +19,7 @@ import { HapticTab } from '@/components/HapticTab';
 import { FondoBarraInferior } from '@/components/navigation/FondoBarraInferior';
 import MenuTabIcon from '@/components/navigation/MenuTabIcon';
 import { TallerShellContext } from '@/components/navigation/TallerShellContext';
+import { ocultarFlotantesEnRuta } from '@/components/navigation/rutasSinFlotantes';
 import { AgendaTabIcon, NuevaCotizacionFlotante, TallerChrome } from '@/components/navigation/TallerChrome';
 import { useAgenteBorradoresPendientesQuery } from '@/hooks/useAgenteIaQueries';
 import { usePipelineComercialQuery } from '@/hooks/usePipelineComercialQuery';
@@ -26,6 +27,7 @@ import { pasoDeCaso } from '@/utils/pasoComercial';
 import { CotizacionLibreModal } from '@/components/chats/CotizacionLibreModal';
 import { useInvalidateCotizacionesCanalTaller } from '@/hooks/useCotizacionesCanalTallerQuery';
 import logger from '@/utils/logger';
+import { MINIMAL } from '@/components/minimal/tokens';
 
 const C = COLORS;
 
@@ -38,6 +40,9 @@ const C = COLORS;
 export default function TabLayout() {
   const { isAuthenticated, isLoading, esMecanicoEquipo, estadoProveedor, obtenerNombreProveedor } = useAuth();
   const { width } = useWindowDimensions();
+  const rutaActual = usePathname();
+  /** Bloque 1 minimalista: barra inferior oscura solo en la lista de cotizaciones. */
+  const barraOscura = rutaActual === '/cotizaciones' || rutaActual === '/' || rutaActual === '/index' || rutaActual === '/perfil' || rutaActual === '/historial-cotizaciones';
   const escritorio = Platform.OS === 'web' && width >= 1024 && !esMecanicoEquipo;
   const cuentaAprobada = estadoProveedor?.estado_verificacion === 'aprobado';
   const { needsConsent, clearNeedsConsent } = useLegalConsentGate(isAuthenticated);
@@ -59,15 +64,16 @@ export default function TabLayout() {
   const fijarReservaLista = useCallback((alto: number) => {
     setReservaLista((prev) => (prev === alto ? prev : alto));
   }, []);
+  const sinFlotantes = ocultarFlotantesEnRuta(rutaActual);
   const shell = useMemo(
     () => ({
       ocupaTope: !esMecanicoEquipo,
-      accionFlotante: !escritorio && !esMecanicoEquipo,
-      reservaLista,
+      accionFlotante: !escritorio && !esMecanicoEquipo && !sinFlotantes,
+      reservaLista: sinFlotantes ? 0 : reservaLista,
       fijarReservaLista,
       abrirNuevaCotizacion,
     }),
-    [esMecanicoEquipo, escritorio, abrirNuevaCotizacion, reservaLista, fijarReservaLista],
+    [esMecanicoEquipo, escritorio, abrirNuevaCotizacion, reservaLista, fijarReservaLista, sinFlotantes],
   );
 
   useEffect(() => {
@@ -136,7 +142,7 @@ export default function TabLayout() {
 
   return (
     <TallerShellContext.Provider value={shell}>
-    <View style={[shellStyles.frame, escritorio && shellStyles.fila]}>
+    <View style={[shellStyles.frame, escritorio && shellStyles.fila, barraOscura && { backgroundColor: MINIMAL.fondo }]}>
     {!esMecanicoEquipo ? (
       <TallerChrome
         nombre={obtenerNombreProveedor()}
@@ -145,15 +151,15 @@ export default function TabLayout() {
         porRevisar={borradores.data?.count ?? 0}
       />
     ) : null}
-    <View style={shellStyles.escena}>
+    <View style={[shellStyles.escena, barraOscura && { backgroundColor: MINIMAL.fondo }]}>
     <Tabs
       screenLayout={guardarPantalla}
       tabBar={escritorio ? () => null : undefined}
       screenOptions={{
-        tabBarActiveTintColor: activeTint,
-        tabBarInactiveTintColor: inactiveTint,
+        tabBarActiveTintColor: barraOscura ? MINIMAL.tinta : activeTint,
+        tabBarInactiveTintColor: barraOscura ? MINIMAL.apagado : inactiveTint,
         headerShown: false,
-        tabBarBackground: () => <FondoBarraInferior />,
+        tabBarBackground: () => (barraOscura ? <View style={[StyleSheet.absoluteFill, { backgroundColor: MINIMAL.fondo }]} /> : <FondoBarraInferior />),
         // Las pestañas con `href: null` reemplazan este botón por el suyo.
         tabBarButton: Platform.OS === 'web' ? undefined : (props) => <HapticTab {...props} />,
         tabBarStyle: escritorio
@@ -161,7 +167,7 @@ export default function TabLayout() {
           : {
             backgroundColor: 'transparent',
             borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: C.border.light,
+            borderTopColor: barraOscura ? MINIMAL.borde : C.border.light,
             height: tabH + insets.bottom,
             paddingBottom: insets.bottom,
             paddingTop: 4,
@@ -254,7 +260,7 @@ export default function TabLayout() {
         name="perfil"
         options={{
           title: 'Menú',
-          tabBarIcon: ({ focused }) => <MenuTabIcon focused={focused} />,
+          tabBarIcon: ({ focused }) => <MenuTabIcon focused={focused} oscuro={barraOscura} />,
         }}
       />
 
@@ -264,13 +270,14 @@ export default function TabLayout() {
     {shell.accionFlotante ? (
       <NuevaCotizacionFlotante bottom={barraInferior} />
     ) : null}
-    <PlanUpdateEdge bottom={barraInferior + reservaLista} />
+    <PlanUpdateEdge bottom={barraInferior + shell.reservaLista} />
     {needsConsent ? (
       <LegalConsentModal visible={needsConsent} onAccepted={clearNeedsConsent} />
     ) : null}
     {!esMecanicoEquipo ? (
       <CotizacionLibreModal
         visible={nuevaCotizacionAbierta}
+        pasoPatenteMinimal
         onClose={() => setNuevaCotizacionAbierta(false)}
         onEnviada={() => {
           setNuevaCotizacionAbierta(false);

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Linking,
+  Pressable,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -10,15 +11,12 @@ import {
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
-import { Calendar, Check, Eye, Link2, MessageCircle, Phone, Trash2, X } from 'lucide-react-native';
+import { ChevronLeft, Trash2, X } from 'lucide-react-native';
 import Header from '@/components/Header';
 import { CotizacionIaEditor, type CotizacionIaEditorHandle } from '@/components/chats/CotizacionIaEditor';
-import { CotizacionIaProgreso } from '@/components/chats/CotizacionIaProgreso';
 import { CotizacionEnviadaSiguientePaso } from '@/components/cotizacion/CotizacionEnviadaSiguientePaso';
 import { RegistrarCompraCard } from '@/components/cotizacion/RegistrarCompraCard';
 import { CotizacionBorradorAcciones } from '@/components/cotizacion/CotizacionBorradorAcciones';
-import { CotizacionEditorFab, type CotizacionFabAction } from '@/components/cotizacion/CotizacionEditorFab';
-import { cotizacionFabLayout } from '@/components/cotizacion/cotizacionEditorFabLayout';
 import { COPY_PRECIO_TALLER, pendientesPrecioCotizacion } from '@/components/cotizacion/repuestoCerteza';
 import { TallerPildora } from '@/components/taller/TallerPildora';
 import { InstitutionalTag } from '@/app/design-system/components/InstitutionalTag';
@@ -34,7 +32,15 @@ import {
 } from '@/hooks/useCotizacionCanalDetalleQuery';
 import { AGENTE_IA_BORRADORES_KEY } from '@/hooks/useAgenteIaQueries';
 import { COTIZACIONES_CANAL_QUERY_KEY } from '@/hooks/useCotizacionesCanalTallerQuery';
+import { useVerMontos } from '@/hooks/useVerMontos';
 import { VistaPreviaCotizacionClienteModal } from '@/components/chats/VistaPreviaCotizacionClienteModal';
+import { BotonIconoMinimal, FuenteMinimalContext, TextoMinimal } from '@/components/minimal/base';
+import { useFuenteMinimal } from '@/components/minimal/fuente';
+import { MINIMAL } from '@/components/minimal/tokens';
+import { VEHICULO_PATENTE_VACIO } from '@/components/chats/VehiculoPatenteSection';
+import { CotizadorPasoMinimal } from '@/components/minimal/CotizadorPasoMinimal';
+import { AgendarCitaMinimalSheet } from '@/components/minimal/AgendarCitaMinimalSheet';
+import { DetalleCotizacionMinimal } from '@/components/minimal/DetalleCotizacionMinimal';
 import cotizacionCanalService, {
   adicionalRequiereFecha,
   cotizacionEsActualizacion,
@@ -46,6 +52,7 @@ import cotizacionCanalService, {
   type CotizacionCanal,
 } from '@/services/cotizacionCanalService';
 import { HOLD_REVEAL_PRECIOS_MS, shouldHoldRevealForPrecios } from '@/utils/cotizacionPreciosWeb';
+import { textoEtapaGeneracion } from '@/utils/cotizadorMinimal';
 import { invalidateProveedorComercialQueries } from '@/utils/invalidateProveedorComercial';
 import { showAlert, showAlertButtons, showConfirm } from '@/utils/platformAlert';
 import { pedirConfirmacionEliminarCotizacion } from '@/utils/eliminarCotizacionTaller';
@@ -71,30 +78,34 @@ import {
 
 const I = COLORS.institutional;
 const STACK_OPTIONS = { headerShown: false } as const;
+const NOOP = () => {};
 
 function snapshot(c: CotizacionCanal): string {
   return JSON.stringify({
     servicio_nombre: c.servicio_nombre,
     descripcion_problema: c.descripcion_problema,
     modalidad: c.modalidad,
-    direccion_servicio: c.direccion_servicio,
-    cliente_nombre: c.cliente_nombre,
-    cliente_telefono: c.cliente_telefono,
-    repuestos: c.repuestos,
-    mano_obra_lineas: c.mano_obra_lineas ?? c.metadata?.servicios_lineas ?? [],
+    direccion_servicio: c.direccion_servicio ?? '',
+    vehiculo_marca: c.vehiculo_marca,
+    vehiculo_modelo: c.vehiculo_modelo,
+    vehiculo_anio: c.vehiculo_anio ?? null,
+    vehiculo_patente: c.vehiculo_patente ?? '',
+    vehiculo_cilindraje: c.vehiculo_cilindraje ?? '',
+    vehiculo_vin: c.vehiculo_vin ?? '',
+    tipo_motor: c.tipo_motor ?? '',
     mano_obra_clp: c.mano_obra_clp,
-    descuento_tipo: c.descuento_tipo || '',
-    descuento_alcance: c.descuento_alcance || 'mano_obra',
-    descuento_valor: c.descuento_valor ?? 0,
-    notas_internas: c.notas_internas,
-    politicas_cotizacion: c.politicas_cotizacion,
-    dias_validez: c.dias_validez ?? 30,
-    duracion_minutos_estimada: c.duracion_minutos_estimada,
-    ejecucion_adicional: c.ejecucion_adicional,
-    fecha_propuesta: c.fecha_propuesta,
-    hora_propuesta: c.hora_propuesta,
-    dudas: c.dudas,
-    revision_sugerencias: c.revision_sugerencias,
+    mano_obra_lineas: c.mano_obra_lineas ?? [],
+    repuestos: c.repuestos ?? [],
+    descuento_tipo: c.descuento_tipo ?? '',
+    descuento_alcance: c.descuento_alcance ?? 'total',
+    descuento_valor: c.descuento_valor ?? null,
+    dias_validez: c.dias_validez ?? 7,
+    duracion_minutos_estimada: c.duracion_minutos_estimada ?? null,
+    notas_internas: c.notas_internas ?? '',
+    politicas_cotizacion: c.politicas_cotizacion ?? '',
+    ejecucion_adicional: c.ejecucion_adicional ?? null,
+    fecha_propuesta: c.fecha_propuesta ?? null,
+    hora_propuesta: c.hora_propuesta ?? null,
   });
 }
 
@@ -102,6 +113,8 @@ export default function CotizacionCanalDetalleScreen() {
   const { id, actualizar } = useLocalSearchParams<{ id: string; actualizar?: string }>();
   const parsedId = Number(id);
   const insets = useSafeAreaInsets();
+  const interCargada = useFuenteMinimal();
+  const verMontos = useVerMontos();
   const webViewport = useWebVisualViewport();
   const footerBottom = webFooterBottom(webViewport, insets.bottom, SPACING.fixed.md);
   const qc = useQueryClient();
@@ -124,6 +137,8 @@ export default function CotizacionCanalDetalleScreen() {
   const [holdExpired, setHoldExpired] = useState(false);
   const [cancelandoBusqueda, setCancelandoBusqueda] = useState(false);
   const [editando, setEditando] = useState(false);
+  const [modoEditorCompleto, setModoEditorCompleto] = useState(false);
+  const [agendarAbierto, setAgendarAbierto] = useState(false);
 
   useEffect(() => {
     if (!data) return;
@@ -162,6 +177,8 @@ export default function CotizacionCanalDetalleScreen() {
 
   useEffect(() => {
     setEditando(false);
+    setModoEditorCompleto(false);
+    setAgendarAbierto(false);
   }, [parsedId]);
 
   const holdPrecios = shouldHoldRevealForPrecios(data) && !holdExpired;
@@ -178,6 +195,7 @@ export default function CotizacionCanalDetalleScreen() {
       setCancelandoBusqueda(false);
     }
   }, [cancelandoBusqueda, parsedId, refetch]);
+
   useEffect(() => {
     if (!shouldHoldRevealForPrecios(data)) {
       setHoldExpired(false);
@@ -317,7 +335,6 @@ export default function CotizacionCanalDetalleScreen() {
       return;
     }
     const tipoDoc = tipo || tipoEnvioRef.current;
-    tipoEnvioRef.current = tipoDoc;
     setEnviando(true);
     try {
       const persistida = await persistirSiHayCambios();
@@ -328,6 +345,7 @@ export default function CotizacionCanalDetalleScreen() {
       const entrega = res.entrega_via || cotEnviada.metadata?.entrega_canal;
       setDraft({ ...cotEnviada });
       setEditando(false);
+      setModoEditorCompleto(false);
       setPreviewVisible(false);
       await invalidateAll();
       await refetch();
@@ -438,18 +456,17 @@ export default function CotizacionCanalDetalleScreen() {
   }, [draft]);
 
   const corregirCotizacion = useCallback(async () => {
-    const aceptadaSinHorario = draft?.estado === 'aceptada' && !draft.tiene_horario_agendado;
-    if (!draft?.id || (draft.estado !== 'enviada' && !aceptadaSinHorario)) return;
+    if (!draft?.id) return;
     setGuardando(true);
     try {
       const reabierta = await cotizacionCanalService.reabrir(draft.id);
       setDraft({ ...reabierta });
-      setEditando(false);
+      setEditando(true);
       await invalidateAll();
     } catch {
       showAlert(
-        'No se pudo actualizar',
-        aceptadaSinHorario
+        'No se puede actualizar',
+        draft.estado === 'aceptada'
           ? 'Solo puedes agregar ítems si la visita todavía no tiene día y hora.'
           : 'Solo puedes corregir una cotización enviada que el cliente todavía no acepta.',
       );
@@ -490,180 +507,293 @@ export default function CotizacionCanalDetalleScreen() {
         ? 'Sale de Por agendar. Si hay teléfono, se abre WhatsApp para avisarle que no se agendó la visita.'
         : 'El caso queda cerrado. Podrás seguir viéndolo en rechazadas.',
       {
-      confirmText: sinAgenda ? 'Avisar y cerrar' : 'Cerrar caso',
-      onConfirm: async () => {
-        setAccionLead(true);
-        try {
-          const actualizada = await cotizacionCanalService.marcarPerdida(draft.id);
-          await invalidateAll();
-          if (actualizada.cierre === 'terminada') {
-            showAlert(
-              'Orden terminada',
-              'El servicio principal ya está cerrado. Los adicionales rechazados no lo vuelven a abrir.',
-            );
-            return;
+        confirmText: sinAgenda ? 'Avisar y cerrar' : 'Cerrar caso',
+        onConfirm: async () => {
+          setAccionLead(true);
+          try {
+            const actualizada = await cotizacionCanalService.marcarPerdida(draft.id);
+            await invalidateAll();
+            if (actualizada.cierre === 'terminada') {
+              showAlert(
+                'Trabajo ya entregado',
+                'Esta orden ya quedó terminada, así que no se marcó como perdida.',
+              );
+              return;
+            }
+            if (sinAgenda) {
+              const tel = (draft.cliente_telefono || '').replace(/\D/g, '');
+              const nombre = draft.cliente_nombre?.trim();
+              const servicio = (draft.servicio_nombre || 'el servicio').trim();
+              const texto = `Hola${nombre ? ` ${nombre}` : ''}, te escribimos del taller. La cotización de ${servicio} quedó cerrada porque no llegamos a agendar la visita. Si quieres retomarla, avísanos.`;
+              if (tel) void Linking.openURL(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`);
+            }
+            router.back();
+          } catch (err) {
+            const errData = (err as { response?: { data?: { estado?: string | string[] } } })?.response?.data;
+            const estado = errData?.estado;
+            const mensaje = Array.isArray(estado)
+              ? String(estado[0] || '')
+              : typeof estado === 'string'
+                ? estado
+                : '';
+            showAlert('No se pudo cerrar', mensaje || 'Revisa si hay una visita con día y hora todavía abierta.');
+          } finally {
+            setAccionLead(false);
           }
-          if (sinAgenda) {
-            const tel = (draft.cliente_telefono || '').replace(/\D/g, '');
-            const nombre = draft.cliente_nombre?.trim();
-            const servicio = (draft.servicio_nombre || 'el servicio').trim();
-            const texto = `Hola${nombre ? ` ${nombre}` : ''}, te escribimos del taller. La cotización de ${servicio} quedó cerrada porque no llegamos a agendar la visita. Si quieres retomarla, avísanos.`;
-            if (tel) void Linking.openURL(`https://wa.me/${tel}?text=${encodeURIComponent(texto)}`);
-          }
-          router.back();
-        } catch (err) {
-          const data = (err as { response?: { data?: { estado?: string | string[] } } })?.response?.data;
-          const estado = data?.estado;
-          const mensaje = Array.isArray(estado)
-            ? String(estado[0] || '')
-            : typeof estado === 'string'
-              ? estado
-              : '';
-          showAlert('No se pudo cerrar', mensaje || 'Revisa si hay una visita con día y hora todavía abierta.');
-        } finally {
-          setAccionLead(false);
-        }
+        },
       },
-    });
+    );
   }, [draft, invalidateAll]);
 
+  const vehiculoMinimal = useMemo(
+    () => ({
+      ...VEHICULO_PATENTE_VACIO,
+      patente: draft?.vehiculo_patente || '',
+      marca: draft?.vehiculo_marca || '',
+      modelo: draft?.vehiculo_modelo || '',
+      anio: draft?.vehiculo_anio ? String(draft.vehiculo_anio) : '',
+      cilindraje: draft?.vehiculo_cilindraje || '',
+      vin: draft?.vehiculo_vin || '',
+      tipoMotor: draft?.tipo_motor || '',
+    }),
+    [draft],
+  );
+
+  // Pantalla de carga o espera de precios web (en estilo minimalista oscuro)
   if (!Number.isFinite(parsedId) || isPending || holdPrecios) {
     return (
-      <View style={styles.screen}>
-        <Stack.Screen options={STACK_OPTIONS} />
-        <Header title="Cotización" dense showBack onBackPress={() => router.back()} backgroundColor={I.canvas} titleColor={I.ink} />
-        <View style={styles.center}>
+      <FuenteMinimalContext.Provider value={interCargada}>
+        <View
+          style={[
+            styles.minimalScreen,
+            {
+              paddingTop: Math.max(insets.top, 12),
+              paddingBottom: Math.max(insets.bottom, 16),
+            },
+          ]}
+        >
+          <Stack.Screen options={STACK_OPTIONS} />
+          <View style={styles.minimalTopBar}>
+            <BotonIconoMinimal onPress={() => router.back()} label="Volver">
+              <ChevronLeft size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
+            </BotonIconoMinimal>
+            <TextoMinimal peso="medio" size={15} color={MINIMAL.tenue}>
+              Cotización
+            </TextoMinimal>
+            <View style={styles.minimalTopSpacer} />
+          </View>
           {holdPrecios ? (
-            <View style={styles.holdProgreso}>
-              <CotizacionIaProgreso
-                fase="precios"
-                progreso={data?.metadata?.busqueda_web_progreso}
-                onCancel={() => { void cancelarBusqueda(); }}
-                cancelando={cancelandoBusqueda}
-              />
+            <View style={styles.holdWrap}>
+              <View style={styles.holdStage} accessibilityLiveRegion="polite">
+                <View style={styles.pulsoHalo}>
+                  <View style={styles.pulsoPunto} />
+                </View>
+                <TextoMinimal size={16} color={MINIMAL.tenue}>
+                  {textoEtapaGeneracion('precios', data?.metadata?.busqueda_web_progreso ?? null)}
+                </TextoMinimal>
+              </View>
+              <View style={styles.holdFooter}>
+                <Pressable
+                  onPress={() => void cancelarBusqueda()}
+                  disabled={cancelandoBusqueda}
+                  style={styles.btnSecMinimal}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancelar"
+                >
+                  <TextoMinimal peso="semi" size={17} color={MINIMAL.tinta}>
+                    {cancelandoBusqueda ? 'Cancelando…' : 'Cancelar'}
+                  </TextoMinimal>
+                </Pressable>
+              </View>
             </View>
           ) : (
-            <ActivityIndicator color={I.primary} />
+            <View style={styles.center}>
+              <ActivityIndicator color={MINIMAL.tinta} />
+            </View>
           )}
         </View>
-      </View>
+      </FuenteMinimalContext.Provider>
     );
   }
 
   if (isError || !draft) {
     return (
-      <View style={styles.screen}>
-        <Stack.Screen options={STACK_OPTIONS} />
-        <Header title="Cotización" dense showBack onBackPress={() => router.back()} backgroundColor={I.canvas} titleColor={I.ink} />
-        <View style={styles.center}>
-          <InstitutionalText role="body">No encontramos esta cotización.</InstitutionalText>
+      <FuenteMinimalContext.Provider value={interCargada}>
+        <View
+          style={[
+            styles.minimalScreen,
+            {
+              paddingTop: Math.max(insets.top, 12),
+              paddingBottom: Math.max(insets.bottom, 16),
+            },
+          ]}
+        >
+          <Stack.Screen options={STACK_OPTIONS} />
+          <View style={styles.minimalTopBar}>
+            <BotonIconoMinimal onPress={() => router.back()} label="Volver">
+              <ChevronLeft size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
+            </BotonIconoMinimal>
+            <TextoMinimal peso="medio" size={15} color={MINIMAL.tenue}>
+              Cotización
+            </TextoMinimal>
+            <View style={styles.minimalTopSpacer} />
+          </View>
+          <View style={styles.center}>
+            <TextoMinimal size={16} color={MINIMAL.servicio}>
+              No encontramos esta cotización.
+            </TextoMinimal>
+          </View>
         </View>
+      </FuenteMinimalContext.Provider>
+    );
+  }
+
+  const folioLimpio = (draft.numero_publico || '').trim().replace(/^#/, '');
+  const titulo = folioLimpio
+    ? ( /^\d+$/.test(folioLimpio) ? `Cotización N.º ${folioLimpio}` : folioCotizacionLabel(draft.numero_publico) )
+    : (draft.es_cotizacion_adicional ? 'Trabajo adicional' : `Cotización N.º ${draft.id}`);
+  const pendientesPrecio = pendientesPrecioCotizacion(draft).length;
+  const puedeEnviarFirme = pendientesPrecio === 0;
+  const shareUrl = draft.share_url || draft.url_publica || '';
+
+  const previewModal = (
+    <VistaPreviaCotizacionClienteModal
+      oscuro
+      visible={previewVisible}
+      cotizacionId={draft.id}
+      esActualizacion={cotizacionEsActualizacion(draft)}
+      tipoDocumento={tipoPreview}
+      puedeEnviar={cotizacionPermiteEnviar(draft) || Boolean(draft.emision_pendiente)}
+      enviando={enviando}
+      onClose={() => setPreviewVisible(false)}
+      onEnviar={() => void enviar(tipoEnvioRef.current)}
+    />
+  );
+
+  // Vista minimalista para borrador: reutiliza el resultado/aclaración del cotizador
+  if (draft.estado === 'borrador' && !modoEditorCompleto && verMontos) {
+    return (
+      <View style={styles.minimalScreen}>
+        <Stack.Screen options={STACK_OPTIONS} />
+        <CotizadorPasoMinimal
+          visible
+          tituloBarra={titulo}
+          vehiculo={vehiculoMinimal}
+          clienteModo="manual"
+          onClienteModoChange={NOOP}
+          contactoSeleccionado={null}
+          onSeleccionarContacto={NOOP}
+          onLimpiarContacto={NOOP}
+          clienteNombre={draft.cliente_nombre || ''}
+          onClienteNombreChange={NOOP}
+          clienteTelefono={draft.cliente_telefono || ''}
+          onClienteTelefonoChange={NOOP}
+          modalidad={draft.modalidad === 'domicilio' ? 'domicilio' : 'taller'}
+          onModalidadChange={NOOP}
+          direccion={draft.direccion_servicio || ''}
+          direccionValidada={null}
+          onDireccionChange={NOOP}
+          onDireccionValidadaChange={NOOP}
+          servicioNombre={draft.servicio_nombre || ''}
+          descripcion={draft.descripcion_problema || ''}
+          onPedidoChange={NOOP}
+          faseIa="idle"
+          progresoIa={draft.metadata?.busqueda_web_progreso ?? null}
+          cancelandoBusqueda={cancelandoBusqueda}
+          creandoManual={false}
+          enviando={enviando}
+          ocupado={guardando || enviando || eliminando}
+          errorIa={null}
+          cotizacion={draft}
+          shareUrl={null}
+          puedeEnviar={cotizacionPermiteEnviar(draft) || Boolean(draft.emision_pendiente)}
+          puedeEnviarFirme={puedeEnviarFirme}
+          pendientesPrecio={pendientesPrecio}
+          enviarLabel={cotizacionEsActualizacion(draft) ? 'Enviar actualización' : 'Enviar'}
+          onVolverPatente={() => router.back()}
+          onCerrar={() => router.back()}
+          onGenerarIa={NOOP}
+          onCrearEnBlanco={NOOP}
+          onCancelarBusqueda={() => void cancelarBusqueda()}
+          onCotizacionChange={setDraft}
+          onPedirEnviar={(tipo) => pedirVistaPrevia(tipo)}
+          onCompartirLink={(url, c) => {
+            void compartirCotizacionPorWhatsApp(url, c || draft, { actualizada: true });
+          }}
+          onDescartarBorrador={eliminar}
+          onAbrirEditorCompleto={() => setModoEditorCompleto(true)}
+          onAbrirVistaPrevia={() => void abrirVistaPrevia()}
+        />
+        {previewModal}
       </View>
     );
   }
 
-  const titulo =
-    folioCotizacionLabel(draft.numero_publico)
-    || (draft.es_cotizacion_adicional ? 'Trabajo adicional' : 'Cotización');
-  const pendientesPrecio = pendientesPrecioCotizacion(draft).length;
-  const puedeEnviarFirme = pendientesPrecio === 0;
-  const shareUrl = draft.share_url || draft.url_publica || '';
-  const fabActions: CotizacionFabAction[] = [];
-  if (draft.estado !== 'borrador' && !editando) {
-    if (draft.estado === 'aceptada' && draft.cita_personal_id && !tieneHorarioAgendado) {
-      fabActions.push({
-        key: 'agendar',
-        label: 'Agendar visita',
-        icon: Calendar,
-        onPress: () => router.push(`/cita-agenda-personal/${draft.cita_personal_id}?agendar=1`),
-      });
-    }
-    if (shareUrl) {
-      fabActions.push({
-        key: 'copiar',
-        label: 'Copiar link',
-        icon: Link2,
-        onPress: copiarLink,
-      });
-    }
-    if (draft.id && (draft.numero_publico || draft.estado !== 'borrador' || draft.emision_pendiente)) {
-      fabActions.push({
-        key: 'preview',
-        label: 'Ver como el cliente',
-        icon: Eye,
-        onPress: () => void abrirVistaPrevia(),
-      });
-    }
-    if (draft.conversation) {
-      fabActions.push({
-        key: 'chat',
-        label: 'Ver conversación',
-        icon: MessageCircle,
-        onPress: () => router.push(omnichannelChatHref(draft.conversation as number)),
-      });
-    }
-    if (shareUrl && draft.estado === 'enviada' && !draft.entrega_pendiente_compartir) {
-      fabActions.push({
-        key: 'wa',
-        label: 'Recordar por WhatsApp',
-        icon: Phone,
-        onPress: () => void recordarWhatsApp(),
-      });
-    }
-    const puedeCerrarCaso = !trabajoEntregado && (
-      draft.estado === 'enviada'
-      || (
-        draft.estado === 'aceptada'
-        && (draft.es_cotizacion_adicional || !tieneHorarioAgendado)
-      )
+  // Vista minimalista de detalle y seguimiento para todos los demás estados
+  if (!modoEditorCompleto) {
+    return (
+      <View style={styles.minimalScreen}>
+        <Stack.Screen options={STACK_OPTIONS} />
+        <DetalleCotizacionMinimal
+          cotizacion={draft}
+          titulo={titulo}
+          guardando={guardando}
+          accionLead={accionLead}
+          trabajoEntregado={trabajoEntregado}
+          tieneHorarioAgendado={tieneHorarioAgendado}
+          onVolver={() => router.back()}
+          onReenviar={() => void compartir()}
+          onRecordarWhatsApp={() => void recordarWhatsApp()}
+          onCopiarLink={copiarLink}
+          onVerComoCliente={() => void abrirVistaPrevia()}
+          onVerConversacion={() => {
+            if (draft.conversation) router.push(omnichannelChatHref(draft.conversation));
+          }}
+          onMarcarAceptada={() => void marcarAceptada()}
+          onCorregir={() => void corregirCotizacion()}
+          onCerrarCaso={cerrarCaso}
+          onAgendarCita={() => {
+            setAgendarAbierto(true);
+          }}
+          onVerCita={() => {
+            if (draft.cita_personal_id) {
+              router.push(`/cita-agenda-personal/${draft.cita_personal_id}`);
+            }
+          }}
+          onVerTrabajo={() => {
+            if (draft.cita_ultima_id) {
+              router.push(`/cita-agenda-personal/${draft.cita_ultima_id}`);
+            }
+          }}
+          onCotizacionAdicional={() => {
+            if (draft.cita_personal_id) {
+              router.push(`/agregar-servicio-adicional/${draft.cita_personal_id}`);
+            }
+          }}
+          onAbrirEditorCompleto={() => setModoEditorCompleto(true)}
+        />
+        <AgendarCitaMinimalSheet
+          visible={agendarAbierto}
+          cotizacion={draft}
+          citaId={draft.cita_personal_id ?? draft.cita_origen_id ?? null}
+          onClose={() => setAgendarAbierto(false)}
+          onAgendada={() => {
+            void refetch();
+          }}
+          onAbrirAgendaCompleta={(cid) => router.push(`/cita-agenda-personal/${cid}?agendar=1`)}
+        />
+        {previewModal}
+      </View>
     );
-    if (draft.estado === 'enviada') {
-      fabActions.push({
-        key: 'aceptar',
-        label: 'Marcar aceptada',
-        icon: Check,
-        onPress: () => void marcarAceptada(),
-      });
-    }
-    if (puedeCerrarCaso) {
-      fabActions.push({
-        key: 'cerrar',
-        label: 'Cerrar caso',
-        icon: X,
-        onPress: cerrarCaso,
-      });
-    }
-    if (trabajoEntregado && draft.cita_ultima_id) {
-      fabActions.push({
-        key: 'cita',
-        label: 'Ver el trabajo',
-        icon: Calendar,
-        onPress: () => router.push(`/cita-agenda-personal/${draft.cita_ultima_id}`),
-      });
-    }
-    if (tieneHorarioAgendado && draft.cita_personal_id) {
-      fabActions.push({
-        key: 'cita',
-        label: 'Ver cita',
-        icon: Calendar,
-        onPress: () => router.push(`/cita-agenda-personal/${draft.cita_personal_id}`),
-      });
-    }
   }
-  const fabVariant = 'more' as const;
-  const citaParaAdicional = draft.cita_personal_id || draft.cita_origen_id || null;
+
+  // Editor completo clásico (siempre accesible desde ··· -> Abrir editor completo)
   const showFooter = Boolean(
     (tieneHorarioAgendado && draft.cita_personal_id)
     || draft.estado === 'borrador'
     || draft.estado === 'enviada'
-    || draft.estado === 'aceptada'
+    || draft.estado === 'aceptada',
   );
-  const showEditorFab = fabActions.length > 0;
-  const fabLayout = cotizacionFabLayout({
-    showFooter,
-    footerBottom,
-    showFab: showEditorFab,
-  });
 
   return (
     <View style={styles.screen}>
@@ -672,7 +802,7 @@ export default function CotizacionCanalDetalleScreen() {
         title={titulo}
         dense
         showBack
-        onBackPress={() => router.back()}
+        onBackPress={() => setModoEditorCompleto(false)}
         backgroundColor={I.canvas}
         titleColor={I.ink}
         rightComponent={
@@ -686,10 +816,10 @@ export default function CotizacionCanalDetalleScreen() {
             >
               <Trash2 size={20} color={I.semanticDown} strokeWidth={ICON_STROKE_WIDTH} />
             </TouchableOpacity>
-          ) : editando ? (
+          ) : (
             <TouchableOpacity
               onPress={() => {
-                if (hayCambios) {
+                if (editando && hayCambios) {
                   showConfirm(
                     'Descartar cambios',
                     'Se perderán los cambios que no hayas enviado al cliente.',
@@ -698,21 +828,21 @@ export default function CotizacionCanalDetalleScreen() {
                       onConfirm: () => {
                         if (data) setDraft({ ...data });
                         setEditando(false);
+                        setModoEditorCompleto(false);
                       },
                     },
                   );
                   return;
                 }
-                if (data) setDraft({ ...data });
-                setEditando(false);
+                setModoEditorCompleto(false);
               }}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               accessibilityRole="button"
-              accessibilityLabel="Cancelar edición"
+              accessibilityLabel="Cerrar editor completo"
             >
               <X size={20} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
             </TouchableOpacity>
-          ) : null
+          )
         }
       />
 
@@ -721,202 +851,205 @@ export default function CotizacionCanalDetalleScreen() {
         contentContainerStyle={[
           hostScreenStyles.scrollInner,
           styles.scrollInner,
-          { paddingBottom: fabLayout.paddingBottom },
+          { paddingBottom: 32 },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.columnaEditor}>
-        {trabajoEntregado ? (
-          <InstitutionalTag label="Trabajo terminado" variant="success" size="sm" />
-        ) : null}
-        {tieneHorarioAgendado && draft.fecha_agendada ? (
-          <InstitutionalTag
-            label={etiquetaAgenda(draft.fecha_agendada, draft.hora_agendada)}
-            variant="success"
-            size="sm"
+          {trabajoEntregado ? (
+            <InstitutionalTag label="Trabajo terminado" variant="success" size="sm" />
+          ) : null}
+          {tieneHorarioAgendado && draft.fecha_agendada ? (
+            <InstitutionalTag
+              label={etiquetaAgenda(draft.fecha_agendada, draft.hora_agendada)}
+              variant="success"
+              size="sm"
+            />
+          ) : null}
+          <CotizacionIaEditor
+            ref={editorRef}
+            cotizacion={draft}
+            onChange={setDraft}
+            readonly={!editable || modoVista}
+            hideSendActions
+            compactHeader
+            onEnviarEstimacion={() => pedirVistaPrevia('estimacion')}
           />
-        ) : null}
-        <CotizacionIaEditor
-          ref={editorRef}
-          cotizacion={draft}
-          onChange={setDraft}
-          readonly={!editable || modoVista}
-          hideSendActions
-          compactHeader
-          onEnviarEstimacion={() => pedirVistaPrevia('estimacion')}
-        />
 
-        {draft.estado !== 'borrador' ? (
-          <RegistrarCompraCard cotizacion={draft} />
-        ) : null}
+          {draft.estado !== 'borrador' ? (
+            <RegistrarCompraCard cotizacion={draft} />
+          ) : null}
 
-        {draft.estado === 'aceptada' && !tieneHorarioAgendado && !trabajoEntregado ? (
-          <InstitutionalText role="caption" color="body">
-            Todavía no hay día y hora. Para sumar un ítem, actualiza esta cotización y envíasela de nuevo. El cliente tiene que aceptarla otra vez antes de agendar.
-          </InstitutionalText>
-        ) : null}
-
-        {draft.estado === 'aceptada' && tieneHorarioAgendado ? (
-          <InstitutionalText role="caption" color="body">
-            Esta cotización ya tiene visita. Para sumar trabajo, crea una cotización adicional.
-          </InstitutionalText>
-        ) : null}
-
-        {draft.estado === 'enviada' ? (
-          <InstitutionalText role="caption" color="body">
-            El cliente ya tiene este documento. Si hay que cambiar precios o ítems antes de que acepte, corrígela: vuelve a borrador y confirmas los precios como al crearla.
-          </InstitutionalText>
-        ) : null}
-
-        {draft.estado === 'enviada' && !editando ? (
-          <CotizacionEnviadaSiguientePaso cotizacion={draft} />
-        ) : null}
+          {draft.estado === 'enviada' && !editando ? (
+            <CotizacionEnviadaSiguientePaso cotizacion={draft} />
+          ) : null}
         </View>
       </ScrollView>
 
       {showFooter ? (
-      <View style={[styles.footer, { paddingBottom: footerBottom }]}>
-        {tieneHorarioAgendado && draft.cita_personal_id ? (
-          <View style={styles.footerFila}>
-            <TallerPildora
-              label="Ver cita"
-              tono="coral"
-              forma="hoja"
-              onPress={() => router.push(`/cita-agenda-personal/${draft.cita_personal_id}`)}
-              style={styles.footerCrece}
-            />
-            <TallerPildora
-              label="Cotización adicional"
-              tono="suave"
-              forma="hoja"
-              onPress={() => router.push(`/agregar-servicio-adicional/${draft.cita_personal_id}`)}
-              style={styles.footerCrece}
-            />
-          </View>
-        ) : null}
-
-        {draft.estado === 'borrador' ? (
-          <View style={styles.footerBorrador}>
-            {draft.emision_pendiente || (draft.numero_publico && draft.estado === 'borrador') ? (
-              <InstitutionalText role="caption" color="muted">
-                El cliente sigue viendo la versión anterior hasta que envíes esta actualización.
-              </InstitutionalText>
-            ) : draft.entrega_pendiente_compartir ? (
-              <InstitutionalText role="caption" color="muted">
-                Pendiente de compartir: el documento ya existe. Usa Compartir link para que el cliente lo reciba.
-              </InstitutionalText>
-            ) : draft.visto_en ? (
-              <InstitutionalText role="caption" color="muted">
-                El cliente abrió el enlace.
-              </InstitutionalText>
-            ) : null}
-            <CotizacionBorradorAcciones
-              pendientesPrecio={pendientesPrecio}
-              puedeEnviarFirme={puedeEnviarFirme}
-              enviarFirmeLabel={cotizacionEsActualizacion(draft) ? 'Enviar actualización' : 'Enviar cotización'}
-              confirmDisabled={enviando || guardando}
-              sendDisabled={!cotizacionPermiteEnviar(draft) || enviando || guardando}
-              loading={enviando || guardando}
-              onConfirmarPrecios={() => editorRef.current?.abrirConfirmarPrecios()}
-              onEnviarFirme={() => pedirVistaPrevia('cotizacion')}
-            />
-          </View>
-        ) : null}
-
-        {draft.estado === 'enviada' && !editando ? (
-          <View style={styles.footerFila}>
-            {draft.entrega_pendiente_compartir && (draft.share_url || draft.url_publica) ? (
+        <View style={[styles.footer, { paddingBottom: footerBottom }]}>
+          {tieneHorarioAgendado && draft.cita_personal_id ? (
+            <View style={styles.footerFila}>
               <TallerPildora
-                label="Compartir por WhatsApp"
+                label="Ver cita"
                 tono="coral"
                 forma="hoja"
-                onPress={() => void compartir()}
+                onPress={() => router.push(`/cita-agenda-personal/${draft.cita_personal_id}`)}
                 style={styles.footerCrece}
               />
-            ) : null}
-            <TallerPildora
-              label="Corregir cotización"
-              tono={draft.entrega_pendiente_compartir ? 'suave' : 'coral'}
-              forma="hoja"
-              loading={guardando}
-              disabled={guardando}
-              onPress={() => void corregirCotizacion()}
-              style={styles.footerCrece}
-            />
-          </View>
-        ) : null}
-
-        {trabajoEntregado && draft.cita_ultima_id ? (
-          <View style={styles.footerFila}>
-            <TallerPildora
-              label="Ver el trabajo"
-              tono="suave"
-              forma="hoja"
-              onPress={() => router.push(`/cita-agenda-personal/${draft.cita_ultima_id}`)}
-              style={styles.footerCrece}
-            />
-          </View>
-        ) : null}
-
-        {draft.estado === 'aceptada' && !tieneHorarioAgendado && !trabajoEntregado ? (
-          <View style={styles.footerFila}>
-            {draft.cita_personal_id ? (
               <TallerPildora
-                label="Agendar cita"
-                tono="coral"
+                label="Cotización adicional"
+                tono="suave"
                 forma="hoja"
-                onPress={() => router.push(`/cita-agenda-personal/${draft.cita_personal_id}?agendar=1`)}
+                onPress={() => router.push(`/agregar-servicio-adicional/${draft.cita_personal_id}`)}
                 style={styles.footerCrece}
               />
-            ) : null}
-            <TallerPildora
-              label="Agregar ítem y avisar"
-              tono="suave"
-              forma="hoja"
-              loading={guardando}
-              disabled={guardando}
-              onPress={() => void corregirCotizacion()}
-              style={styles.footerCrece}
-            />
-            <TallerPildora
-              label="El cliente no continuó"
-              tono="suave"
-              forma="hoja"
-              onPress={cerrarCaso}
-              disabled={accionLead}
-              style={styles.footerCrece}
-            />
-          </View>
-        ) : null}
-      </View>
+            </View>
+          ) : null}
+
+          {draft.estado === 'borrador' ? (
+            <View style={styles.footerBorrador}>
+              <CotizacionBorradorAcciones
+                pendientesPrecio={pendientesPrecio}
+                puedeEnviarFirme={puedeEnviarFirme}
+                enviarFirmeLabel={cotizacionEsActualizacion(draft) ? 'Enviar actualización' : 'Enviar cotización'}
+                confirmDisabled={enviando || guardando}
+                sendDisabled={!cotizacionPermiteEnviar(draft) || enviando || guardando}
+                loading={enviando || guardando}
+                onConfirmarPrecios={() => editorRef.current?.abrirConfirmarPrecios()}
+                onEnviarFirme={() => pedirVistaPrevia('cotizacion')}
+              />
+            </View>
+          ) : null}
+
+          {draft.estado === 'enviada' && !editando ? (
+            <View style={styles.footerFila}>
+              {draft.entrega_pendiente_compartir && shareUrl ? (
+                <TallerPildora
+                  label="Compartir por WhatsApp"
+                  tono="coral"
+                  forma="hoja"
+                  onPress={() => void compartir()}
+                  style={styles.footerCrece}
+                />
+              ) : null}
+              <TallerPildora
+                label="Corregir cotización"
+                tono={draft.entrega_pendiente_compartir ? 'suave' : 'coral'}
+                forma="hoja"
+                loading={guardando}
+                disabled={guardando}
+                onPress={() => void corregirCotizacion()}
+                style={styles.footerCrece}
+              />
+            </View>
+          ) : null}
+
+          {trabajoEntregado && draft.cita_ultima_id ? (
+            <View style={styles.footerFila}>
+              <TallerPildora
+                label="Ver el trabajo"
+                tono="suave"
+                forma="hoja"
+                onPress={() => router.push(`/cita-agenda-personal/${draft.cita_ultima_id}`)}
+                style={styles.footerCrece}
+              />
+            </View>
+          ) : null}
+
+          {draft.estado === 'aceptada' && !tieneHorarioAgendado && !trabajoEntregado ? (
+            <View style={styles.footerFila}>
+              {draft.cita_personal_id ? (
+                <TallerPildora
+                  label="Agendar cita"
+                  tono="coral"
+                  forma="hoja"
+                  onPress={() => router.push(`/cita-agenda-personal/${draft.cita_personal_id}?agendar=1`)}
+                  style={styles.footerCrece}
+                />
+              ) : null}
+              <TallerPildora
+                label="Agregar ítem y avisar"
+                tono="suave"
+                forma="hoja"
+                loading={guardando}
+                disabled={guardando}
+                onPress={() => void corregirCotizacion()}
+                style={styles.footerCrece}
+              />
+              <TallerPildora
+                label="El cliente no continuó"
+                tono="suave"
+                forma="hoja"
+                onPress={cerrarCaso}
+                disabled={accionLead}
+                style={styles.footerCrece}
+              />
+            </View>
+          ) : null}
+        </View>
       ) : null}
 
-      {!previewVisible && showEditorFab ? (
-        <CotizacionEditorFab
-          visible
-          variant={fabVariant}
-          actions={fabActions}
-          bottomOffset={fabLayout.bottomOffset}
-        />
-      ) : null}
-
-      <VistaPreviaCotizacionClienteModal
-        visible={previewVisible}
-        cotizacionId={draft.id}
-        esActualizacion={cotizacionEsActualizacion(draft)}
-        tipoDocumento={tipoPreview}
-        puedeEnviar={cotizacionPermiteEnviar(draft) || Boolean(draft.emision_pendiente)}
-        enviando={enviando}
-        onClose={() => setPreviewVisible(false)}
-        onEnviar={() => void enviar(tipoEnvioRef.current)}
-      />
-
+      {previewModal}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  minimalScreen: {
+    flex: 1,
+    minHeight: 0,
+    backgroundColor: MINIMAL.fondo,
+  },
+  minimalTopBar: {
+    height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+  },
+  minimalTopSpacer: {
+    width: 44,
+    height: 44,
+  },
+  holdWrap: {
+    flex: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+    paddingTop: 26,
+  },
+  holdStage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  pulsoHalo: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pulsoPunto: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: MINIMAL.tinta,
+  },
+  holdFooter: {
+    paddingBottom: 8,
+  },
+  btnSecMinimal: {
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#1A1A1D',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   screen: {
     flex: 1,
     minHeight: 0,
@@ -932,13 +1065,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: SPACING.fixed.lg,
     gap: SPACING.fixed.md,
-  },
-  holdHint: {
-    textAlign: 'center',
-  },
-  holdProgreso: {
-    alignSelf: 'stretch',
-    width: '100%',
   },
   scrollInner: {
     paddingTop: SPACING.fixed.md,

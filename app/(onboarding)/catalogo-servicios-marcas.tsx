@@ -1,11 +1,7 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { serviciosAPI } from '@/services/api';
 import { useOnboardingDraft } from '@/context/OnboardingDraftContext';
@@ -13,12 +9,11 @@ import OnboardingHeader from '@/components/OnboardingHeader';
 import {
   OnboardingScreenLayout,
   OnboardingPrimaryButton,
-  OnboardingNotice,
 } from '@/components/onboarding';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { showAlert, showConfirm } from '@/utils/platformAlert';
 import { catalogoStep } from '@/utils/onboardingNavigation';
 import {
@@ -35,8 +30,9 @@ import {
   readRouteParam,
 } from '@/utils/extractApiList';
 import logger from '@/utils/logger';
+import { MINIMAL_TEXTO } from '@/components/minimal/tokens';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 type ServicioCatalogo = {
   id: number;
@@ -375,8 +371,8 @@ export default function CatalogoServiciosMarcasScreen() {
       <OnboardingHeader
             title={esMultimarca ? 'Servicios que ofreces' : 'Servicios por marca'}
             subtitle={esMultimarca
-              ? 'Elige los servicios que ofreces. Luego define un precio base o tarifas por marca en Mis servicios.'
-              : 'Selecciona los servicios que ofrecerás por cada marca. Configura precios desde Mis servicios.'}
+              ? 'Elige tus servicios; los precios van en Mis servicios.'
+              : 'Elige servicios por marca; fija precios en Mis servicios.'}
             currentStep={pasoCatalogo.current}
             totalSteps={pasoCatalogo.total}
             icon="construct"
@@ -387,15 +383,10 @@ export default function CatalogoServiciosMarcasScreen() {
       {esMultimarca ? (
         <View style={styles.multimarcaBadge}>
           <InstitutionalIcon name="globe-outline" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.multimarcaBadgeText}>Multimarca — visible para todas las marcas; precios configurables por marca</Text>
+          <Text style={styles.multimarcaBadgeText}>Multimarca: visible para todas las marcas</Text>
         </View>
       ) : null}
 
-      <OnboardingNotice>
-        {esMultimarca
-          ? 'Marca los servicios que ofreces. En Mis servicios podrás fijar un precio base o precios distintos por marca de vehículo.'
-          : 'Toca cada servicio para marcarlo. Usa el botón por marca para seleccionar o deseleccionar todos. Los precios los configuras al publicar cada servicio.'}
-      </OnboardingNotice>
 
       {loadError ? (
         <View style={styles.errorBox}>
@@ -434,7 +425,7 @@ export default function CatalogoServiciosMarcasScreen() {
                     <InstitutionalIcon
                       name={serviciosGenericos.every((s) => seleccionadosGenericos.has(s.id)) ? 'checkbox' : 'square-outline'}
                       size={16}
-                      color={serviciosGenericos.every((s) => seleccionadosGenericos.has(s.id)) ? I.onPrimary : I.body}
+                      color={serviciosGenericos.every((s) => seleccionadosGenericos.has(s.id)) ? '#0A0A0B' : I.body}
                       strokeWidth={ICON_STROKE_WIDTH}
                     />
                     <Text style={[
@@ -512,7 +503,7 @@ export default function CatalogoServiciosMarcasScreen() {
                         <InstitutionalIcon
                           name={todosSeleccionados ? 'checkbox' : algunoSeleccionado ? 'remove-circle-outline' : 'square-outline'}
                           size={16}
-                          color={todosSeleccionados ? I.onPrimary : algunoSeleccionado ? I.primary : I.muted}
+                          color={todosSeleccionados ? '#0A0A0B' : algunoSeleccionado ? I.primary : I.muted}
                          strokeWidth={ICON_STROKE_WIDTH} />
                         <Text
                           style={[
@@ -579,7 +570,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0, 82, 255, 0.2)',
   },
   multimarcaBadgeText: {
-    fontSize: 13,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: '600',
     color: I.primary,
   },
@@ -594,7 +585,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(5, 177, 105, 0.25)',
   },
-  resumenText: { fontSize: 14, color: I.semanticUp, fontWeight: '600' },
+  resumenText: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.semanticUp, fontWeight: '600' },
   grupoHeader: { marginBottom: 10 },
   grupoTituloRow: {
     flexDirection: 'row',
@@ -602,8 +593,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
-  grupoTitulo: { fontSize: 17, fontWeight: '700', color: I.ink },
-  grupoCount: { fontSize: 13, color: I.muted, fontWeight: '600' },
+  grupoTitulo: { fontSize: MINIMAL_TEXTO.seccion.fontSize, fontWeight: '700', color: I.ink },
+  grupoCount: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.muted, fontWeight: '600' },
   toggleTodoBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -620,9 +611,9 @@ const styles = StyleSheet.create({
     backgroundColor: I.primary,
     borderColor: I.primary,
   },
-  toggleTodoBtnText: { fontSize: 13, color: I.muted, fontWeight: '500' },
-  toggleTodoBtnTextActive: { color: I.onPrimary },
-  sinServicios: { fontSize: 14, color: I.mutedSoft, fontStyle: 'italic' },
+  toggleTodoBtnText: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.muted, fontWeight: '500' },
+  toggleTodoBtnTextActive: { color: '#0A0A0B' },
+  sinServicios: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.mutedSoft, fontStyle: 'italic' },
   servicioRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -641,12 +632,12 @@ const styles = StyleSheet.create({
   },
   checkIcon: { marginRight: 12 },
   servicioInfo: { flex: 1 },
-  servicioNombre: { fontSize: 15, fontWeight: '500', color: I.body },
+  servicioNombre: { fontSize: MINIMAL_TEXTO.cuerpo.fontSize, fontWeight: '500', color: I.body },
   servicioNombreSelected: { color: I.primary, fontWeight: '600' },
-  servicioMeta: { fontSize: 12, color: I.mutedSoft, marginTop: 2 },
+  servicioMeta: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.mutedSoft, marginTop: 2 },
   emptyBox: { padding: 24, alignItems: 'center' },
-  emptyTitle: { fontSize: 16, fontWeight: '600', color: I.ink },
-  emptySub: { fontSize: 14, color: I.mutedSoft, marginTop: 6, textAlign: 'center' },
+  emptyTitle: { fontSize: MINIMAL_TEXTO.seccion.fontSize, fontWeight: '600', color: I.ink },
+  emptySub: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.mutedSoft, marginTop: 6, textAlign: 'left' },
   errorBox: {
     backgroundColor: 'rgba(207, 32, 47, 0.08)',
     borderWidth: 1,
@@ -655,5 +646,5 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 14,
   },
-  errorText: { fontSize: 14, color: I.semanticDown, textAlign: 'center' },
+  errorText: { fontSize: MINIMAL_TEXTO.secundario.fontSize, color: I.semanticDown, textAlign: 'left' },
 });

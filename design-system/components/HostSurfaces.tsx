@@ -18,13 +18,15 @@ const lh = (fontSize: number, mult: number) => Math.round(fontSize * mult);
 export function HostSectionKicker({
   label,
   style,
+  normal = false,
 }: {
   label: string;
   style?: StyleProp<ViewStyle>;
+  normal?: boolean;
 }) {
   return (
     <View style={[styles.kickerWrap, style]}>
-      <Text style={styles.kicker}>{label}</Text>
+      <Text style={[styles.kicker, normal && { textTransform: 'none', letterSpacing: 0, fontSize: 16, lineHeight: 22, fontFamily: 'Inter_600SemiBold', fontWeight: 'normal', color: '#F5F5F7' }]}>{label}</Text>
     </View>
   );
 }

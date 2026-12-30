@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type ColorValue } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
 import { Image } from 'expo-image';
 import { router, usePathname, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,7 @@ import { useChats } from '@/context/ChatsContext';
 import websocketService, { type NuevaSolicitudEvent } from '@/app/services/websocketService';
 import { BotonAgente } from '@/components/agente-taller/BotonAgente';
 import { useTallerShell } from '@/components/navigation/TallerShellContext';
+import { MINIMAL } from '@/components/minimal/tokens';
 
 const I = COLORS.institutional;
 const FF = TYPOGRAPHY.fontFamily;
@@ -49,6 +50,9 @@ type Props = {
 export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: Props) {
   const insets = useSafeAreaInsets();
   const ruta = usePathname();
+  /** Bloque 1 minimalista: solo la lista de cotizaciones usa el cromado oscuro. */
+  const oscuro = ruta === '/cotizaciones' || ruta === '/' || ruta === '/index' || ruta === '/perfil' || ruta === '/historial-cotizaciones';
+  const tintaNav = oscuro ? MINIMAL.tinta : I.ink;
   const { estadoProveedor, usuario, puede } = useAuth();
   /** En móvil, Hoy trae su propio saludo con Mensajes y Notificaciones. */
   const hoyConEncabezado = (ruta === '/' || ruta === '/index')
@@ -93,7 +97,7 @@ export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: P
           <Wrench size={16} color={hostIconPlateColor} strokeWidth={2.25} />
         )}
       </View>
-      <InstitutionalText role="h5" numberOfLines={1} style={styles.marcaNombre}>
+      <InstitutionalText role="h5" numberOfLines={1} style={[styles.marcaNombre, oscuro && { color: MINIMAL.tinta }]}>
         {nombre || 'Taller'}
       </InstitutionalText>
     </Pressable>
@@ -109,28 +113,28 @@ export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: P
         }}
         conteo={avisos}
       >
-        <Bell size={20} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
+        <Bell size={20} color={tintaNav} strokeWidth={ICON_STROKE_WIDTH} />
       </IconoNav>
       <IconoNav
         label="Mensajes"
         onPress={() => router.push('/(tabs)/chats')}
         conteo={totalMensajesNoLeidos}
       >
-        <MessageCircle size={20} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
+        <MessageCircle size={20} color={tintaNav} strokeWidth={ICON_STROKE_WIDTH} />
       </IconoNav>
       <IconoNav label="Servicios" onPress={() => router.push('/(tabs)/ordenes')}>
-        <ClipboardList size={20} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
+        <ClipboardList size={20} color={tintaNav} strokeWidth={ICON_STROKE_WIDTH} />
       </IconoNav>
       <IconoNav label="Menú" onPress={() => router.push('/(tabs)/perfil')}>
-        <Menu size={20} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
+        <Menu size={20} color={tintaNav} strokeWidth={ICON_STROKE_WIDTH} />
       </IconoNav>
     </View>
   );
 
   if (variante === 'marca') {
-    if (hoyConEncabezado) return null;
+    if (hoyConEncabezado || ruta === '/perfil') return null;
     return (
-      <View style={[styles.marcaBar, { paddingTop: Math.max(insets.top, SPACING.fixed.xs) }]}>
+      <View style={[styles.marcaBar, oscuro && styles.marcaBarOscura, { paddingTop: Math.max(insets.top, SPACING.fixed.xs) }]}>
         {marca}
         {utilidades}
       </View>
@@ -138,7 +142,7 @@ export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: P
   }
 
   return (
-    <View style={[styles.lateral, { paddingTop: Math.max(insets.top, SPACING.fixed.md) }]}>
+    <View style={[styles.lateral, oscuro && styles.lateralOscuro, { paddingTop: Math.max(insets.top, SPACING.fixed.md) }]}>
       {marca}
       <ScrollView style={styles.lateralScroll} contentContainerStyle={styles.lateralLista}>
         <View accessibilityRole="tablist" style={styles.lateralLista}>
@@ -151,17 +155,17 @@ export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: P
               <Pressable
                 key={seccion.etiqueta}
                 onPress={() => router.navigate(seccion.href as Href)}
-                style={[styles.navItem, activa && styles.navItemOn]}
+                style={[styles.navItem, activa && styles.navItemOn, oscuro && activa && styles.navItemOnOscuro]}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: activa }}
               >
-                <Icono size={18} color={activa ? I.primary : I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-                <InstitutionalText role={activa ? 'bodyBold' : 'body'} color={activa ? 'primary' : 'ink'} style={styles.navTexto}>
+                <Icono size={18} color={oscuro ? (activa ? MINIMAL.tinta : MINIMAL.tenue) : (activa ? I.primary : I.ink)} strokeWidth={ICON_STROKE_WIDTH} />
+                <InstitutionalText role={activa ? 'bodyBold' : 'body'} color={activa ? 'primary' : 'ink'} style={[styles.navTexto, oscuro && { color: activa ? MINIMAL.tinta : MINIMAL.tenue }]}>
                   {seccion.etiqueta}
                 </InstitutionalText>
                 {conteo > 0 ? (
-                  <View style={styles.navBadge}>
-                    <InstitutionalText role="captionBold" color="onPrimary">
+                  <View style={[styles.navBadge, oscuro && styles.contadorOscuro]}>
+                    <InstitutionalText role="captionBold" color="onPrimary" style={oscuro ? { color: MINIMAL.tinta } : undefined}>
                       {conteo > 9 ? '9+' : String(conteo)}
                     </InstitutionalText>
                   </View>
@@ -184,28 +188,31 @@ export function TallerChrome({ nombre, porAgendar, porRevisar = 0, variante }: P
             accessibilityRole="button"
             accessibilityLabel={etiqueta}
           >
-            <Icono size={18} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-            <InstitutionalText role="body" style={styles.navTexto}>{etiqueta}</InstitutionalText>
-            {conteo > 0 ? <InstitutionalText role="captionBold" color="primary">{String(conteo)}</InstitutionalText> : null}
+            <Icono size={18} color={oscuro ? MINIMAL.tenue : I.ink} strokeWidth={ICON_STROKE_WIDTH} />
+            <InstitutionalText role="body" style={[styles.navTexto, oscuro && { color: MINIMAL.tenue }]}>{etiqueta}</InstitutionalText>
+            {conteo > 0 ? <InstitutionalText role="captionBold" color="primary" style={oscuro ? { color: MINIMAL.tenue } : undefined}>{String(conteo)}</InstitutionalText> : null}
           </Pressable>
         ))}
       </ScrollView>
-      <BotonAgente etiqueta="Agente del taller" ancho />
+      <BotonAgente etiqueta="Agente del taller" ancho minimal={oscuro} />
       <Pressable
         onPress={abrirNuevaCotizacion}
-        style={styles.cta}
+        style={[styles.cta, oscuro && styles.ctaOscuro]}
         accessibilityRole="button"
         accessibilityLabel="Nueva cotización"
         {...webKeyboardProps(false, abrirNuevaCotizacion)}
       >
-        <Plus size={16} color={I.onDark} strokeWidth={ICON_STROKE_WIDTH} />
-        <InstitutionalText role="bodyBold" color={I.onDark}>Nueva cotización</InstitutionalText>
+        <Plus size={16} color={oscuro ? MINIMAL.sobreBlanco : I.onDark} strokeWidth={ICON_STROKE_WIDTH} />
+        <InstitutionalText role="bodyBold" color={I.onDark} style={oscuro ? { color: MINIMAL.sobreBlanco } : undefined}>Nueva cotización</InstitutionalText>
       </Pressable>
     </View>
   );
 }
 
 export function NuevaCotizacionFlotante({ bottom }: { bottom: number }) {
+  const rutaEdge = usePathname(); const oscuro = rutaEdge === '/cotizaciones' || rutaEdge === '/' || rutaEdge === '/index' || rutaEdge === '/perfil' || rutaEdge === '/historial-cotizaciones';
+  const { width } = useWindowDimensions();
+  const estrecho = oscuro && width < 360;
   const { abrirNuevaCotizacion, fijarReservaLista } = useTallerShell();
   useEffect(() => () => fijarReservaLista(0), [fijarReservaLista]);
   return (
@@ -217,15 +224,15 @@ export function NuevaCotizacionFlotante({ bottom }: { bottom: number }) {
       <View style={styles.flotanteFila} pointerEvents="box-none">
         <Pressable
           onPress={abrirNuevaCotizacion}
-          style={styles.flotante}
+          style={[styles.flotante, oscuro && styles.flotanteOscuro, estrecho && { paddingHorizontal: 10 }]}
           accessibilityRole="button"
           accessibilityLabel="Nueva cotización"
           {...webKeyboardProps(false, abrirNuevaCotizacion)}
         >
-          <Plus size={16} color={I.onDark} strokeWidth={2.25} />
-          <InstitutionalText role="bodyBold" color={I.onDark}>Nueva cotización</InstitutionalText>
+          <Plus size={16} color={oscuro ? MINIMAL.sobreBlanco : I.onDark} strokeWidth={2.25} />
+          <InstitutionalText role="bodyBold" color={I.onDark} style={oscuro ? { color: MINIMAL.sobreBlanco } : undefined}>Nueva cotización</InstitutionalText>
         </Pressable>
-        <BotonAgente />
+        <BotonAgente minimal={oscuro} compacto={estrecho} />
       </View>
     </View>
   );
@@ -240,12 +247,13 @@ export function AgendaTabIcon({
   focused: boolean;
   conteo: number;
 }) {
+  const oscuro = usePathname() === '/cotizaciones';
   return (
     <View>
       <CalendarDays size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
       {conteo > 0 ? (
-        <View style={styles.tabBadge}>
-          <InstitutionalText role="captionBold" color="onPrimary" style={styles.tabBadgeText}>
+        <View style={[styles.tabBadge, oscuro && styles.contadorOscuro]}>
+          <InstitutionalText role="captionBold" color="onPrimary" style={[styles.tabBadgeText, oscuro && { color: MINIMAL.tinta }]}>
             {conteo > 9 ? '9+' : String(conteo)}
           </InstitutionalText>
         </View>
@@ -265,10 +273,11 @@ function IconoNav({
   onPress: () => void;
   conteo?: number;
 }) {
+  const oscuro = usePathname() === '/cotizaciones';
   return (
     <Pressable onPress={onPress} style={styles.icono} accessibilityRole="button" accessibilityLabel={label}>
       {children}
-      {conteo > 0 ? <View style={styles.punto} /> : null}
+      {conteo > 0 ? <View style={[styles.punto, oscuro && { backgroundColor: MINIMAL.tintaSuave }]} /> : null}
     </Pressable>
   );
 }
@@ -298,6 +307,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.fixed.md,
     paddingBottom: SPACING.fixed.xs,
     backgroundColor: I.canvas,
+  },
+  marcaBarOscura: {
+    backgroundColor: MINIMAL.fondo,
+  },
+  lateralOscuro: {
+    backgroundColor: MINIMAL.fondo,
+    borderRightColor: MINIMAL.borde,
+  },
+  contadorOscuro: {
+    backgroundColor: MINIMAL.accionSecundaria,
+  },
+  navItemOnOscuro: {
+    backgroundColor: MINIMAL.elevado,
+  },
+  ctaOscuro: {
+    backgroundColor: MINIMAL.blanco,
+    borderRadius: 22,
+  },
+  flotanteOscuro: {
+    backgroundColor: MINIMAL.blanco,
+    minHeight: 56,
+    borderRadius: 28,
+    paddingHorizontal: 22,
   },
   marca: {
     flexDirection: 'row',

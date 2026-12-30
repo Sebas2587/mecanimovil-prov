@@ -28,6 +28,7 @@ import {
   HostSectionKicker,
 } from '@/app/design-system/components';
 import type { MecanicoKpis } from '@/services/equipoTallerService';
+import { MINIMAL_ESPACIO, MINIMAL_MEDIDA } from '@/components/minimal/tokens';
 
 const I = COLORS.institutional;
 const FF = TYPOGRAPHY.fontFamily;
@@ -176,7 +177,7 @@ export function RendimientoEquipoTab() {
 
         {equipo.length > 0 ? (
           <View style={styles.detail}>
-            <HostSectionKicker label="Pendientes del equipo" />
+            <HostSectionKicker normal label="Pendientes del equipo" />
             <HostPaperSection>
               {equipo.map((m, idx) => (
                 <HostMetricRow
@@ -196,7 +197,7 @@ export function RendimientoEquipoTab() {
           </View>
         ) : (
           <View style={styles.detail}>
-            <HostSectionKicker label="Asistente IA" />
+            <HostSectionKicker normal label="Asistente IA" />
             <UsoGeminiRendimientoCard
               uso={selected.uso_ia_gemini}
               titular={
@@ -214,7 +215,7 @@ export function RendimientoEquipoTab() {
               </Text>
             ) : (
               <>
-                <HostSectionKicker label="Control" />
+                <HostSectionKicker normal label="Control" />
                 <HostPaperSection>
                   <HostMetricRow
                     label="Abiertas"
@@ -240,7 +241,7 @@ export function RendimientoEquipoTab() {
                   <HostMetricRow label="Modelos" value={tops(selected.modelos_top)} last />
                 </HostPaperSection>
 
-                <HostSectionKicker label="Rendimiento" />
+                <HostSectionKicker normal label="Rendimiento" />
                 <HostPaperSection>
                   <View style={styles.scoreHero}>
                     <ScoreCircle score={selected.score_rendimiento_global} label="Score" />
@@ -263,14 +264,14 @@ export function RendimientoEquipoTab() {
                   />
                 </HostPaperSection>
 
-                <HostSectionKicker label="Órdenes completadas" />
+                <HostSectionKicker normal label="Órdenes completadas" />
                 <FacturacionComparisonChart
                   mecanicoId={selected.mecanico_id}
                   dias={diasVentana}
                   metrica="ordenes"
                 />
 
-                <HostSectionKicker label="Actividad" />
+                <HostSectionKicker normal label="Actividad" />
                 <HostPaperSection>
                   <HostMetricRow
                     label="Con checklist"
@@ -298,7 +299,7 @@ export function RendimientoEquipoTab() {
                   />
                 </HostPaperSection>
 
-                <HostSectionKicker label="KPIs" />
+                <HostSectionKicker normal label="KPIs" />
                 <HostPaperSection>
                   {kpiRows.map((row, idx) => (
                     <HostProgressRow
@@ -310,7 +311,7 @@ export function RendimientoEquipoTab() {
                   ))}
                 </HostPaperSection>
 
-                <HostSectionKicker label="Vs periodo anterior" />
+                <HostSectionKicker normal label="Vs periodo anterior" />
                 <HostPaperSection>
                   <ComparativoMensual comparativo={selected.comparativo} />
                 </HostPaperSection>
@@ -346,7 +347,11 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background.default },
   flex: { flex: 1 },
   scroll: {
-    paddingBottom: SPACING.fixed.xl,
+    width: '100%' as const,
+    maxWidth: MINIMAL_MEDIDA.anchoContenido,
+    alignSelf: 'center' as const,
+    paddingTop: MINIMAL_ESPACIO.lg,
+    paddingBottom: MINIMAL_ESPACIO.entreSecciones,
   },
   center: {
     flex: 1,
@@ -358,7 +363,7 @@ const styles = StyleSheet.create({
   periodRow: {
     flexDirection: 'row',
     gap: SPACING.fixed.xs,
-    paddingHorizontal: SPACING.container.horizontal,
+    paddingHorizontal: MINIMAL_ESPACIO.margen,
     paddingTop: SPACING.fixed.sm,
     paddingBottom: SPACING.fixed.xs,
   },
@@ -383,7 +388,7 @@ const styles = StyleSheet.create({
     color: COLORS.selection.text,
   },
   detail: {
-    paddingHorizontal: SPACING.container.horizontal,
+    paddingHorizontal: MINIMAL_ESPACIO.margen,
     paddingBottom: SPACING.fixed.md,
   },
   legend: {
@@ -446,7 +451,7 @@ const styles = StyleSheet.create({
     fontFamily: FF.sansMedium,
     fontSize: TYPOGRAPHY.fontSize.sm,
     lineHeight: lh(TYPOGRAPHY.fontSize.sm, TS.body.lineHeight),
-    paddingHorizontal: SPACING.container.horizontal,
+    paddingHorizontal: MINIMAL_ESPACIO.margen,
     marginTop: SPACING.fixed.sm,
   },
 });

@@ -1,21 +1,23 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
-  Text,
+  TextInput,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
-  Alert,
   ActivityIndicator,
-  TextInput,
   Image,
   Modal,
   Platform,
+  useWindowDimensions,
+  Pressable,
+  type AlertButton,
 } from 'react-native';
-import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import { StatusBar } from 'expo-status-bar';
+import { ChevronLeft, ChevronRight, Lock, MapPin, Upload } from 'lucide-react-native';
 import {
   perfilAPI,
   documentosAPI,
@@ -23,71 +25,51 @@ import {
   type TipoDocumento
 } from '@/services/api';
 import ServerConfig from '@/services/serverConfig';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import Header from '@/components/Header';
-import {COLORS, SPACING, TYPOGRAPHY, BORDERS, withOpacity} from '@/app/design-system/tokens';
-import { InstitutionalScreenTabs } from '@/app/design-system/components/InstitutionalScreenTabs';
-import { InstitutionalButton } from '@/app/design-system/components/InstitutionalButton';
-import {
-  Card,
-  HostPaperSection,
-  HostSectionKicker,
-  hostScreenStyles,
-  HOST_GUTTER,
-} from '@/app/design-system/components';
-import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import PhoneInput, { validateFullPhone } from '@/components/ui/PhoneInput';
-import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import {
   usePerfilDocumentosQuery,
   perfilTiposDocumentoInfo,
   type DocumentoLocalRow,
 } from '@/hooks/usePerfilDocumentosQuery';
 import logger from '@/utils/logger';
-
-const I = COLORS.institutional;
-
-type DocumentStatusTone = 'success' | 'warning' | 'meta' | 'info';
-
-/** Tag indicativo de estado (no es botón). */
-function DocumentStatusTag({
-  tone,
-  label,
-  icon,
-}: {
-  tone: DocumentStatusTone;
-  label: string;
-  icon?: string;
-}) {
-  const palette =
-    tone === 'success'
-      ? { bg: withOpacity(I.semanticUp, 0.1), text: I.semanticUp, icon: I.semanticUp }
-      : tone === 'warning'
-        ? { bg: withOpacity(I.accentYellow, 0.14), text: COLORS.warning.darker, icon: I.accentYellow }
-        : tone === 'info'
-          ? { bg: COLORS.selection.background, text: COLORS.selection.text, icon: I.primary }
-          : { bg: I.surfaceSoft, text: I.muted, icon: I.muted };
-
-  return (
-    <View
-      style={[styles.statusTag, { backgroundColor: palette.bg }]}
-      accessibilityRole="text"
-      accessibilityLabel={`Estado: ${label}`}
-    >
-      {icon ? (
-        <InstitutionalIcon name={icon as any} size={11} color={palette.icon} strokeWidth={ICON_STROKE_WIDTH} />
-      ) : null}
-      <Text style={[styles.statusTagText, { color: palette.text }]}>{label}</Text>
-    </View>
-  );
-}
+import { FuenteMinimalContext, TextoMinimal } from '@/components/minimal/base';
+import { useFuenteMinimal } from '@/components/minimal/fuente';
+import { MINIMAL, MINIMAL_ESTADO, MINIMAL_FUENTE } from '@/components/minimal/tokens';
+import { candidatasFotoPerfil, esFotoAbsoluta, inicialesPerfil, resolverFotoPerfil } from '@/utils/fotoPerfilMinimal';
 
 interface DocumentoLocal extends DocumentoLocalRow {}
 
-interface ModalDocumento {
-  visible: boolean;
-  documento: DocumentoLocal | null;
-  esNuevo: boolean;
+type Aviso = { titulo: string; mensaje: string; botones: AlertButton[] };
+
+const sinContorno = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
+
+function conCache(url: string, version: number): string {
+  if (/^(data:|blob:|file:|content:)/i.test(url)) return url;
+  return url + (url.includes('?') ? '&' : '?') + 'v=' + version;
+}
+
+function Etiqueta({ children }: { children: string }) {
+  return <TextoMinimal peso="medio" size={14} color={MINIMAL.secundario} style={styles.etiqueta}>{children}</TextoMinimal>;
+}
+
+function Lectura({ etiqueta, valor, bloqueado = false, ubicacion = false }: { etiqueta: string; valor: string; bloqueado?: boolean; ubicacion?: boolean }) {
+  return (
+    <View style={styles.campo}>
+      <View style={styles.etiquetaFila}>
+        <TextoMinimal peso="medio" size={14} color={MINIMAL.secundario}>{etiqueta}</TextoMinimal>
+        {bloqueado ? (
+          <View style={styles.bloqueo} accessibilityLabel="No editable">
+            <Lock size={13} color={MINIMAL.tenue} strokeWidth={1.7} />
+            <TextoMinimal size={12} color={MINIMAL.tenue}>No editable</TextoMinimal>
+          </View>
+        ) : null}
+      </View>
+      <View style={styles.lectura}>
+        {ubicacion ? <MapPin size={16} color={MINIMAL.tenue} strokeWidth={1.7} /> : null}
+        <TextoMinimal size={15} color={MINIMAL.secundario} style={styles.crece}>{valor}</TextoMinimal>
+      </View>
+    </View>
+  );
 }
 
 export default function ConfiguracionPerfilScreen() {
@@ -95,6 +77,7 @@ export default function ConfiguracionPerfilScreen() {
   const {
     estadoProveedor,
     usuario,
+    isLoading: cargandoSesion,
     refrescarEstadoProveedor,
     obtenerNombreProveedor,
     obtenerDatosCompletosProveedor
@@ -104,30 +87,12 @@ export default function ConfiguracionPerfilScreen() {
     documentos,
     tiposDocumento,
     loading: loadingDocumentos,
+    error: errorDocumentos,
     refresh: refreshDocumentos,
   } = usePerfilDocumentosQuery(cuentaAprobada);
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
-
-  const bgPaper = I.canvas;
-  const textPrimary = I.ink;
-  const textSecondary = I.body;
-  const textTertiary = I.muted;
-  const borderLight = I.hairline;
-  const borderMain = I.hairline;
-  const primary500 = I.primary;
-  const success500 = I.semanticUp;
-  const error500 = I.semanticDown;
-  const warning500 = I.accentYellow;
-  const info500 = I.primary;
-  const primaryLight = I.surfaceSoft;
-  const successLight = I.surfaceSoft;
-  const errorLight = I.surfaceSoft;
-  const warningLight = I.surfaceSoft;
-  const infoLight = I.surfaceSoft;
-  const neutralGray100 = I.surfaceSoft;
-  const neutralGray50 = I.surfaceSoft;
 
   const handleBack = () => {
     const canGoBack = (router as any)?.canGoBack?.();
@@ -150,14 +115,45 @@ export default function ConfiguracionPerfilScreen() {
     direccion: '',
   });
 
+  // Foto recién subida en esta pantalla.
   const [fotoPerfilUri, setFotoPerfilUri] = useState<string | null>(null);
+  const [fotosFallidas, setFotosFallidas] = useState<string[]>([]);
+  const [mediaBase, setMediaBase] = useState<string | null>(() => ServerConfig.getInstance().getMediaURLSync());
+  const [versionFoto] = useState(() => Date.now());
+  const [avisos, setAvisos] = useState<Aviso[]>([]);
+  const inter = useFuenteMinimal();
+  const { width: ancho } = useWindowDimensions();
 
-  // Estados para modales
-  const [modalDocumento, setModalDocumento] = useState<ModalDocumento>({
-    visible: false,
-    documento: null,
-    esNuevo: false,
-  });
+  const avisar = useCallback((titulo: string, mensaje?: string, botones?: AlertButton[]) => {
+    setAvisos(prev => [...prev, {
+      titulo,
+      mensaje: mensaje || '',
+      botones: botones && botones.length ? botones : [{ text: 'Entendido' }],
+    }]);
+  }, []);
+
+  // Misma foto y prioridad que la pantalla de perfil.
+  const fotoTaller = estadoProveedor?.datos_proveedor?.foto_perfil;
+  const candidatasFoto = useMemo(
+    () => candidatasFotoPerfil({ esMecanico: false, fotoTaller, fotoUsuario: usuario?.foto_perfil }),
+    [fotoTaller, usuario?.foto_perfil],
+  );
+  const necesitaMediaBase = candidatasFoto.some(f => !esFotoAbsoluta(f));
+  useEffect(() => {
+    if (!necesitaMediaBase) return;
+    let vigente = true;
+    ServerConfig.getInstance().getMediaBaseURL()
+      .then(base => { if (vigente) setMediaBase(base); })
+      .catch(() => { /* Sin URL resoluble se muestran las iniciales. */ });
+    return () => { vigente = false; };
+  }, [necesitaMediaBase]);
+  const fotosResueltas = useMemo(() => {
+    if (necesitaMediaBase && !mediaBase) return [];
+    return candidatasFoto
+      .map(f => resolverFotoPerfil(f, mediaBase))
+      .filter((f): f is string => Boolean(f))
+      .map(f => conCache(f, versionFoto));
+  }, [candidatasFoto, mediaBase, necesitaMediaBase, versionFoto]);
 
   const [tabActiva, setTabActiva] = useState<'datos' | 'documentos'>('datos');
 
@@ -175,21 +171,13 @@ export default function ConfiguracionPerfilScreen() {
       direccion: datosCompletos.direccion,
     });
 
-    if (usuario?.foto_perfil) {
-      const raw = usuario.foto_perfil;
-      let base = raw;
-      if (typeof raw === 'string' && raw.startsWith('/')) {
-        const mediaBase = await ServerConfig.getInstance().getMediaBaseURL();
-        base = `${mediaBase}${raw}`;
-      }
-      const sep = base.includes('?') ? '&' : '?';
-      setFotoPerfilUri(`${base}${sep}v=${Date.now()}`);
-    }
-  }, [obtenerDatosCompletosProveedor, usuario?.foto_perfil]);
+  }, [obtenerDatosCompletosProveedor]);
 
   useEffect(() => {
+    // Al abrir un enlace directo, esperar a que se cargue la sesión.
+    if (!cuentaAprobada && cargandoSesion) return;
     if (!cuentaAprobada) {
-      Alert.alert(
+      avisar(
         'Acceso Restringido',
         'Solo los proveedores con cuenta aprobada pueden gestionar su perfil.',
         [{ text: 'Entendido', onPress: () => router.back() }]
@@ -197,7 +185,7 @@ export default function ConfiguracionPerfilScreen() {
       return;
     }
     void sincronizarDatosPersonales();
-  }, [cuentaAprobada, sincronizarDatosPersonales]);
+  }, [cuentaAprobada, sincronizarDatosPersonales, cargandoSesion]);
 
   const loading = loadingDocumentos && documentos.length === 0;
 
@@ -248,14 +236,19 @@ export default function ConfiguracionPerfilScreen() {
         (resp as any)?.user?.foto_perfil ||
         (resp as any)?.usuario?.foto_perfil;
       if (typeof nuevaUrl === 'string' && nuevaUrl) {
-        const sep = nuevaUrl.includes('?') ? '&' : '?';
-        setFotoPerfilUri(`${nuevaUrl}${sep}v=${Date.now()}`);
+        try {
+          const base = esFotoAbsoluta(nuevaUrl) ? null : await ServerConfig.getInstance().getMediaBaseURL();
+          const resuelta = resolverFotoPerfil(nuevaUrl, base);
+          if (resuelta) setFotoPerfilUri(conCache(resuelta, Date.now()));
+        } catch {
+          // Se conserva la imagen local recién subida.
+        }
       }
 
       // Actualizar el estado del proveedor para reflejar la nueva foto
       await refrescarEstadoProveedor();
 
-      Alert.alert('Éxito', 'Foto de perfil actualizada exitosamente');
+      avisar('Éxito', 'Foto de perfil actualizada exitosamente');
     } catch (error: any) {
       // Log detallado solo en desarrollo
       if (__DEV__) {
@@ -272,7 +265,7 @@ export default function ConfiguracionPerfilScreen() {
         ? error.message
         : 'Error desconocido al subir la foto. Por favor, intenta nuevamente.';
 
-      Alert.alert(
+      avisar(
         'Error al subir foto',
         errorMessage,
         [{ text: 'Entendido', style: 'default' }]
@@ -295,7 +288,7 @@ export default function ConfiguracionPerfilScreen() {
       if (documentoExistente && documentoExistente.id) {
         // Si es obligatorio, requiere verificación
         if (tiposDocumentoInfo[tipoDocumento.key as keyof typeof tiposDocumentoInfo]?.esObligatorio) {
-          Alert.alert(
+          avisar(
             'Documento Obligatorio',
             'Este documento requiere verificación del administrador. ¿Desea reemplazarlo?',
             [
@@ -305,7 +298,7 @@ export default function ConfiguracionPerfilScreen() {
                 onPress: async () => {
                   if (documentoExistente.id) {
                     await perfilAPI.actualizarDocumento(documentoExistente.id, archivo);
-                    Alert.alert('Éxito', 'Documento actualizado. Está en proceso de verificación.');
+                    avisar('Éxito', 'Documento actualizado. Está en proceso de verificación.');
                     await refreshDocumentos();
                   }
                 }
@@ -316,14 +309,14 @@ export default function ConfiguracionPerfilScreen() {
           // Si es opcional, actualizar directamente
           if (documentoExistente.id) {
             await perfilAPI.actualizarDocumento(documentoExistente.id, archivo);
-            Alert.alert('Éxito', 'Documento actualizado correctamente.');
+            avisar('Éxito', 'Documento actualizado correctamente.');
             await refreshDocumentos();
           }
         }
       } else {
         // Subir nuevo documento (CORREGIDO: orden de parámetros)
         await documentosAPI.subirDocumento(archivo, tipoDocumento.key);
-        Alert.alert('Éxito', 'Documento subido correctamente.');
+        avisar('Éxito', 'Documento subido correctamente.');
         await refreshDocumentos();
       }
 
@@ -333,7 +326,7 @@ export default function ConfiguracionPerfilScreen() {
         message: error instanceof Error ? error.message : 'Error desconocido',
         tipo: tipoDocumento.key,
       });
-      Alert.alert('Error', `No se pudo subir el documento ${tipoDocumento.label}. Por favor, inténtalo de nuevo.`);
+      avisar('Error', `No se pudo subir el documento ${tipoDocumento.label}. Por favor, inténtalo de nuevo.`);
     } finally {
       setSaving(false);
     }
@@ -353,7 +346,7 @@ export default function ConfiguracionPerfilScreen() {
         // Preparar archivo correctamente para React Native
         const asset = result.assets[0];
         if (!asset || !asset.uri) {
-          Alert.alert('Error', 'La imagen seleccionada no es válida');
+          avisar('Error', 'La imagen seleccionada no es válida');
           return;
         }
 
@@ -369,7 +362,7 @@ export default function ConfiguracionPerfilScreen() {
       }
     } catch (error) {
       logger.error('Error al abrir galería:', error);
-      Alert.alert('Error', 'No se pudo abrir la galería de fotos.');
+      avisar('Error', 'No se pudo abrir la galería de fotos.');
     }
   };
 
@@ -380,7 +373,7 @@ export default function ConfiguracionPerfilScreen() {
       const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permissionResult.granted) {
-        Alert.alert('Permisos Necesarios', 'Necesitas permitir el acceso a la galería para subir fotos.');
+        avisar('Permisos Necesarios', 'Necesitas permitir el acceso a la galería para subir fotos.');
         return;
       }
 
@@ -397,30 +390,14 @@ export default function ConfiguracionPerfilScreen() {
       }
     } catch (error) {
       logger.error('Error al abrir galería:', error);
-      Alert.alert('Error', 'No se pudo abrir la galería de fotos.');
+      avisar('Error', 'No se pudo abrir la galería de fotos.');
     }
-  };
-
-  const abrirModalDocumento = (documento: DocumentoLocal | null, esNuevo: boolean) => {
-    setModalDocumento({
-      visible: true,
-      documento,
-      esNuevo,
-    });
-  };
-
-  const cerrarModalDocumento = () => {
-    setModalDocumento({
-      visible: false,
-      documento: null,
-      esNuevo: false,
-    });
   };
 
   const guardarDatosPersonales = async () => {
     const phoneErr = validateFullPhone(datosPersonales.telefono);
     if (phoneErr) {
-      Alert.alert('Teléfono', phoneErr);
+      avisar('Teléfono', phoneErr);
       return;
     }
 
@@ -443,7 +420,7 @@ export default function ConfiguracionPerfilScreen() {
 
       await perfilAPI.actualizarDatosProveedor(datos);
 
-      Alert.alert('Éxito', 'Datos personales actualizados correctamente.');
+      avisar('Éxito', 'Datos personales actualizados correctamente.');
       setHasChanges(false);
 
       // Refrescar estado del proveedor
@@ -451,7 +428,7 @@ export default function ConfiguracionPerfilScreen() {
 
     } catch (error: any) {
       logger.error('Error actualizando datos:', error);
-      Alert.alert(
+      avisar(
         'Error',
         error.response?.data?.error || 'No se pudieron actualizar los datos.'
       );
@@ -540,1217 +517,495 @@ export default function ConfiguracionPerfilScreen() {
     return faltantes;
   };
 
-  const renderDocumentoItem = (documento: DocumentoLocal) => (
-    <View key={documento.id} style={styles.documentCard}>
-      <View style={styles.documentCardHeader}>
-        <View style={styles.documentInfo}>
-          <InstitutionalIcon name={documento.icono as any} size={24} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-          <View style={styles.documentTextContainer}>
-            <Text style={styles.documentName}>{documento.nombre_amigable || documento.tipo_documento}</Text>
-            <Text style={styles.documentDescription}>{documento.descripcion || ''}</Text>
-          </View>
-        </View>
-        <View style={styles.documentCardStatus}>
-          <DocumentStatusTag
-            tone={documento.verificado ? 'success' : 'warning'}
-            label={obtenerTextoEstado(documento.verificado)}
-            icon={documento.verificado ? 'check-circle' : 'schedule'}
-          />
-        </View>
-      </View>
+  const nombreVisible = obtenerNombreProveedor() || datosPersonales.nombre || 'Proveedor';
 
-      <View style={styles.documentCardActions}>
-        <Text style={styles.documentDate}>
-          Subido: {formatearFecha(documento.fecha_subida || '')}
-        </Text>
-        <InstitutionalButton
-          label="Actualizar"
-          variant="outline"
-          size="compact"
-          onPress={() =>
-            abrirGaleriaParaDocumento({
-              key: documento.tipo_documento,
-              label: documento.nombre_amigable || documento.tipo_documento,
-            } as TipoDocumento)
-          }
-          leading={
-            <InstitutionalIcon name="edit" size={16} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-          }
-        />
-      </View>
-    </View>
+  const entrada = (
+    campo: 'nombre' | 'descripcion' | 'politicas_cotizacion' | 'direccion',
+    etiqueta: string,
+    placeholder: string,
+    multilinea = false,
+  ) => (
+    <TextInput
+      style={[styles.input, multilinea ? styles.multiline : null, inter ? { fontFamily: MINIMAL_FUENTE.regular } : null, sinContorno as any]}
+      value={datosPersonales[campo]}
+      onChangeText={(value) => {
+        setDatosPersonales(prev => ({ ...prev, [campo]: value }));
+        setHasChanges(true);
+      }}
+      placeholder={placeholder}
+      placeholderTextColor={MINIMAL.tenue}
+      selectionColor={MINIMAL.tinta}
+      keyboardAppearance="dark"
+      accessibilityLabel={etiqueta}
+      testID={'gestionar-' + campo}
+      multiline={multilinea}
+      numberOfLines={multilinea ? 4 : undefined}
+    />
   );
 
-  const renderTipoDocumentoFaltante = (tipoDocumento: string) => {
-    const info = tiposDocumentoInfo[tipoDocumento as keyof typeof tiposDocumentoInfo];
+  const botonDocumento = (tipo: string, nombre: string, actualizar: boolean) => (
+    <Pressable
+      onPress={() => abrirGaleriaParaDocumento({ key: tipo, label: nombre } as TipoDocumento)}
+      disabled={saving || uploadingPhoto}
+      accessibilityRole="button"
+      accessibilityLabel={(actualizar ? 'Actualizar ' : 'Subir ') + nombre}
+      testID={'gestionar-documento-' + tipo}
+      style={({ pressed }) => [styles.docBoton, (pressed || saving || uploadingPhoto) && styles.presionado]}
+    >
+      {!actualizar ? <Upload size={15} color={MINIMAL.tinta} strokeWidth={1.7} /> : null}
+      <TextoMinimal peso="medio" size={14}>{actualizar ? 'Actualizar' : 'Subir'}</TextoMinimal>
+    </Pressable>
+  );
 
+  const filaDocumentoSubido = (documento: DocumentoLocal, opcional: boolean) => {
+    const tono = opcional ? null : documento.verificado ? MINIMAL_ESTADO.ok : MINIMAL_ESTADO.parcial;
     return (
-      <View key={tipoDocumento} style={styles.missingDocumentCard}>
-        <InstitutionalIcon name={info.icono as any} size={24} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-        <Text style={styles.missingDocumentTitle}>
-          {info.nombre}
-        </Text>
-        <Text style={styles.missingDocumentSubtitle}>
-          {info.descripcion}
-        </Text>
-        <InstitutionalButton
-          label="Tocar para subir"
-          variant="outline"
-          size="compact"
-          onPress={() =>
-            abrirGaleriaParaDocumento({ key: tipoDocumento, label: info.nombre } as TipoDocumento)
-          }
-          leading={
-            <InstitutionalIcon name="cloud-upload" size={16} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-          }
-          style={styles.uploadButton}
-        />
+      <View key={documento.id ?? documento.tipo_documento} style={styles.docFila}>
+        <View style={styles.docTitulo}>
+          <TextoMinimal peso="medio" size={15} style={styles.docNombre}>{documento.nombre_amigable || documento.tipo_documento}</TextoMinimal>
+          <TextoMinimal size={13} color={tono ? tono.texto : MINIMAL.tenue}>
+            {opcional ? 'Opcional' : documento.verificado ? 'Verificado' : 'Pendiente'}
+          </TextoMinimal>
+        </View>
+        {documento.descripcion ? <TextoMinimal size={13} color={MINIMAL.tenue}>{documento.descripcion}</TextoMinimal> : null}
+        {documento.comentarios_verificacion ? (
+          <TextoMinimal size={13} color={MINIMAL.secundario}>{documento.comentarios_verificacion}</TextoMinimal>
+        ) : null}
+        <View style={styles.docPie}>
+          <TextoMinimal size={13} color={MINIMAL.tenue} style={styles.crece}>
+            {formatearFecha(documento.fecha_subida || '')}
+          </TextoMinimal>
+          {botonDocumento(documento.tipo_documento, documento.nombre_amigable, true)}
+        </View>
       </View>
     );
   };
 
+  const faltantes = getTiposDocumentoFaltantesSegunTipo();
+  const filaDocumentoFaltante = (tipo: string) => {
+    const info = tiposDocumentoInfo[tipo as keyof typeof tiposDocumentoInfo];
+    return (
+      <View key={tipo} style={[styles.docFila, styles.docFilaHorizontal]}>
+        <View style={styles.crece}>
+          <TextoMinimal peso="medio" size={15}>{info.nombre}</TextoMinimal>
+          <TextoMinimal size={13} color={MINIMAL.tenue}>{info.descripcion}</TextoMinimal>
+        </View>
+        {botonDocumento(tipo, info.nombre, false)}
+      </View>
+    );
+  };
+
+  const obligatorios = getDocumentosObligatorios();
+  const opcionales = getDocumentosOpcionales();
+  const faltantesObligatorios = faltantes.filter(tipo => tiposDocumentoInfo[tipo as keyof typeof tiposDocumentoInfo]?.esObligatorio);
+  const faltantesOpcionales = faltantes.filter(tipo => {
+    const info = tiposDocumentoInfo[tipo as keyof typeof tiposDocumentoInfo];
+    return info && !info.esObligatorio;
+  });
+
+  const fotoActual = fotoPerfilUri && !fotosFallidas.includes(fotoPerfilUri)
+    ? fotoPerfilUri
+    : fotosResueltas.find(f => !fotosFallidas.includes(f)) || null;
+
+  const aviso = avisos[0];
+  const cerrarAviso = (boton?: AlertButton) => {
+    setAvisos(prev => prev.slice(1));
+    boton?.onPress?.();
+  };
+  const cancelarAviso = () => {
+    if (!aviso) return;
+    cerrarAviso(aviso.botones.find(b => b.style === 'cancel'));
+  };
+
   const screenShell = (children: React.ReactNode) => (
-    <View style={[styles.screenRoot, { backgroundColor: I.canvas }]}>
-      <SafeAreaView style={[styles.container, { backgroundColor: I.canvas }]} edges={['left', 'right', 'bottom']}>
+    <FuenteMinimalContext.Provider value={inter}>
+      <View style={[styles.pantalla, { paddingTop: insets.top }]} testID="gestionar-perfil-minimal">
+        <StatusBar style="light" />
+        <View style={styles.barra}>
+          <Pressable onPress={handleBack} accessibilityRole="button" accessibilityLabel="Volver" style={({ pressed }) => [styles.volver, pressed && styles.presionado]}>
+            <ChevronLeft size={22} color={MINIMAL.tinta} strokeWidth={1.8} />
+          </Pressable>
+          <TextoMinimal peso="medio" size={17} accessibilityRole="header" style={styles.barraTitulo}>Gestionar perfil</TextoMinimal>
+          <View style={styles.volver} />
+        </View>
         {children}
-      </SafeAreaView>
-    </View>
+        <Modal visible={Boolean(aviso)} transparent animationType="fade" onRequestClose={cancelarAviso}>
+          {aviso ? (
+            <View style={styles.avisoFondo}>
+              <View style={styles.aviso} accessibilityViewIsModal testID="gestionar-aviso">
+                <TextoMinimal peso="semi" size={18}>{aviso.titulo}</TextoMinimal>
+                {aviso.mensaje ? <TextoMinimal size={15} color={MINIMAL.secundario} style={styles.avisoTexto}>{aviso.mensaje}</TextoMinimal> : null}
+                <View style={styles.avisoAcciones}>
+                  {aviso.botones.map((b, i) => {
+                    const principal = b.style !== 'cancel' && i === aviso.botones.length - 1;
+                    return (
+                      <Pressable
+                        key={b.text || i}
+                        accessibilityRole="button"
+                        onPress={() => cerrarAviso(b)}
+                        style={({ pressed }) => [
+                          styles.avisoBoton,
+                          { backgroundColor: principal ? MINIMAL.blanco : MINIMAL.elevado },
+                          pressed && styles.presionado,
+                        ]}
+                      >
+                        <TextoMinimal peso="medio" size={15} color={principal ? MINIMAL.sobreBlanco : MINIMAL.tinta}>
+                          {b.text || 'Entendido'}
+                        </TextoMinimal>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+          ) : null}
+        </Modal>
+      </View>
+    </FuenteMinimalContext.Provider>
   );
 
   if (loading) {
     return screenShell(
-      <>
-        <Header title="Gestionar perfil" showBack onBackPress={handleBack} />
-        <LoadingSpinner />
-      </>
+      <View style={styles.carga} testID="gestionar-cargando">
+        <ActivityIndicator color={MINIMAL.tenue} />
+        <TextoMinimal size={14} color={MINIMAL.tenue}>Cargando…</TextoMinimal>
+      </View>
     );
   }
 
   return screenShell(
     <>
-      <Header title="Gestionar perfil" showBack onBackPress={handleBack} />
       <ScrollView
-        style={hostScreenStyles.scroll}
+        style={styles.scroll}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
-          hostScreenStyles.scrollInner,
-          { paddingBottom: insets.bottom + 100 },
+          styles.contenido,
+          ancho < 360 && { paddingHorizontal: 12 },
+          { paddingBottom: insets.bottom + (hasChanges && tabActiva === 'datos' ? 112 : 32) },
         ]}
       >
-
-        {/* Foto de perfil */}
-        <View style={styles.fotoPerfilContainer}>
-          <TouchableOpacity style={styles.fotoPerfilTouchable} onPress={abrirGaleriaParaFotoPerfil}>
-            {fotoPerfilUri ? (
-              <Image source={{ uri: fotoPerfilUri }} style={[styles.fotoPerfil, { borderColor: borderMain }]} />
-            ) : (
-              <View style={[styles.fotoPerfilPlaceholder, { backgroundColor: neutralGray100, borderColor: borderMain }]}>
-                <InstitutionalIcon name="person" size={50} color={textTertiary}  strokeWidth={ICON_STROKE_WIDTH} />
-              </View>
-            )}
-            <View style={[styles.fotoPerfilOverlay, { backgroundColor: I.primary }]}>
-              {uploadingPhoto ? (
-                <ActivityIndicator size="small" color={I.onPrimary} />
-              ) : (
-                <InstitutionalIcon name="camera-alt" size={20} color={I.onPrimary} strokeWidth={ICON_STROKE_WIDTH} />
-              )}
-            </View>
-          </TouchableOpacity>
-          <Text style={styles.fotoPerfilTexto}>Toca para cambiar foto</Text>
-        </View>
-
-        <View style={styles.tabsOuterInstitutional}>
-          <InstitutionalScreenTabs
-            activeKey={tabActiva}
-            onChange={setTabActiva}
-            tabs={[
-              {
-                key: 'datos',
-                label: 'Datos personales',
-                leading: (
-                  <InstitutionalIcon
-                    name="person"
-                    size={18}
-                    color={tabActiva === 'datos' ? I.onPrimary : I.muted}
-                   strokeWidth={ICON_STROKE_WIDTH} />
-                ),
-              },
-              {
-                key: 'documentos',
-                label: 'Documentos',
-                leading: (
-                  <InstitutionalIcon
-                    name="description"
-                    size={18}
-                    color={tabActiva === 'documentos' ? I.onPrimary : I.muted}
-                   strokeWidth={ICON_STROKE_WIDTH} />
-                ),
-              },
-            ]}
-          />
-        </View>
-
-        {/* Contenido según tab activa */}
-        {tabActiva === 'datos' && (
-          <View style={styles.contentContainer}>
-            <HostSectionKicker label="Datos personales" />
-            <HostPaperSection>
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>Usuario</Text>
-                <View style={styles.formInputReadOnly}>
-                  <InstitutionalIcon
-                    name="person"
-                    size={18}
-                    color={textTertiary}
-                    style={styles.lockIcon}
-                    strokeWidth={ICON_STROKE_WIDTH}
+        <View style={styles.marco}>
+          <View style={styles.fotoContenedor}>
+            <Pressable
+              onPress={abrirGaleriaParaFotoPerfil}
+              disabled={uploadingPhoto}
+              accessibilityRole="button"
+              accessibilityLabel="Cambiar foto de perfil"
+              testID="gestionar-cambiar-foto"
+              style={({ pressed }) => pressed && styles.presionado}
+            >
+              <View style={styles.foto}>
+                {fotoActual ? (
+                  <Image
+                    key={fotoActual}
+                    source={{ uri: fotoActual }}
+                    style={styles.imagen}
+                    resizeMode="cover"
+                    accessibilityLabel={'Foto de ' + nombreVisible}
+                    testID="gestionar-foto"
+                    onError={() => setFotosFallidas(prev => prev.includes(fotoActual) ? prev : [...prev, fotoActual])}
                   />
-                  <Text
-                    style={styles.formInputReadOnlyText}
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
-                  >
-                    {usuario?.username ? `@${usuario.username}` : 'Sin usuario'}
-                  </Text>
-                </View>
-                <Text style={[styles.formHint, { color: textTertiary }]}>
-                  Identificador de acceso (no editable)
-                </Text>
+                ) : (
+                  <TextoMinimal peso="medio" size={28} color={MINIMAL.secundario} testID="gestionar-iniciales">
+                    {inicialesPerfil(nombreVisible)}
+                  </TextoMinimal>
+                )}
+                {uploadingPhoto ? (
+                  <View style={styles.fotoCarga}>
+                    <ActivityIndicator size="small" color={MINIMAL.tinta} />
+                  </View>
+                ) : null}
               </View>
+            </Pressable>
+            <Pressable
+              onPress={abrirGaleriaParaFotoPerfil}
+              disabled={uploadingPhoto}
+              accessibilityRole="button"
+              accessibilityLabel="Cambiar foto"
+              style={({ pressed }) => [styles.fotoTexto, pressed && styles.presionado]}
+            >
+              <TextoMinimal size={14} color={MINIMAL.tenue}>
+                {uploadingPhoto ? 'Subiendo foto…' : 'Cambiar foto'}
+              </TextoMinimal>
+            </Pressable>
+          </View>
 
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>Nombre Completo</Text>
-                <TextInput
-                  style={styles.formInput}
-                  value={datosPersonales.nombre}
-                  onChangeText={(value) => {
-                    setDatosPersonales(prev => ({ ...prev, nombre: value }));
-                    setHasChanges(true);
-                  }}
-                  placeholder="Ingresa tu nombre completo"
-                  placeholderTextColor={textTertiary}
-                />
-              </View>
+          <View style={styles.tabs} accessibilityRole="tablist">
+            {([
+              { key: 'datos', label: 'Datos personales' },
+              { key: 'documentos', label: 'Documentos' },
+            ] as const).map(tab => {
+              const activa = tabActiva === tab.key;
+              return (
+                <Pressable
+                  key={tab.key}
+                  onPress={() => setTabActiva(tab.key)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: activa }}
+                  testID={'gestionar-tab-' + tab.key}
+                  style={({ pressed }) => [styles.tab, activa && styles.tabActiva, pressed && styles.presionado]}
+                >
+                  <TextoMinimal peso={activa ? 'medio' : 'regular'} size={14} color={activa ? MINIMAL.tinta : MINIMAL.tenue}>
+                    {tab.label}
+                  </TextoMinimal>
+                </Pressable>
+              );
+            })}
+          </View>
 
-              <View style={styles.formGroup}>
-                <PhoneInput
-                  label="Teléfono comercial"
-                  value={datosPersonales.telefono}
-                  onChangeText={(value) => {
-                    setDatosPersonales(prev => ({ ...prev, telefono: value }));
-                    setHasChanges(true);
-                  }}
-                />
-              </View>
-
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>Email de acceso</Text>
-                <View style={styles.formInputReadOnly}>
-                  <InstitutionalIcon
-                    name="lock"
-                    size={18}
-                    color={textTertiary}
-                    style={styles.lockIcon}
-                   strokeWidth={ICON_STROKE_WIDTH} />
-                  <Text
-                    style={styles.formInputReadOnlyText}
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
-                  >
-                    {datosPersonales.email || 'Sin email registrado'}
-                  </Text>
-                </View>
-                <Text style={[styles.formHint, { color: textTertiary }]}>
-                  El email no se puede modificar desde la aplicación
-                </Text>
-              </View>
-
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>Descripción</Text>
-                <TextInput
-                  style={[styles.formInput, styles.formInputMultiline]}
-                  value={datosPersonales.descripcion}
-                  onChangeText={(value) => {
-                    setDatosPersonales(prev => ({ ...prev, descripcion: value }));
-                    setHasChanges(true);
-                  }}
-                  placeholder="Describe tu experiencia y servicios"
-                  multiline
-                  numberOfLines={4}
-                  placeholderTextColor={textTertiary}
-                />
-              </View>
-
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>Políticas de cotización</Text>
-                <TextInput
-                  style={[styles.formInput, styles.formInputMultiline]}
-                  value={datosPersonales.politicas_cotizacion}
-                  onChangeText={(value) => {
-                    setDatosPersonales(prev => ({ ...prev, politicas_cotizacion: value }));
-                    setHasChanges(true);
-                  }}
-                  placeholder="Los precios de repuestos pueden variar si cambia disponibilidad o marca."
-                  multiline
-                  numberOfLines={4}
-                  placeholderTextColor={textTertiary}
-                />
-                <Text style={[styles.formHint, { color: textTertiary }]}>
-                  Se copian a cada cotización que envíes. Puedes ajustarlas por cotización antes de mandarla.
-                </Text>
-              </View>
-
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>Vigencia de cotizaciones (días)</Text>
-                <TextInput
-                  style={styles.formInput}
-                  value={String(datosPersonales.dias_validez_cotizacion || 30)}
-                  onChangeText={(value) => {
-                    const digits = value.replace(/\D/g, '');
-                    const n = digits
-                      ? Math.min(90, Math.max(1, parseInt(digits, 10)))
-                      : 30;
-                    setDatosPersonales(prev => ({ ...prev, dias_validez_cotizacion: n }));
-                    setHasChanges(true);
-                  }}
-                  placeholder="30"
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  placeholderTextColor={textTertiary}
-                />
-                <Text style={[styles.formHint, { color: textTertiary }]}>
-                  Default 30 días (máximo 90). Se copia a cada cotización; puedes cambiarla antes de enviarla.
-                </Text>
-              </View>
-
-              {/* Campo de dirección solo para mecánicos a domicilio */}
-              {estadoProveedor?.tipo_proveedor === 'mecanico' && (
-                <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Dirección</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    value={datosPersonales.direccion}
+          {tabActiva === 'datos' && (
+            <View style={styles.secciones}>
+              <View style={styles.seccion}>
+                <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue} style={styles.seccionTitulo}>Datos del perfil</TextoMinimal>
+                <View style={styles.grupo}>
+                  <View style={styles.campo}>
+                    <Etiqueta>Nombre completo</Etiqueta>
+                    {entrada('nombre', 'Nombre completo', 'Ingresa tu nombre completo')}
+                  </View>
+                  <PhoneInput
+                    oscuro
+                    label="Teléfono comercial"
+                    value={datosPersonales.telefono}
                     onChangeText={(value) => {
-                      setDatosPersonales(prev => ({ ...prev, direccion: value }));
+                      setDatosPersonales(prev => ({ ...prev, telefono: value }));
                       setHasChanges(true);
                     }}
-                    placeholder="Dirección de tu base de operaciones"
-                    placeholderTextColor={textTertiary}
                   />
-                  <Text style={[styles.formHint, { color: textTertiary, marginTop: 6 }]}>
-                    Los clientes te buscan por distancia. Guarda el perfil y, además, define el punto en el mapa.
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.linkUbicacionBtn}
-                    onPress={() => router.push('/actualizar-ubicacion')}
-                    activeOpacity={0.8}
-                  >
-                    <InstitutionalIcon name="my-location" size={20} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-                    <Text style={styles.linkUbicacionText}>
-                      Mi ubicación en mapa (dirección o GPS)
-                    </Text>
-                    <InstitutionalIcon name="chevron-right" size={22} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {/* Dirección del taller (lectura + enlace a gestionar) */}
-              {estadoProveedor?.tipo_proveedor === 'taller' && (
-                <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Dirección del taller</Text>
-                  <View style={[styles.formInputReadOnly, styles.formInputReadOnlyMultiline]}>
-                    <InstitutionalIcon
-                      name="place"
-                      size={18}
-                      color={textTertiary}
-                      style={styles.lockIcon}
-                      strokeWidth={ICON_STROKE_WIDTH}
-                    />
-                    <Text style={styles.formInputReadOnlyText} numberOfLines={4}>
-                      {(
-                        (estadoProveedor?.datos_proveedor as
-                          | {
-                              direccion_fisica?: { direccion_completa?: string };
-                              direccion?: string;
-                            }
-                          | undefined)?.direccion_fisica?.direccion_completa ||
-                        (estadoProveedor?.datos_proveedor as { direccion?: string } | undefined)
-                          ?.direccion ||
-                        'Sin dirección registrada'
-                      )}
-                    </Text>
+                  <View style={styles.campo}>
+                    <Etiqueta>Descripción</Etiqueta>
+                    {entrada('descripcion', 'Descripción', 'Describe tu experiencia y servicios', true)}
                   </View>
-                  <Text style={[styles.formHint, { color: textTertiary }]}>
-                    Para editarla, usá Operar → Gestionar taller (o Zonas de servicio).
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.linkUbicacionBtn}
-                    onPress={() => router.push('/gestionar-taller' as never)}
-                    activeOpacity={0.8}
-                  >
-                    <InstitutionalIcon name="store" size={20} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-                    <Text style={styles.linkUbicacionText}>Gestionar taller</Text>
-                    <InstitutionalIcon name="chevron-right" size={22} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-                  </TouchableOpacity>
-                </View>
-              )}
-            </HostPaperSection>
-          </View>
-        )}
 
-        {tabActiva === 'documentos' && (
-          <View style={styles.documentsTabRoot}>
-            <HostSectionKicker label="Documentos de verificación" />
-
-            {/* Estadísticas de documentos */}
-            <Card elevated padding="host" style={styles.documentsStats}>
-              <View style={styles.statItem}>
-                <Text style={styles.statNumber}>{getDocumentosObligatorios().length}</Text>
-                <Text style={styles.statLabel}>Obligatorios</Text>
-                <InstitutionalIcon name="security" size={16} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-              </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statItem}>
-                <Text style={styles.statNumber}>{getDocumentosOpcionales().length}</Text>
-                <Text style={styles.statLabel}>Opcionales</Text>
-                <InstitutionalIcon name="star" size={16} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-              </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statItem}>
-                <Text style={styles.statNumber}>{getTiposDocumentoFaltantesSegunTipo().length}</Text>
-                <Text style={styles.statLabel}>Disponibles</Text>
-                <InstitutionalIcon name="add-circle" size={16} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-              </View>
-            </Card>
-
-            {/* Documentos Obligatorios - Sección rediseñada */}
-            <View style={styles.documentsSection}>
-              <View style={styles.sectionHeader}>
-                <HostSectionKicker label="Documentos obligatorios" style={styles.sectionHeaderTitle} />
-                <View style={styles.sectionHeaderRight}>
-                  <View style={styles.sectionBadge}>
-                    <Text style={styles.sectionBadgeText}>Requeridos</Text>
-                  </View>
-                </View>
-              </View>
-
-              <Text style={styles.sectionDescription}>
-                Estos documentos son necesarios para la verificación de tu cuenta y poder aparecer en la plataforma.
-              </Text>
-
-              {getDocumentosObligatorios().length > 0 ? (
-                <View style={styles.documentsGrid}>
-                  {getDocumentosObligatorios().map(documento => (
-                    <View key={documento.id} style={styles.documentCard}>
-                      <View style={styles.documentCardHeader}>
-                        <View style={styles.documentIconContainer}>
-                          <InstitutionalIcon name={documento.icono as any} size={22} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-                        </View>
-                        <View style={styles.documentCardStatus}>
-                          <DocumentStatusTag
-                            tone={documento.verificado ? 'success' : 'warning'}
-                            label={documento.verificado ? 'Verificado' : 'Pendiente'}
-                            icon={documento.verificado ? 'check-circle' : 'schedule'}
-                          />
-                        </View>
-                      </View>
-
-                      <View style={styles.documentCardContent}>
-                        <Text style={styles.documentName}>{documento.nombre_amigable}</Text>
-                        <Text style={styles.documentDescription}>{documento.descripcion}</Text>
-
-                        <View style={styles.documentMeta}>
-                          <InstitutionalIcon name="event" size={14} color={textTertiary} strokeWidth={ICON_STROKE_WIDTH} />
-                          <Text style={styles.documentDate}>
-                            {formatearFecha(documento.fecha_subida || '')}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <View style={styles.documentCardActions}>
-                        <InstitutionalButton
-                          label="Actualizar"
-                          variant="outline"
-                          size="compact"
-                          onPress={() =>
-                            abrirGaleriaParaDocumento({
-                              key: documento.tipo_documento,
-                              label: documento.nombre_amigable,
-                            } as TipoDocumento)
-                          }
-                          leading={
-                            <InstitutionalIcon
-                              name="camera-alt"
-                              size={16}
-                              color={I.ink}
-                              strokeWidth={ICON_STROKE_WIDTH}
-                            />
-                          }
-                        />
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              ) : (
-                <View style={styles.emptyStateContainer}>
-                  <InstitutionalIcon name="warning" size={48} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
-                  <Text style={styles.emptyStateTitle}>Sin documentos obligatorios</Text>
-                  <Text style={styles.emptyStateDescription}>
-                    Aún no has subido los documentos obligatorios para tu verificación.
-                  </Text>
-                  <TouchableOpacity style={styles.emptyStateAction}>
-                    <InstitutionalIcon name="upload" size={16} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-                    <Text style={styles.emptyStateActionText}>Subir documentos</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            </View>
-
-            {/* Documentos Opcionales - Sección rediseñada */}
-            <View style={styles.documentsSection}>
-              <View style={styles.sectionHeader}>
-                <HostSectionKicker
-                  label={
-                    estadoProveedor?.tipo_proveedor === 'taller'
-                      ? 'Documentos del establecimiento'
-                      : 'Documentos del vehículo'
-                  }
-                  style={styles.sectionHeaderTitle}
-                />
-                <View style={styles.sectionHeaderRight}>
-                  <View style={styles.sectionBadge}>
-                    <Text style={styles.sectionBadgeText}>Opcionales</Text>
-                  </View>
-                </View>
-              </View>
-
-              <Text style={styles.sectionDescription}>
-                {estadoProveedor?.tipo_proveedor === 'taller'
-                  ? 'Estas fotos ayudan a mostrar tu instalación y generar confianza en los clientes.'
-                  : 'Estas fotos muestran tu vehículo de trabajo y generan confianza en los clientes.'
-                }
-              </Text>
-
-              {getDocumentosOpcionales().length > 0 ? (
-                <View style={styles.documentsGrid}>
-                  {getDocumentosOpcionales().map(documento => (
-                    <View key={documento.id} style={styles.documentCard}>
-                      <View style={styles.documentCardHeader}>
-                        <View style={styles.documentIconContainer}>
-                          <InstitutionalIcon name={documento.icono as any} size={22} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-                        </View>
-                        <View style={styles.documentCardStatus}>
-                          <DocumentStatusTag tone="meta" label="Opcional" />
-                        </View>
-                      </View>
-
-                      <View style={styles.documentCardContent}>
-                        <Text style={styles.documentName}>{documento.nombre_amigable}</Text>
-                        <Text style={styles.documentDescription}>{documento.descripcion}</Text>
-
-                        <View style={styles.documentMeta}>
-                          <InstitutionalIcon name="event" size={14} color={textTertiary} strokeWidth={ICON_STROKE_WIDTH} />
-                          <Text style={styles.documentDate}>
-                            {formatearFecha(documento.fecha_subida || '')}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <View style={styles.documentCardActions}>
-                        <InstitutionalButton
-                          label="Actualizar"
-                          variant="outline"
-                          size="compact"
-                          onPress={() =>
-                            abrirGaleriaParaDocumento({
-                              key: documento.tipo_documento,
-                              label: documento.nombre_amigable,
-                            } as TipoDocumento)
-                          }
-                          leading={
-                            <InstitutionalIcon
-                              name="camera-alt"
-                              size={16}
-                              color={I.ink}
-                              strokeWidth={ICON_STROKE_WIDTH}
-                            />
-                          }
-                        />
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              ) : (
-                <>
-                  {/* Mostrar documentos disponibles para agregar si no hay documentos opcionales subidos */}
-                  {getTiposDocumentoFaltantesSegunTipo().filter(tipo => {
-                    const info = tiposDocumentoInfo[tipo as keyof typeof tiposDocumentoInfo];
-                    return info && !info.esObligatorio;
-                  }).length > 0 ? (
-                    <View style={styles.documentsGrid}>
-                      {getTiposDocumentoFaltantesSegunTipo()
-                        .filter(tipo => {
-                          const info = tiposDocumentoInfo[tipo as keyof typeof tiposDocumentoInfo];
-                          return info && !info.esObligatorio;
-                        })
-                        .map(tipoDocumento => {
-                          const info = tiposDocumentoInfo[tipoDocumento as keyof typeof tiposDocumentoInfo];
-                          return (
-                            <View key={tipoDocumento} style={styles.documentCard}>
-                              <View style={styles.documentCardHeader}>
-                                <View style={styles.documentIconContainer}>
-                                  <InstitutionalIcon name={info.icono as any} size={22} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-                                </View>
-                                <View style={styles.documentCardStatus}>
-                                  <DocumentStatusTag tone="meta" label="Sin subir" />
-                                </View>
-                              </View>
-
-                              <View style={styles.documentCardContent}>
-                                <Text style={styles.documentName}>{info.nombre}</Text>
-                                <Text style={styles.documentDescription}>{info.descripcion}</Text>
-                              </View>
-
-                              <View style={styles.documentCardActions}>
-                                <InstitutionalButton
-                                  label="Tocar para subir"
-                                  variant="outline"
-                                  size="compact"
-                                  onPress={() =>
-                                    abrirGaleriaParaDocumento({
-                                      key: tipoDocumento,
-                                      label: info.nombre,
-                                    } as TipoDocumento)
-                                  }
-                                  leading={
-                                    <InstitutionalIcon
-                                      name="cloud-upload"
-                                      size={16}
-                                      color={I.ink}
-                                      strokeWidth={ICON_STROKE_WIDTH}
-                                    />
-                                  }
-                                  style={styles.uploadButton}
-                                />
-                              </View>
-                            </View>
-                          );
-                        })}
-                    </View>
-                  ) : (
-                    <View style={styles.emptyStateContainer}>
-                      <InstitutionalIcon name="add-photo-alternate" size={48} color={textTertiary} strokeWidth={ICON_STROKE_WIDTH} />
-                      <Text style={styles.emptyStateTitle}>
-                        {estadoProveedor?.tipo_proveedor === 'taller'
-                          ? 'Sin fotos del taller'
-                          : 'Sin fotos del vehículo'
-                        }
-                      </Text>
-                      <Text style={styles.emptyStateDescription}>
-                        Agrega fotos para generar más confianza en los clientes.
-                      </Text>
+                  {estadoProveedor?.tipo_proveedor === 'mecanico' && (
+                    <View style={styles.campo}>
+                      <Etiqueta>Dirección</Etiqueta>
+                      {entrada('direccion', 'Dirección', 'Dirección de tu base de operaciones')}
+                      <TextoMinimal size={13} color={MINIMAL.tenue} style={styles.ayuda}>
+                        Los clientes te buscan por distancia. Guarda la dirección y define también el punto en el mapa.
+                      </TextoMinimal>
+                      <Pressable
+                        style={({ pressed }) => [styles.enlace, pressed && styles.presionado]}
+                        onPress={() => router.push('/actualizar-ubicacion')}
+                        accessibilityRole="button"
+                      >
+                        <MapPin size={18} color={MINIMAL.tenue} strokeWidth={1.7} />
+                        <TextoMinimal size={15} style={styles.crece}>Mi ubicación en mapa (dirección o GPS)</TextoMinimal>
+                        <ChevronRight size={17} color={MINIMAL.tenue} strokeWidth={1.7} />
+                      </Pressable>
                     </View>
                   )}
-                </>
-              )}
-            </View>
 
-            {/* Documentos Disponibles - Solo mostrar documentos obligatorios faltantes */}
-            {getTiposDocumentoFaltantesSegunTipo().filter(tipo => {
-              const info = tiposDocumentoInfo[tipo as keyof typeof tiposDocumentoInfo];
-              return info && info.esObligatorio;
-            }).length > 0 && (
-                <View style={styles.documentsSection}>
-                  <View style={styles.sectionHeader}>
-                    <HostSectionKicker label="Documentos disponibles" style={styles.sectionHeaderTitle} />
-                    <View style={styles.sectionHeaderRight}>
-                      <View style={styles.sectionBadge}>
-                        <Text style={styles.sectionBadgeText}>Disponibles</Text>
-                      </View>
+                  {estadoProveedor?.tipo_proveedor === 'taller' && (
+                    <View>
+                      <Lectura
+                        etiqueta="Dirección del taller"
+                        ubicacion
+                        valor={
+                          (estadoProveedor?.datos_proveedor as
+                            | { direccion_fisica?: { direccion_completa?: string }; direccion?: string }
+                            | undefined)?.direccion_fisica?.direccion_completa ||
+                          (estadoProveedor?.datos_proveedor as { direccion?: string } | undefined)?.direccion ||
+                          'Sin dirección registrada'
+                        }
+                      />
+                      <Pressable
+                        style={({ pressed }) => [styles.enlace, pressed && styles.presionado]}
+                        onPress={() => router.push('/gestionar-taller' as never)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Gestionar taller"
+                      >
+                        <TextoMinimal size={15} style={styles.crece}>Gestionar taller</TextoMinimal>
+                        <ChevronRight size={17} color={MINIMAL.tenue} strokeWidth={1.7} />
+                      </Pressable>
                     </View>
+                  )}
+                </View>
+              </View>
+
+              <View style={styles.seccion}>
+                <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue} style={styles.seccionTitulo}>Cotizaciones</TextoMinimal>
+                <View style={styles.grupo}>
+                  <View style={styles.campo}>
+                    <Etiqueta>Políticas de cotización</Etiqueta>
+                    {entrada('politicas_cotizacion', 'Políticas de cotización', 'Los precios de repuestos pueden variar si cambia disponibilidad o marca.', true)}
+                    <TextoMinimal size={13} color={MINIMAL.tenue} style={styles.ayuda}>
+                      Se incluyen en cada cotización. Puedes ajustarlas antes de enviarla.
+                    </TextoMinimal>
                   </View>
-
-                  <Text style={styles.sectionDescription}>
-                    Puedes subir estos documentos adicionales para completar tu perfil.
-                  </Text>
-
-                  <View style={styles.documentsGrid}>
-                    {getTiposDocumentoFaltantesSegunTipo()
-                      .filter(tipo => {
-                        const info = tiposDocumentoInfo[tipo as keyof typeof tiposDocumentoInfo];
-                        return info && info.esObligatorio;
-                      })
-                      .map(tipoDocumento => {
-                        const info = tiposDocumentoInfo[tipoDocumento as keyof typeof tiposDocumentoInfo];
-                        return (
-                          <View key={tipoDocumento} style={styles.documentCard}>
-                            <View style={styles.documentCardHeader}>
-                              <View style={styles.documentIconContainer}>
-                                <InstitutionalIcon name={info.icono as any} size={22} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
-                              </View>
-                              <View style={styles.documentCardStatus}>
-                                <DocumentStatusTag tone="meta" label="Sin subir" />
-                              </View>
-                            </View>
-
-                            <View style={styles.documentCardContent}>
-                              <Text style={styles.documentName}>{info.nombre}</Text>
-                              <Text style={styles.documentDescription}>{info.descripcion}</Text>
-                            </View>
-
-                            <View style={styles.documentCardActions}>
-                              <InstitutionalButton
-                                label="Tocar para subir"
-                                variant="outline"
-                                size="compact"
-                                onPress={() =>
-                                  abrirGaleriaParaDocumento({
-                                    key: tipoDocumento,
-                                    label: info.nombre,
-                                  } as TipoDocumento)
-                                }
-                                leading={
-                                  <InstitutionalIcon
-                                    name="cloud-upload"
-                                    size={16}
-                                    color={I.ink}
-                                    strokeWidth={ICON_STROKE_WIDTH}
-                                  />
-                                }
-                                style={styles.uploadButton}
-                              />
-                            </View>
-                          </View>
-                        );
-                      })}
+                  <View style={styles.campo}>
+                    <Etiqueta>Vigencia de cotizaciones (días)</Etiqueta>
+                    <TextInput
+                      style={[styles.input, inter ? { fontFamily: MINIMAL_FUENTE.regular } : null, sinContorno as any]}
+                      value={String(datosPersonales.dias_validez_cotizacion || 30)}
+                      onChangeText={(value) => {
+                        const digits = value.replace(/\D/g, '');
+                        const n = digits
+                          ? Math.min(90, Math.max(1, parseInt(digits, 10)))
+                          : 30;
+                        setDatosPersonales(prev => ({ ...prev, dias_validez_cotizacion: n }));
+                        setHasChanges(true);
+                      }}
+                      placeholder="30"
+                      keyboardType="number-pad"
+                      maxLength={2}
+                      placeholderTextColor={MINIMAL.tenue}
+                      selectionColor={MINIMAL.tinta}
+                      keyboardAppearance="dark"
+                      accessibilityLabel="Vigencia de cotizaciones (días)"
+                      testID="gestionar-vigencia"
+                    />
+                    <TextoMinimal size={13} color={MINIMAL.tenue} style={styles.ayuda}>Entre 1 y 90 días.</TextoMinimal>
                   </View>
                 </View>
-              )}
-          </View>
-        )}
+              </View>
+
+              <View style={styles.seccion}>
+                <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue} style={styles.seccionTitulo}>Acceso a la cuenta</TextoMinimal>
+                <View style={styles.grupo}>
+                  <Lectura etiqueta="Usuario" valor={usuario?.username ? '@' + usuario.username : 'Sin usuario'} bloqueado />
+                  <Lectura etiqueta="Email de acceso" valor={datosPersonales.email || 'Sin email registrado'} bloqueado />
+                </View>
+              </View>
+            </View>
+          )}
+
+          {tabActiva === 'documentos' && (
+            <View style={styles.secciones} testID="gestionar-documentos">
+              {errorDocumentos ? (
+                <View style={styles.grupo} testID="gestionar-error-documentos">
+                  <TextoMinimal peso="medio" size={15} color={MINIMAL_ESTADO.rechazada.texto}>No se pudieron cargar los documentos</TextoMinimal>
+                  <Pressable
+                    onPress={() => void refreshDocumentos()}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.docBoton, { alignSelf: 'flex-start' }, pressed && styles.presionado]}
+                  >
+                    <TextoMinimal peso="medio" size={14}>Reintentar</TextoMinimal>
+                  </Pressable>
+                </View>
+              ) : null}
+
+              {saving ? (
+                <View style={styles.subiendo}>
+                  <ActivityIndicator size="small" color={MINIMAL.tenue} />
+                  <TextoMinimal size={14} color={MINIMAL.tenue}>Subiendo documento…</TextoMinimal>
+                </View>
+              ) : null}
+
+              <View style={styles.seccion}>
+                <View style={styles.seccionCabecera}>
+                  <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue} style={[styles.seccionTitulo, styles.crece]}>Documentos obligatorios</TextoMinimal>
+                  <TextoMinimal size={13} color={MINIMAL.tenue} style={styles.seccionTitulo}>
+                    {obligatorios.length} de {obligatorios.length + faltantesObligatorios.length} subidos
+                  </TextoMinimal>
+                </View>
+                <View style={styles.grupoDocs}>
+                  {obligatorios.map(d => filaDocumentoSubido(d, false))}
+                  {faltantesObligatorios.map(filaDocumentoFaltante)}
+                  {obligatorios.length === 0 && faltantesObligatorios.length === 0 ? (
+                    <View style={styles.vacio}>
+                      <TextoMinimal size={14} color={MINIMAL.tenue}>Sin documentos obligatorios</TextoMinimal>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+
+              <View style={styles.seccion}>
+                <View style={styles.seccionCabecera}>
+                  <TextoMinimal peso="medio" size={14} color={MINIMAL.tenue} style={[styles.seccionTitulo, styles.crece]}>
+                    {estadoProveedor?.tipo_proveedor === 'taller' ? 'Documentos del establecimiento' : 'Documentos del vehículo'}
+                  </TextoMinimal>
+                  <TextoMinimal size={13} color={MINIMAL.tenue} style={styles.seccionTitulo}>Opcionales</TextoMinimal>
+                </View>
+                <View style={styles.grupoDocs}>
+                  {opcionales.length > 0
+                    ? opcionales.map(d => filaDocumentoSubido(d, true))
+                    : faltantesOpcionales.length > 0
+                      ? faltantesOpcionales.map(filaDocumentoFaltante)
+                      : (
+                        <View style={styles.vacio}>
+                          <TextoMinimal size={14} color={MINIMAL.tenue}>
+                            {estadoProveedor?.tipo_proveedor === 'taller' ? 'Sin fotos del taller' : 'Sin fotos del vehículo'}
+                          </TextoMinimal>
+                        </View>
+                      )}
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
       </ScrollView>
 
-      {/* Botón guardar datos personales */}
       {hasChanges && tabActiva === 'datos' && (
-        <View style={[styles.saveContainer, { paddingBottom: insets.bottom + SPACING.md, borderTopColor: I.hairline }]}>
-          <TouchableOpacity
-            style={[
-              styles.saveButton,
-              { backgroundColor: I.primary },
-              saving && styles.saveButtonDisabled,
-            ]}
+        <View style={[styles.guardarContenedor, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
+          <Pressable
+            style={({ pressed }) => [styles.guardar, (saving || pressed) && styles.guardando]}
             onPress={guardarDatosPersonales}
             disabled={saving}
-            activeOpacity={0.88}
+            accessibilityRole="button"
+            accessibilityLabel={saving ? 'Guardando…' : 'Guardar cambios'}
+            accessibilityState={{ disabled: saving, busy: saving }}
+            testID="gestionar-guardar"
           >
-            {saving ? (
-              <ActivityIndicator size="small" color={I.onPrimary} />
-            ) : (
-              <InstitutionalIcon name="save" size={20} color={I.onPrimary} strokeWidth={ICON_STROKE_WIDTH} />
-            )}
-            <Text style={[styles.saveButtonText, { color: I.onPrimary }]}>
+            {saving ? <ActivityIndicator size="small" color={MINIMAL.sobreBlanco} /> : null}
+            <TextoMinimal peso="semi" size={16} color={MINIMAL.sobreBlanco}>
               {saving ? 'Guardando…' : 'Guardar cambios'}
-            </Text>
-          </TouchableOpacity>
+            </TextoMinimal>
+          </Pressable>
         </View>
       )}
     </>
   );
 }
 
-// Estilos alineados a tokens institucionales / referencia Coinbase (cards, hairline, pills)
-const createStyles = () => {
-  const Ig = COLORS.institutional;
-  const spacingXs = SPACING?.xs || 4;
-  const spacingSm = SPACING?.sm || 8;
-  const spacingMd = SPACING?.md || 16;
-  const spacingLg = SPACING?.lg || 24;
-  return StyleSheet.create({
-    screenRoot: {
-      flex: 1,
-    },
-    container: {
-      flex: 1,
-    },
-    tabsOuterInstitutional: {
-      marginTop: spacingLg,
-    },
-    contentContainer: {
-      marginTop: spacingSm,
-    },
-    formGroup: {
-      marginBottom: spacingLg,
-    },
-    formLabel: {
-      fontSize: TYPOGRAPHY.fontSize.xs,
-      fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold as '600',
-      letterSpacing: TYPOGRAPHY.letterSpacing.wide,
-      textTransform: 'uppercase',
-      color: Ig.muted,
-      marginBottom: spacingSm,
-    },
-    formInput: {
-      borderWidth: BORDERS.width.thin,
-      borderRadius: BORDERS.radius.md,
-      paddingHorizontal: spacingMd,
-      paddingVertical: 14,
-      fontSize: TYPOGRAPHY.fontSize.md,
-      fontFamily: TYPOGRAPHY.fontFamily.sansRegular,
-      backgroundColor: Ig.surfaceSoft,
-      borderColor: Ig.hairline,
-      color: Ig.ink,
-    },
-    formInputMultiline: {
-      minHeight: 80,
-      textAlignVertical: 'top',
-    },
-    formInputDisabled: {
-      // backgroundColor y color se aplican dinámicamente
-    },
-    formInputReadOnly: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      borderWidth: BORDERS.width.thin,
-      borderRadius: BORDERS.radius.md,
-      paddingHorizontal: spacingMd,
-      paddingVertical: spacingSm + 2,
-      minHeight: 48,
-      backgroundColor: Ig.surfaceSoft,
-      borderColor: Ig.hairline,
-    },
-    formInputReadOnlyMultiline: {
-      alignItems: 'flex-start',
-      paddingVertical: spacingMd,
-      minHeight: 72,
-    },
-    formInputReadOnlyText: {
-      flex: 1,
-      fontSize: TYPOGRAPHY.fontSize.md,
-      fontFamily: TYPOGRAPHY.fontFamily.sansRegular,
-      color: Ig.body,
-    },
-    lockIcon: {
-      marginRight: spacingSm,
-    },
-    formHint: {
-      fontSize: TYPOGRAPHY.fontSize.xs,
-      fontFamily: TYPOGRAPHY.fontFamily.sansRegular,
-      color: Ig.muted,
-      marginTop: spacingXs,
-      lineHeight: TYPOGRAPHY.fontSize.xs * 1.45,
-    },
-    linkUbicacionBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      marginTop: spacingMd,
-      paddingVertical: 12,
-      paddingHorizontal: spacingMd,
-      borderRadius: BORDERS.radius.md,
-      borderWidth: BORDERS.width.thin,
-      borderColor: Ig.hairline,
-      backgroundColor: COLORS.background.paper,
-      minHeight: 44,
-    },
-    linkUbicacionText: {
-      flex: 1,
-      fontSize: TYPOGRAPHY.fontSize.sm,
-      fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold as '600',
-      color: Ig.ink,
-    },
-    saveContainer: {
-      position: 'absolute',
-      bottom: 0,
-      left: 0,
-      right: 0,
-      paddingHorizontal: HOST_GUTTER,
-      paddingTop: spacingMd,
-      backgroundColor: Ig.canvas,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: Ig.hairline,
-    } as any,
-    saveButton: {
-      flexDirection: 'row',
-      borderRadius: BORDERS.radius.md,
-      paddingVertical: 12,
-      paddingHorizontal: spacingLg,
-      minHeight: 44,
-      justifyContent: 'center',
-      alignItems: 'center',
-      gap: spacingSm,
-    },
-    saveButtonDisabled: {
-      opacity: 0.6,
-    },
-    saveButtonText: {
-      fontSize: TYPOGRAPHY.fontSize.md,
-      fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold as '600',
-    },
-    fotoPerfilContainer: {
-      alignItems: 'center',
-      marginVertical: spacingLg,
-    },
-    fotoPerfilTouchable: {
-      position: 'relative',
-      marginBottom: spacingSm,
-    },
-    fotoPerfil: {
-      width: 100,
-      height: 100,
-      borderRadius: 50,
-      borderWidth: 3,
-    },
-    fotoPerfilPlaceholder: {
-      width: 100,
-      height: 100,
-      borderRadius: 50,
-      justifyContent: 'center',
-      alignItems: 'center',
-      borderWidth: 3,
-    },
-    fotoPerfilOverlay: {
-      position: 'absolute',
-      bottom: 0,
-      right: 0,
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      justifyContent: 'center',
-      alignItems: 'center',
-      borderWidth: 2,
-      borderColor: Ig.canvas,
-    },
-    fotoPerfilTexto: {
-      fontSize: TYPOGRAPHY.fontSize.xs,
-      fontFamily: TYPOGRAPHY.fontFamily.sansRegular,
-      color: Ig.muted,
-      textAlign: 'center',
-    },
-    documentsTabRoot: {
-      width: '100%',
-      overflow: 'hidden',
-    },
-    documentsStats: {
-      flexDirection: 'row',
-      justifyContent: 'space-around',
-      alignItems: 'stretch',
-      marginBottom: spacingMd,
-    },
-    statItem: {
-      alignItems: 'center',
-    },
-    statNumber: {
-      fontSize: TYPOGRAPHY.fontSize.xl,
-      fontFamily: TYPOGRAPHY.fontFamily.monoMedium,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold as '600',
-      color: Ig.ink,
-      marginBottom: spacingXs,
-    },
-    statLabel: {
-      fontSize: TYPOGRAPHY.fontSize.xs,
-      fontFamily: TYPOGRAPHY.fontFamily.sansRegular,
-      color: Ig.muted,
-      textAlign: 'center',
-    },
-    statDivider: {
-      width: StyleSheet.hairlineWidth,
-      alignSelf: 'stretch',
-      backgroundColor: Ig.hairline,
-      marginHorizontal: spacingSm + 2,
-    },
-    documentsSection: {
-      marginBottom: spacingLg,
-    },
-    sectionHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: spacingSm + 2,
-      maxWidth: '100%',
-    },
-    sectionHeaderTitle: {
-      flex: 1,
-      marginTop: SPACING.fixed.md,
-      marginBottom: 0,
-      minWidth: 0,
-    },
-    sectionHeaderRight: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginTop: SPACING.fixed.md,
-    },
-    sectionBadge: {
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: BORDERS.radius.pill,
-      backgroundColor: Ig.surfaceStrong,
-    },
-    sectionBadgeText: {
-      fontSize: 13,
-      fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold as '600',
-      letterSpacing: TYPOGRAPHY.letterSpacing.wider,
-      color: Ig.muted,
-    },
-    sectionDescription: {
-      fontSize: TYPOGRAPHY.fontSize.sm,
-      fontFamily: TYPOGRAPHY.fontFamily.sansRegular,
-      color: Ig.muted,
-      lineHeight: TYPOGRAPHY.fontSize.sm * 1.45,
-      marginBottom: spacingMd - 2,
-    },
-    documentsGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'space-between',
-      alignItems: 'stretch',
-      rowGap: spacingMd,
-      maxWidth: '100%',
-    },
-    documentCard: {
-      width: '47.5%',
-      maxWidth: '47.5%',
-      borderRadius: BORDERS.radius.lg,
-      marginBottom: 0,
-      borderWidth: BORDERS.width.thin,
-      borderColor: Ig.hairline,
-      backgroundColor: COLORS.background.paper,
-      overflow: 'hidden',
-    },
-    documentCardHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      padding: spacingSm + 4,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: Ig.hairline,
-    },
-    documentIconContainer: {
-      width: 40,
-      height: 40,
-      borderRadius: BORDERS.radius.md,
-      justifyContent: 'center',
-      alignItems: 'center',
-      backgroundColor: Ig.surfaceSoft,
-      borderWidth: BORDERS.width.thin,
-      borderColor: Ig.hairline,
-    },
-    documentCardStatus: {
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-    statusBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: BORDERS.radius.sm,
-      backgroundColor: Ig.surfaceSoft,
-      borderWidth: BORDERS.width.thin,
-      borderColor: Ig.hairline,
-      gap: 4,
-    },
-    statusBadgeText: {
-      fontSize: 13,
-      fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold as '600',
-    },
-    statusTag: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: BORDERS.radius.sm,
-    },
-    statusTagText: {
-      fontSize: 13,
-      fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold as '600',
-      letterSpacing: 0.4,
-      textTransform: 'uppercase',
-    },
-    documentCardContent: {
-      padding: spacingSm + 4,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: Ig.hairline,
-    },
-    documentName: {
-      fontSize: TYPOGRAPHY.fontSize.sm,
-      fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold as '600',
-      color: Ig.ink,
-      marginBottom: spacingXs,
-    },
-    documentDescription: {
-      fontSize: TYPOGRAPHY.fontSize.xs,
-      fontFamily: TYPOGRAPHY.fontFamily.sansRegular,
-      color: Ig.muted,
-      marginBottom: spacingSm,
-      lineHeight: TYPOGRAPHY.fontSize.xs * 1.45,
-    },
-    documentMeta: {
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-    documentDate: {
-      fontSize: TYPOGRAPHY.fontSize.xs,
-      fontFamily: TYPOGRAPHY.fontFamily.sansRegular,
-      color: Ig.muted,
-      marginLeft: spacingSm,
-    },
-    documentCardActions: {
-      padding: spacingSm + 4,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: Ig.hairline,
-    },
-    verificationNotice: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: spacingSm + 2,
-      paddingHorizontal: spacingSm + 4,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: Ig.hairline,
-      backgroundColor: Ig.surfaceSoft,
-    },
-    verificationNoticeText: {
-      fontSize: TYPOGRAPHY.fontSize.xs,
-      fontFamily: TYPOGRAPHY.fontFamily.sansRegular,
-      color: Ig.body,
-      marginLeft: spacingSm,
-      flex: 1,
-    },
-    emptyStateContainer: {
-      alignItems: 'center',
-      paddingVertical: spacingLg,
-    },
-    emptyStateTitle: {
-      fontSize: TYPOGRAPHY.fontSize.lg,
-      fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold as '600',
-      color: Ig.ink,
-      marginTop: spacingSm + 2,
-    },
-    emptyStateDescription: {
-      fontSize: TYPOGRAPHY.fontSize.sm,
-      fontFamily: TYPOGRAPHY.fontFamily.sansRegular,
-      color: Ig.muted,
-      marginTop: spacingXs,
-      textAlign: 'center',
-      lineHeight: TYPOGRAPHY.fontSize.sm * 1.45,
-    },
-    emptyStateAction: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: BORDERS.radius.pill,
-      paddingVertical: 12,
-      paddingHorizontal: spacingLg,
-      marginTop: spacingLg,
-      borderWidth: BORDERS.width.thin,
-      borderColor: Ig.hairline,
-      backgroundColor: Ig.surfaceStrong,
-      gap: spacingSm,
-      minHeight: 44,
-    },
-    emptyStateActionText: {
-      fontSize: TYPOGRAPHY.fontSize.sm,
-      fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold as '600',
-      color: Ig.primary,
-    },
-    infoCard: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      borderRadius: BORDERS.radius.md,
-      padding: spacingMd,
-      marginTop: spacingSm,
-      borderWidth: BORDERS.width.thin,
-      borderColor: Ig.hairline,
-      backgroundColor: Ig.surfaceSoft,
-    },
-    infoText: {
-      fontSize: TYPOGRAPHY.fontSize.sm,
-      fontFamily: TYPOGRAPHY.fontFamily.sansRegular,
-      color: Ig.body,
-      marginLeft: spacingSm + 4,
-      flex: 1,
-      lineHeight: TYPOGRAPHY.fontSize.sm * 1.45,
-    },
-    uploadPrompt: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: 10,
-      paddingHorizontal: spacingMd,
-      borderRadius: BORDERS.radius.sm,
-      borderWidth: BORDERS.width.thin,
-      borderColor: Ig.hairline,
-      backgroundColor: COLORS.background.paper,
-      gap: spacingSm,
-      minHeight: 40,
-    },
-    uploadPromptText: {
-      fontSize: TYPOGRAPHY.fontSize.sm,
-      fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold as '600',
-      color: Ig.primary,
-    },
-    uploadButton: {
-      alignSelf: 'stretch',
-      width: '100%',
-    },
-    // Nuevos estilos para documentos
-    documentInfo: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      flex: 1,
-    },
-    documentTextContainer: {
-      marginLeft: spacingMd,
-      flex: 1,
-    },
-    missingDocumentCard: {
-      width: '47.5%',
-      maxWidth: '47.5%',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: spacingMd,
-      borderRadius: BORDERS.radius.lg,
-      borderWidth: BORDERS.width.thin,
-      borderColor: Ig.hairline,
-      borderStyle: 'dashed',
-      marginBottom: 0,
-      backgroundColor: COLORS.background.paper,
-      minHeight: 180,
-    },
-    missingDocumentTitle: {
-      fontSize: TYPOGRAPHY.fontSize.sm,
-      fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold as '600',
-      color: Ig.ink,
-      marginTop: spacingSm,
-      textAlign: 'center',
-    },
-    missingDocumentSubtitle: {
-      fontSize: TYPOGRAPHY.fontSize.xs,
-      fontFamily: TYPOGRAPHY.fontFamily.sansRegular,
-      color: Ig.muted,
-      marginTop: spacingXs,
-      textAlign: 'center',
-      marginBottom: spacingSm,
-      lineHeight: TYPOGRAPHY.fontSize.xs * 1.45,
-    },
-    uploadHint: {
-      fontSize: TYPOGRAPHY.fontSize.sm,
-      fontFamily: TYPOGRAPHY.fontFamily.sansSemiBold,
-      fontWeight: TYPOGRAPHY.fontWeight.semibold as '600',
-      color: Ig.primary,
-    },
-  });
-};
-
-const styles = createStyles(); 
+const styles = StyleSheet.create({
+  pantalla: { flex: 1, backgroundColor: MINIMAL.fondo },
+  scroll: { flex: 1, backgroundColor: MINIMAL.fondo },
+  barra: { width: '100%', maxWidth: 640, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 },
+  volver: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  barraTitulo: { flex: 1, textAlign: 'center' },
+  carga: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  contenido: { paddingHorizontal: 20, paddingTop: 16 },
+  marco: { width: '100%', maxWidth: 600, alignSelf: 'center' },
+  fotoContenedor: { alignItems: 'center', marginBottom: 20 },
+  foto: { width: 96, height: 96, borderRadius: 48, backgroundColor: MINIMAL.elevado, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  imagen: { width: 96, height: 96, borderRadius: 48 },
+  fotoCarga: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
+  fotoTexto: { minHeight: 44, minWidth: 44, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  tabs: { flexDirection: 'row', backgroundColor: MINIMAL.tarjeta, borderRadius: 16, padding: 4, gap: 4, marginBottom: 28 },
+  tab: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  tabActiva: { backgroundColor: MINIMAL.accionSecundaria },
+  secciones: { gap: 28 },
+  seccion: { gap: 10 },
+  seccionCabecera: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  seccionTitulo: { paddingHorizontal: 6 },
+  grupo: { backgroundColor: MINIMAL.tarjeta, borderRadius: 22, padding: 16, gap: 20 },
+  campo: { gap: 0 },
+  etiqueta: { marginBottom: 8 },
+  etiquetaFila: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 },
+  bloqueo: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  input: { minHeight: 48, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: MINIMAL.tinta, backgroundColor: MINIMAL.elevado },
+  multiline: { minHeight: 100, textAlignVertical: 'top' },
+  lectura: { minHeight: 48, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#19191C' },
+  ayuda: { marginTop: 8, lineHeight: 18 },
+  enlace: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 2, marginTop: 4, borderRadius: 14, paddingVertical: 8 },
+  crece: { flex: 1, minWidth: 0 },
+  grupoDocs: { backgroundColor: MINIMAL.tarjeta, borderRadius: 22, paddingVertical: 6 },
+  docFila: { paddingHorizontal: 16, paddingVertical: 14, gap: 3 },
+  docFilaHorizontal: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  docTitulo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8, rowGap: 3, marginBottom: 3 },
+  docNombre: { flexShrink: 1 },
+  docPie: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 8 },
+  docBoton: { minHeight: 44, minWidth: 44, paddingHorizontal: 14, borderRadius: 14, backgroundColor: MINIMAL.elevado, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  vacio: { padding: 20, alignItems: 'center' },
+  subiendo: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6 },
+  presionado: { opacity: 0.65 },
+  guardarContenedor: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 20, paddingTop: 12, backgroundColor: MINIMAL.fondo },
+  guardar: { width: '100%', maxWidth: 600, alignSelf: 'center', minHeight: 52, borderRadius: 26, backgroundColor: MINIMAL.blanco, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  guardando: { opacity: 0.7 },
+  avisoFondo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  aviso: { width: '100%', maxWidth: 400, backgroundColor: MINIMAL.tarjeta, borderRadius: 24, padding: 22, gap: 10 },
+  avisoTexto: { lineHeight: 22 },
+  avisoAcciones: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  avisoBoton: { flex: 1, minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+});

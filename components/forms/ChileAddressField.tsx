@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
-  Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
@@ -13,6 +11,9 @@ import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
 import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles as onboardingOscuro } from '@/components/minimal/onboardingOscuro';
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
+import { TextoDireccionOnboarding, EntradaDireccionOnboarding } from '@/components/minimal/textoOnboarding';
 import {
   CHILE_ADDRESS_MIN_QUERY,
   formatChileAddressFromHit,
@@ -50,6 +51,8 @@ type Props = {
   placeholder?: string;
   editable?: boolean;
   textInputProps?: Omit<TextInputProps, 'value' | 'onChangeText' | 'style' | 'placeholder'>;
+  /** Solo el onboarding oscuro lo activa. */
+  oscuro?: boolean;
 };
 
 export default function ChileAddressField({
@@ -64,7 +67,10 @@ export default function ChileAddressField({
   placeholder = 'Ej: Los Leones 1200, Providencia',
   editable = true,
   textInputProps,
+  oscuro = false,
 }: Props) {
+  const estilos = oscuro ? onboardingOscuro : onboardingStyles;
+  const paleta = oscuro ? ONBOARDING_OSCURO : I;
   const [suggestions, setSuggestions] = useState<ChileAddressHitDetailed[]>([]);
   const [status, setStatus] = useState<ChileAddressValidationStatus>('idle');
   /** Invalida respuestas obsoletas sin depender solo de AbortSignal (evita uncaught en web). */
@@ -199,11 +205,11 @@ export default function ChileAddressField({
   })();
 
   return (
-    <View style={styles.wrap}>
-      <Text style={onboardingStyles.label}>{label}</Text>
-      <TextInput
+    <View style={[styles.wrap, oscuro && { marginBottom: 24 }]}>
+      <TextoDireccionOnboarding activo={oscuro} style={estilos.label}>{label}</TextoDireccionOnboarding>
+      <EntradaDireccionOnboarding activo={oscuro}
         style={[
-          onboardingStyles.input,
+          estilos.input,
           styles.inputMinHeight,
           borderStyle ?? undefined,
           ...(Array.isArray(inputStyle) ? inputStyle : inputStyle ? [inputStyle] : []),
@@ -211,7 +217,7 @@ export default function ChileAddressField({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={I.mutedSoft}
+        placeholderTextColor={paleta.mutedSoft}
         editable={editable}
         autoCorrect={false}
         autoCapitalize="words"
@@ -222,28 +228,29 @@ export default function ChileAddressField({
 
       <View style={styles.feedbackRow}>
         {status === 'searching' ? (
-          <ActivityIndicator size="small" color={I.primary} />
+          <ActivityIndicator size="small" color={paleta.primary} />
         ) : status === 'valid' ? (
-          <InstitutionalIcon name="checkmark-circle" size={16} color={I.semanticUp} strokeWidth={ICON_STROKE_WIDTH} />
+          <InstitutionalIcon name="checkmark-circle" size={16} color={paleta.semanticUp} strokeWidth={ICON_STROKE_WIDTH} />
         ) : status === 'invalid' || status === 'too_short' ? (
-          <InstitutionalIcon name="alert-circle-outline" size={16} color={I.semanticDown} strokeWidth={ICON_STROKE_WIDTH} />
+          <InstitutionalIcon name="alert-circle-outline" size={16} color={paleta.semanticDown} strokeWidth={ICON_STROKE_WIDTH} />
         ) : (
-          <InstitutionalIcon name="information-circle-outline" size={16} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
+          <InstitutionalIcon name="information-circle-outline" size={16} color={paleta.muted} strokeWidth={ICON_STROKE_WIDTH} />
         )}
-        <Text
+        <TextoDireccionOnboarding activo={oscuro}
           style={[
             styles.feedbackText,
+            oscuro && { color: paleta.muted },
             status === 'valid' && styles.feedbackOk,
             (status === 'invalid' || status === 'too_short') && styles.feedbackErr,
             status === 'pick_suggestion' && styles.feedbackWarn,
           ]}
         >
           {feedback}
-        </Text>
+        </TextoDireccionOnboarding>
       </View>
 
       {suggestions.length > 0 && status === 'pick_suggestion' ? (
-        <View style={styles.suggestionsBox}>
+        <View style={[styles.suggestionsBox, oscuro && { backgroundColor: paleta.paper, borderColor: paleta.hairline }]}>
           {suggestions.map((hit, idx) => {
             const { mainText, secondaryText } = formatHitForSuggestion(hit);
             return (
@@ -253,14 +260,14 @@ export default function ChileAddressField({
                 onPress={() => onSelectHit(hit)}
                 activeOpacity={0.75}
               >
-                <InstitutionalIcon name="location-outline" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
+                <InstitutionalIcon name="location-outline" size={18} color={paleta.primary} strokeWidth={ICON_STROKE_WIDTH} />
                 <View style={styles.suggestionTexts}>
-                  <Text style={styles.suggestionMain} numberOfLines={2}>
+                  <TextoDireccionOnboarding activo={oscuro} style={[styles.suggestionMain, oscuro && { color: paleta.ink }]} numberOfLines={2}>
                     {mainText}
-                  </Text>
-                  <Text style={styles.suggestionSecondary} numberOfLines={1}>
+                  </TextoDireccionOnboarding>
+                  <TextoDireccionOnboarding activo={oscuro} style={[styles.suggestionSecondary, oscuro && { color: paleta.muted }]} numberOfLines={1}>
                     {secondaryText}
-                  </Text>
+                  </TextoDireccionOnboarding>
                 </View>
               </TouchableOpacity>
             );

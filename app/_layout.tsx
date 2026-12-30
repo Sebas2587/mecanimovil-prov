@@ -171,6 +171,7 @@ export default function RootLayout() {
                   <Stack.Screen name="configuracion-perfil" options={{ headerShown: false }} />
                   <Stack.Screen name="gestionar-taller" options={{ headerShown: false }} />
                   <Stack.Screen name="gestion-equipo" options={{ headerShown: false }} />
+        <Stack.Screen name="aceptar-invitacion" options={{ headerShown: false }} />
                   <Stack.Screen name="pipeline-seguimiento" options={{ headerShown: false }} />
                   <Stack.Screen name="cliente-comercial/[clienteKey]" options={{ headerShown: false }} />
                   <Stack.Screen name="historial-patente" options={{ headerShown: false }} />

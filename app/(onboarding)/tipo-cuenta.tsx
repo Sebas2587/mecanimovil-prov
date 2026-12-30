@@ -1,5 +1,7 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, TouchableOpacity } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { authAPI, getAPI } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
@@ -14,7 +16,7 @@ import {
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import {
   applyProveedorRoute,
   resolveProveedorRoute,
@@ -22,7 +24,7 @@ import {
 } from '@/utils/auth/resolveProveedorRoute';
 import logger from '@/utils/logger';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 type ModalidadAtencion = 'en_taller' | 'a_domicilio' | 'ambas';
 
@@ -305,23 +307,20 @@ export default function TipoCuentaScreen() {
               activeOpacity={0.85}
             >
               <View style={onboardingStyles.optionCardBody}>
-                <View style={onboardingStyles.optionHeaderRow}>
-                  <InstitutionalIcon
+                <View style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}>
+                    <InstitutionalIcon
                     name={opcion.icon}
-                    size={28}
+                    size={22}
                     color={seleccionada ? I.primary : I.muted}
                     strokeWidth={ICON_STROKE_WIDTH}
                   />
-                  <Text
-                    style={[
-                      onboardingStyles.optionTitle,
-                      seleccionada && onboardingStyles.optionTitleSelected,
-                    ]}
-                  >
-                    {opcion.title}
-                  </Text>
-                </View>
-                <Text style={onboardingStyles.optionDescription}>{opcion.description}</Text>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[onboardingStyles.optionTitle, seleccionada && onboardingStyles.optionTitleSelected]}>
+                      {opcion.title}
+                    </Text>
+                    <Text style={onboardingStyles.optionDescription}>{opcion.description}</Text>
+                  </View>
               </View>
             </TouchableOpacity>
           );
@@ -341,21 +340,21 @@ const MODALIDAD_OPCIONES: {
     value: 'en_taller',
     title: 'Solo en mi taller',
     description:
-      'Los clientes traen el vehículo a tu local. Deberás indicar la dirección de tu taller.',
+      'Los clientes vienen a tu local.',
     icon: 'business',
   },
   {
     value: 'a_domicilio',
     title: 'Solo a domicilio',
     description:
-      'Tus técnicos van donde está el cliente. No necesitas un local físico; definirás tu zona de cobertura después.',
+      'Atiendes donde está el cliente.',
     icon: 'car-sport',
   },
   {
     value: 'ambas',
     title: 'En taller y a domicilio',
     description:
-      'Ofreces servicios en tu local y también a domicilio. Luego podrás indicar qué hace cada miembro de tu equipo.',
+      'Atiendes en tu local y a domicilio.',
     icon: 'swap-horizontal',
   },
 ];

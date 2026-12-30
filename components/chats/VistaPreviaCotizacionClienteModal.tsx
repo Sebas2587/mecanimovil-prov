@@ -16,6 +16,9 @@ import cotizacionCanalService, {
 } from '@/services/cotizacionCanalService';
 import { formatearMontoCLP } from '@/utils/formatearMontoCLP';
 import { visibleAlCliente } from '@/utils/decisionCotizador';
+import { DesgloseCotizacionMinimal } from '@/components/minimal/DesgloseCotizacionMinimal';
+import { VistaPreviaCotizacionOscura } from '@/components/minimal/VistaPreviaCotizacionOscura';
+import type { FuenteDesglose } from '@/utils/desgloseCotizacionMinimal';
 
 const I = COLORS.institutional;
 const IS_WEB = Platform.OS === 'web';
@@ -52,6 +55,8 @@ type Props = {
   enviando?: boolean;
   onClose: () => void;
   onEnviar: () => void;
+  /** Estilo oscuro v1 cuando se abre desde las vistas nuevas. */
+  oscuro?: boolean;
 };
 
 export function VistaPreviaCotizacionClienteModal({
@@ -63,6 +68,7 @@ export function VistaPreviaCotizacionClienteModal({
   enviando = false,
   onClose,
   onEnviar,
+  oscuro = false,
 }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,6 +108,23 @@ export function VistaPreviaCotizacionClienteModal({
   const desc = Math.max(0, Math.round(Number(doc?.descuento_clp) || 0));
   const clienteNombre = doc?.cliente?.nombre || doc?.cliente_nombre || '';
   const esEstimacion = tipoDocumento === 'estimacion';
+
+  if (oscuro) {
+    return (
+      <VistaPreviaCotizacionOscura
+        visible={visible}
+        doc={doc}
+        loading={loading}
+        error={error}
+        esActualizacion={esActualizacion}
+        esEstimacion={esEstimacion}
+        puedeEnviar={puedeEnviar}
+        enviando={enviando}
+        onClose={onClose}
+        onEnviar={onEnviar}
+      />
+    );
+  }
 
   return (
     <BottomSheet
@@ -182,6 +205,8 @@ export function VistaPreviaCotizacionClienteModal({
 
             <View style={styles.block}>
               <InstitutionalText role="caption" color="muted">Detalle</InstitutionalText>
+              {esEstimacion ? (
+                <>
               <InstitutionalText role="body">{tituloDetalle(doc.servicio_nombre)}</InstitutionalText>
               {moLineas.map((lin) => (
                 <View key={lin.id || lin.nombre} style={styles.lineRow}>
@@ -215,6 +240,16 @@ export function VistaPreviaCotizacionClienteModal({
                   </View>
                 );
               })}
+                </>
+              ) : (
+                <DesgloseCotizacionMinimal
+                  cotizacion={doc as unknown as FuenteDesglose}
+                  tono="claro"
+                  ocultarTotal
+                  soloGrupos
+                  testID="vista-previa-desglose"
+                />
+              )}
             </View>
 
             {doc.notas_cotizacion ? (
@@ -236,41 +271,52 @@ export function VistaPreviaCotizacionClienteModal({
 
       {doc && !loading && !error ? (
         <View style={styles.totals} testID="vista-previa-total">
-          {Number(doc.costo_repuestos_clp) > 0 ? (
-            <View style={styles.totalRow}>
-              <InstitutionalText role="small" color="muted">Repuestos</InstitutionalText>
-              <InstitutionalText role="small">{formatearMontoCLP(doc.costo_repuestos_clp)}</InstitutionalText>
-            </View>
-          ) : null}
-          {Number(doc.mano_obra_clp) > 0 ? (
-            <View style={styles.totalRow}>
-              <InstitutionalText role="small" color="muted">Mano de obra</InstitutionalText>
-              <InstitutionalText role="small">{formatearMontoCLP(doc.mano_obra_clp)}</InstitutionalText>
-            </View>
-          ) : null}
-          {desc > 0 ? (
-            <View style={styles.totalRow}>
-              <InstitutionalText role="small" color="muted">
-                {doc.descuento_etiqueta || 'Descuento'}
-              </InstitutionalText>
-              <InstitutionalText role="small">−{formatearMontoCLP(desc)}</InstitutionalText>
-            </View>
-          ) : null}
-          <View style={styles.totalRow}>
-            <InstitutionalText role="bodyBold">
-              {esEstimacion ? 'Total estimado' : 'Total a pagar'}
-            </InstitutionalText>
-            <InstitutionalText role="h5">
-              {esEstimacion
-                ? formatRangoOMonto(doc.total_min_clp, doc.total_max_clp, doc.total_clp)
-                : formatearMontoCLP(doc.total_clp)}
-            </InstitutionalText>
-          </View>
           {esEstimacion ? (
-            <InstitutionalText role="caption" color="muted">
-              Valores de referencia. El taller confirma antes de comprar.
-            </InstitutionalText>
-          ) : null}
+            <>
+                    {Number(doc.costo_repuestos_clp) > 0 ? (
+                      <View style={styles.totalRow}>
+                        <InstitutionalText role="small" color="muted">Repuestos</InstitutionalText>
+                        <InstitutionalText role="small">{formatearMontoCLP(doc.costo_repuestos_clp)}</InstitutionalText>
+                      </View>
+                    ) : null}
+                    {Number(doc.mano_obra_clp) > 0 ? (
+                      <View style={styles.totalRow}>
+                        <InstitutionalText role="small" color="muted">Mano de obra</InstitutionalText>
+                        <InstitutionalText role="small">{formatearMontoCLP(doc.mano_obra_clp)}</InstitutionalText>
+                      </View>
+                    ) : null}
+                    {desc > 0 ? (
+                      <View style={styles.totalRow}>
+                        <InstitutionalText role="small" color="muted">
+                          {doc.descuento_etiqueta || 'Descuento'}
+                        </InstitutionalText>
+                        <InstitutionalText role="small">−{formatearMontoCLP(desc)}</InstitutionalText>
+                      </View>
+                    ) : null}
+                    <View style={styles.totalRow}>
+                      <InstitutionalText role="bodyBold">
+                        {esEstimacion ? 'Total estimado' : 'Total a pagar'}
+                      </InstitutionalText>
+                      <InstitutionalText role="h5">
+                        {esEstimacion
+                          ? formatRangoOMonto(doc.total_min_clp, doc.total_max_clp, doc.total_clp)
+                          : formatearMontoCLP(doc.total_clp)}
+                      </InstitutionalText>
+                    </View>
+                    {esEstimacion ? (
+                      <InstitutionalText role="caption" color="muted">
+                        Valores de referencia. El taller confirma antes de comprar.
+                      </InstitutionalText>
+                    ) : null}
+            </>
+          ) : (
+            <DesgloseCotizacionMinimal
+              cotizacion={doc as unknown as FuenteDesglose}
+              tono="claro"
+              soloTotales
+              testID="vista-previa-totales"
+            />
+          )}
         </View>
       ) : null}
 

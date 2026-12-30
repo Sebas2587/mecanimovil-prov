@@ -197,10 +197,10 @@ export function CajaLibro({
                 {resumen.repuestos_cobrados_clp != null ? (
                   <>
                     <Fila label="Ventas de refacciones" valor={pesos(resumen.repuestos_cobrados_clp)} />
-                    {resumen.repuestos_costo_clp != null ? (
+                    {puedeCosto && resumen.repuestos_costo_clp != null ? (
                       <Fila label="  Costo repuestos" valor={pesos(resumen.repuestos_costo_clp)} />
                     ) : null}
-                    {resumen.repuestos_margen_clp != null ? (
+                    {puedeCosto && resumen.repuestos_margen_clp != null ? (
                       <Fila 
                         label="  Margen repuestos" 
                         valor={pesos(resumen.repuestos_margen_clp)}
@@ -290,7 +290,7 @@ export function CajaLibro({
           <View style={styles.bloque}>
             <InstitutionalText role="h5" color="ink">Casos</InstitutionalText>
             {casos.results.map((caso) => (
-              <CasoFila key={`${caso.ancla_tipo}-${caso.ancla_id}`} caso={caso} />
+              <CasoFila puedeCosto={puedeCosto} key={`${caso.ancla_tipo}-${caso.ancla_id}`} caso={caso} />
             ))}
             <Paginador
               pagina={casos.page}
@@ -320,7 +320,20 @@ export function CajaLibro({
   );
 }
 
-function CasoFila({ caso }: { caso: CasoCaja }) {
+function sinCostos(original: CasoCaja): CasoCaja {
+  const resto = { ...original };
+  delete resto.costo_registrado_clp;
+  delete resto.costo_estimado_clp;
+  delete resto.resultado_caja_clp;
+  delete resto.margen_real_clp;
+  delete resto.margen_contratado_clp;
+  delete resto.margen_estimado_clp;
+  delete resto.margen_faltantes;
+  return resto;
+}
+
+function CasoFila({ caso: casoOriginal, puedeCosto }: { caso: CasoCaja; puedeCosto: boolean }) {
+  const caso = puedeCosto ? casoOriginal : sinCostos(casoOriginal);
   const titulo = tituloHumano(caso);
   const margen = margenVisible(textoMargenReal(caso));
   const resultado = margenVisible(textoResultadoCaja(caso));

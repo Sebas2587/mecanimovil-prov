@@ -36,6 +36,8 @@ import {
   type VehiculoPatenteState,
   VEHICULO_PATENTE_VACIO,
 } from '@/components/chats/VehiculoPatenteSection';
+import { PatentePasoMinimal } from '@/components/minimal/PatentePasoMinimal';
+import { CotizadorPasoMinimal } from '@/components/minimal/CotizadorPasoMinimal';
 import { nombreContactoAgendable } from '@/utils/nombreContactoAgendable';
 import type { ChannelSlug } from '@/utils/channelVisuals';
 import { channelRespondLabel } from '@/components/chats/ChannelBadge';
@@ -126,6 +128,8 @@ type Props = {
   channelDisconnectedReason?: string | null;
   /** Ventana de 24 h cerrada (WhatsApp / IG / Messenger). No bloquea cotizar. */
   channelWindowClosedReason?: string | null;
+  /** Bloque 2 minimalista: abre primero el paso de lectura de patente en estilo oscuro. */
+  pasoPatenteMinimal?: boolean;
 };
 
 export function CotizacionLibreModal({
@@ -138,6 +142,7 @@ export function CotizacionLibreModal({
   contactPhone = null,
   channelDisconnectedReason = null,
   channelWindowClosedReason = null,
+  pasoPatenteMinimal = false,
 }: Props) {
   const insets = useSafeAreaInsets();
   const webViewport = useWebVisualViewport();
@@ -146,11 +151,15 @@ export function CotizacionLibreModal({
   const footerApilado = webViewport.touch || viewportWidth < 520;
   const [footerHeight, setFooterHeight] = useState(128);
 
-  const [clienteModo, setClienteModo] = useState<ClienteModo>('mensajes');
+  const [clienteModo, setClienteModo] = useState<ClienteModo>(conversationIdProp ? 'mensajes' : 'manual');
   const [contactoSeleccionado, setContactoSeleccionado] = useState<ContactoCanal | null>(null);
   const [clienteNombre, setClienteNombre] = useState('');
   const [clienteTelefono, setClienteTelefono] = useState('');
 
+  const [pasoActual, setPasoActual] = useState<'patente' | 'formulario'>(
+    pasoPatenteMinimal ? 'patente' : 'formulario',
+  );
+  const [usarEditorCompleto, setUsarEditorCompleto] = useState(false);
   const [vehiculo, setVehiculo] = useState<VehiculoPatenteState>(VEHICULO_PATENTE_VACIO);
   const [patenteDesdeChat, setPatenteDesdeChat] = useState<{ patente: string; nonce: number } | null>(null);
   const [servicioNombre, setServicioNombre] = useState('');
@@ -246,6 +255,8 @@ export function CotizacionLibreModal({
   }, [plantillasVehiculo, servicioNombre]);
 
   const resetForm = useCallback(() => {
+    setPasoActual(pasoPatenteMinimal ? 'patente' : 'formulario');
+    setUsarEditorCompleto(false);
     setClienteModo(conversationIdProp ? 'mensajes' : 'manual');
     setContactoSeleccionado(null);
     setClienteNombre('');
@@ -266,7 +277,7 @@ export function CotizacionLibreModal({
     setCotizacion(null);
     setShareUrl(null);
     setPreviewVisible(false);
-  }, [conversationIdProp]);
+  }, [conversationIdProp, pasoPatenteMinimal]);
 
   useEffect(() => {
     if (!visible) {
@@ -795,6 +806,72 @@ export function CotizacionLibreModal({
       statusBarTranslucent
       onRequestClose={handleClose}
     >
+      {pasoPatenteMinimal && pasoActual === 'patente' && !cotizacion && faseIa === 'idle' ? (
+        <PatentePasoMinimal
+          value={vehiculo}
+          onChange={setVehiculo}
+          onCerrar={handleClose}
+          onContinuar={() => setPasoActual('formulario')}
+          onCuotaError={(mensaje) => setUpsellCuota({ visible: true, mensaje })}
+        />
+      ) : pasoPatenteMinimal && !usarEditorCompleto ? (
+        <CotizadorPasoMinimal
+          visible={visible}
+          vehiculo={vehiculo}
+          clienteModo={clienteModo}
+          onClienteModoChange={(modo) => {
+            setClienteModo(modo);
+            setErrorIa(null);
+          }}
+          contactoSeleccionado={contactoSeleccionado}
+          onSeleccionarContacto={seleccionarContacto}
+          onLimpiarContacto={limpiarContacto}
+          clienteNombre={clienteNombre}
+          onClienteNombreChange={setClienteNombre}
+          clienteTelefono={clienteTelefono}
+          onClienteTelefonoChange={setClienteTelefono}
+          modalidad={modalidad}
+          onModalidadChange={setModalidad}
+          direccion={direccion}
+          direccionValidada={direccionValidada}
+          onDireccionChange={setDireccion}
+          onDireccionValidadaChange={setDireccionValidada}
+          servicioNombre={servicioNombre}
+          descripcion={descripcion}
+          onPedidoChange={(serv, desc) => {
+            setServicioNombre(serv);
+            setDescripcion(desc);
+            setErrorIa(null);
+          }}
+          faseIa={faseIa}
+          progresoIa={progresoIa}
+          cancelandoBusqueda={cancelandoBusqueda}
+          creandoManual={creandoManual}
+          enviando={enviando}
+          ocupado={ocupado}
+          errorIa={errorIa}
+          cotizacion={cotizacion}
+          shareUrl={shareUrl}
+          puedeEnviar={puedeEnviar}
+          puedeEnviarFirme={puedeEnviarFirme}
+          pendientesPrecio={pendientesPrecio}
+          enviarLabel={enviarLabel}
+          onVolverPatente={() => setPasoActual('patente')}
+          onCerrar={handleClose}
+          onGenerarIa={() => void handleGenerarIa()}
+          onCrearEnBlanco={() => void handleCrearBorrador()}
+          onCancelarBusqueda={() => void handleCancelarBusqueda()}
+          onCotizacionChange={(next) => void persistirCotizacion(next)}
+          onPedirEnviar={(tipo) => pedirVistaPrevia(tipo)}
+          onCompartirLink={(url, cot) => void compartirLink(url, cot)}
+          onDescartarBorrador={handleDescartarBorrador}
+          onAbrirEditorCompleto={() => setUsarEditorCompleto(true)}
+          onAbrirVistaPrevia={() => void abrirVistaPrevia('cotizacion')}
+          sugerenciasServicio={plantillasSugeridas
+            .map((pl) => (pl.servicio_nombre || pl.titulo || '').trim())
+            .filter(Boolean)}
+        />
+      ) : (
       <View style={styles.overlay} pointerEvents="box-none">
         <Pressable
           style={[StyleSheet.absoluteFill, styles.scrimHit]}
@@ -843,7 +920,21 @@ export function CotizacionLibreModal({
               </Text>
               <Text style={styles.subtitle} numberOfLines={2}>{sheetSubtitle}</Text>
             </View>
-            <View style={styles.closeSpacer} />
+            {pasoPatenteMinimal && usarEditorCompleto ? (
+              <TouchableOpacity
+                onPress={() => setUsarEditorCompleto(false)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Volver a vista simple"
+                testID="cotizacion-volver-vista-simple"
+              >
+                <InstitutionalText role="captionBold" color="ink">
+                  Vista simple
+                </InstitutionalText>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.closeSpacer} />
+            )}
           </View>
 
           <ScrollView
@@ -1127,7 +1218,9 @@ export function CotizacionLibreModal({
         </KeyboardAvoidingView>
         </View>
       </View>
+      )}
       <VistaPreviaCotizacionClienteModal
+        oscuro={pasoPatenteMinimal}
         visible={previewVisible}
         cotizacionId={cotizacion?.id}
         esActualizacion={cotizacionEsActualizacion(cotizacion)}

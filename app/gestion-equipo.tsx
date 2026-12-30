@@ -12,50 +12,57 @@ import {
   TextInput,
   Modal,
   Image,
+  Platform,
+  useWindowDimensions,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Header from '@/components/Header';
-import { COLORS, SPACING, TYPOGRAPHY, BORDERS, withOpacity } from '@/app/design-system/tokens';
+import { ChevronLeft } from 'lucide-react-native';
+import { StatusBar } from 'expo-status-bar';
+import { COLORS, SPACING, BORDERS, withOpacity } from '@/app/design-system/tokens';
 import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import {
   Card,
-  HostSectionKicker,
   HostSwitch,
   hostScreenStyles,
   InstitutionalButton,
 } from '@/app/design-system/components';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { navigateBack } from '@/utils/navigateBack';
+import { showAlertButtons } from '@/utils/platformAlert';
 import equipoTallerService, {
   type MiembroTaller,
   type ModalidadTecnico,
   type RolMiembro,
   type CrearMiembroData,
   type PermisosSupervisor,
+  type InvitacionMiembroTaller,
 } from '@/services/equipoTallerService';
 import { useAuth } from '@/context/AuthContext';
 import { useEquipoTallerQuery } from '@/hooks/useEquipoTallerQuery';
-import { InstitutionalScreenTabs } from '@/app/design-system/components/InstitutionalScreenTabs';
+import { FuenteMinimalContext, TextoMinimal } from '@/components/minimal/base';
+import { MINIMAL, MINIMAL_FUENTE, MINIMAL_ESPACIO as E, MINIMAL_MEDIDA as M, MINIMAL_RADIO as R, MINIMAL_TEXTO as T } from '@/components/minimal/tokens';
+import EncabezadoMinimal from '@/components/minimal/EncabezadoMinimal';
+import { useFuenteMinimal } from '@/components/minimal/fuente';
 import { RendimientoEquipoTab } from '@/components/equipo/RendimientoEquipoTab';
 
 type TabEquipo = 'equipo' | 'rendimiento';
 
 const INST = COLORS.institutional;
 const I = {
-  primary: INST.primary,
-  white: INST.onPrimary,
-  text: INST.ink,
-  muted: INST.muted,
-  background: INST.canvas,
-  danger: INST.semanticDown,
-  paper: COLORS.background.paper,
+  primary: '#F5F5F7',
+  white: '#F5F5F7',
+  text: '#F5F5F7',
+  muted: '#A1A1A6',
+  background: '#0A0A0B',
+  danger: '#E58A8A',
+  paper: '#141416',
 };
 const FF = {
-  regular: TYPOGRAPHY.fontFamily.regular,
-  semibold: TYPOGRAPHY.fontFamily.sansSemiBold,
-  bold: TYPOGRAPHY.fontFamily.bold,
+  regular: MINIMAL_FUENTE.regular,
+  semibold: MINIMAL_FUENTE.semi,
+  bold: MINIMAL_FUENTE.negrita,
 };
 
 const MODALIDADES: { value: ModalidadTecnico; label: string }[] = [
@@ -71,7 +78,9 @@ const PERMISOS_OPCIONES: { key: keyof PermisosSupervisor; label: string; descrip
   { key: 'horarios', label: 'Horarios', descripcion: 'Configurar horarios del taller y de cada mecánico' },
   { key: 'agenda', label: 'Agenda y órdenes', descripcion: 'Gestionar la agenda y asignar mecánicos a las órdenes' },
   { key: 'zonas_cobertura', label: 'Zonas de cobertura', descripcion: 'Definir zonas (solo si atienden a domicilio)' },
-  { key: 'finanzas', label: 'Finanzas y créditos', descripcion: 'Ver finanzas y consumir créditos (no comprar)' },
+  { key: 'finanzas', label: 'Finanzas y créditos', descripcion: 'Ver y registrar costos internos de caja, ver finanzas y consumir créditos (no comprar)' },
+  { key: 'cotizaciones', label: 'Cotizaciones e historial', descripcion: 'Crear, editar y ver historial de cotizaciones' },
+  { key: 'cobros', label: 'Cobros y caja', descripcion: 'Registrar cobros y consultar caja (sin costos internos)' },
 ];
 
 const DEFAULT_PERMISOS: PermisosSupervisor = {
@@ -81,6 +90,8 @@ const DEFAULT_PERMISOS: PermisosSupervisor = {
   agenda: true,
   zonas_cobertura: true,
   finanzas: true,
+  cotizaciones: true,
+  cobros: true,
 };
 
 type FormState = {
@@ -118,6 +129,30 @@ const EMPTY_FORM: FormState = {
 export default function GestionEquipoScreen() {
   const { esSupervisor, puede } = useAuth();
   const [tabActiva, setTabActiva] = useState<TabEquipo>('equipo');
+  const inter = useFuenteMinimal();
+  const { width: anchoVentana } = useWindowDimensions();
+  const [menuMiembro, setMenuMiembro] = useState<MiembroTaller | null>(null);
+
+  const ejecutarAccionMenu = (accion: (m: MiembroTaller) => void) => {
+    if (!menuMiembro) return;
+    const miembro = menuMiembro;
+    setMenuMiembro(null);
+    // En iOS, esperar a que se cierre el menú antes de presentar otro modal.
+    if (Platform.OS === 'ios') setTimeout(() => accion(miembro), 350);
+    else accion(miembro);
+  };
+
+  const botonMenu = (m: MiembroTaller) => (
+    <TouchableOpacity
+      style={styles.menuBoton}
+      onPress={() => setMenuMiembro(m)}
+      accessibilityRole="button"
+      accessibilityLabel={'Más opciones de ' + m.nombre}
+      accessibilityState={{ expanded: menuMiembro?.id === m.id }}
+    >
+      <Text style={styles.menuPuntos}>···</Text>
+    </TouchableOpacity>
+  );
   const { miembros, categorias, loading, refresh } = useEquipoTallerQuery(true);
   const [refreshing, setRefreshing] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -139,6 +174,97 @@ export default function GestionEquipoScreen() {
   const abrirCrearMecanico = () => {
     setForm({ ...EMPTY_FORM, rol: 'mecanico' });
     setModalVisible(true);
+  };
+
+
+  // Invitaciones por correo
+  const [invitaciones, setInvitaciones] = useState<InvitacionMiembroTaller[]>([]);
+  const [invModalVisible, setInvModalVisible] = useState(false);
+  const [invEmail, setInvEmail] = useState('');
+  const [invNombre, setInvNombre] = useState('');
+  const [invRol, setInvRol] = useState<'mecanico' | 'supervisor'>('mecanico');
+  const [invPermisos, setInvPermisos] = useState<PermisosSupervisor>({ ...DEFAULT_PERMISOS });
+  const [invSending, setInvSending] = useState(false);
+  const [invError, setInvError] = useState<string | null>(null);
+  const [invBusyId, setInvBusyId] = useState<number | null>(null);
+
+  const cargarInvitaciones = useCallback(async () => {
+    if (esSupervisor && !puede('mecanicos')) return;
+    try {
+      const lista = await equipoTallerService.listarInvitaciones('pendiente');
+      setInvitaciones(Array.isArray(lista) ? lista : []);
+    } catch {
+      // Silencioso si el rol no tiene permiso o endpoint no disponible
+    }
+  }, [esSupervisor, puede]);
+
+  useEffect(() => {
+    void cargarInvitaciones();
+  }, [cargarInvitaciones]);
+
+  const abrirModalInvitar = () => {
+    setInvEmail('');
+    setInvNombre('');
+    setInvRol('mecanico');
+    setInvPermisos({ ...DEFAULT_PERMISOS });
+    setInvError(null);
+    setInvModalVisible(true);
+  };
+
+  const enviarInvitacion = async () => {
+    const cleanEmail = invEmail.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setInvError('Ingresa un correo electrónico válido.');
+      return;
+    }
+    setInvError(null);
+    setInvSending(true);
+    try {
+      await equipoTallerService.crearInvitacion({
+        email: cleanEmail,
+        nombre: invNombre.trim(),
+        rol: esSupervisor ? 'mecanico' : invRol,
+        permisos: !esSupervisor && invRol === 'supervisor' ? invPermisos : undefined,
+      });
+      setInvModalVisible(false);
+      await cargarInvitaciones();
+    } catch (err: any) {
+      const data = err?.response?.data;
+      const msg =
+        data?.email?.[0] ||
+        data?.rol?.[0] ||
+        data?.detail ||
+        data?.error ||
+        'No se pudo enviar la invitación.';
+      setInvError(String(msg));
+    } finally {
+      setInvSending(false);
+    }
+  };
+
+  const handleReenviarInvitacion = async (inv: InvitacionMiembroTaller) => {
+    setInvBusyId(inv.id);
+    try {
+      await equipoTallerService.reenviarInvitacion(inv.id);
+      await cargarInvitaciones();
+      Alert.alert('Invitación reenviada', `Se reenvió la invitación a ${inv.email}.`);
+    } catch (err: any) {
+      Alert.alert('Error', err?.response?.data?.detail || 'No se pudo reenviar la invitación.');
+    } finally {
+      setInvBusyId(null);
+    }
+  };
+
+  const handleRevocarInvitacion = async (inv: InvitacionMiembroTaller) => {
+    setInvBusyId(inv.id);
+    try {
+      await equipoTallerService.revocarInvitacion(inv.id);
+      await cargarInvitaciones();
+    } catch (err: any) {
+      Alert.alert('Error', err?.response?.data?.detail || 'No se pudo revocar la invitación.');
+    } finally {
+      setInvBusyId(null);
+    }
   };
 
   const abrirCrearSupervisor = () => {
@@ -292,7 +418,7 @@ export default function GestionEquipoScreen() {
   };
 
   const confirmarEliminar = (m: MiembroTaller) => {
-    Alert.alert('Eliminar', `¿Eliminar a ${m.nombre} del equipo?`, [
+    showAlertButtons('Eliminar', `¿Eliminar a ${m.nombre} del equipo?`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Eliminar',
@@ -319,7 +445,7 @@ export default function GestionEquipoScreen() {
   };
 
   const renderMecanico = (m: MiembroTaller) => (
-    <Card key={m.id} elevated padding="host" style={[styles.memberCard, !m.activo && styles.cardInactiva]}>
+    <Card key={m.id} elevated padding="host" style={[styles.memberCard, styles.cardOscura, !m.activo && styles.cardInactiva]}>
       <View style={styles.cardHeader}>
         <View style={styles.cardHeaderLeft}>
           {m.foto_url ? (
@@ -329,7 +455,7 @@ export default function GestionEquipoScreen() {
               <InstitutionalIcon name="person" size={22} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
             </View>
           )}
-          <View style={{ marginLeft: SPACING.sm, flex: 1 }}>
+          <View style={{ marginLeft: E.md, flex: 1 }}>
             <Text style={styles.cardTitle}>{m.nombre}</Text>
             <Text style={styles.cardSubtitle}>
               {m.modalidad_tecnico_display}
@@ -337,7 +463,7 @@ export default function GestionEquipoScreen() {
             </Text>
           </View>
         </View>
-        <HostSwitch value={m.activo} onValueChange={() => toggleActivo(m)} />
+        {botonMenu(m)}
       </View>
 
       {m.especialidades_detalle?.length > 0 && (
@@ -350,40 +476,48 @@ export default function GestionEquipoScreen() {
         </View>
       )}
 
-      <View style={styles.cardActions}>
-        <TouchableOpacity
-          style={styles.actionBtn}
-          onPress={() => router.push(`/configuracion-horarios?miembroId=${m.id}`)}
-        >
-          <InstitutionalIcon name="schedule" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.actionBtnText}>Horarios</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.actionBtn} onPress={() => abrirEditar(m)}>
-          <InstitutionalIcon name="create" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.actionBtnText}>Editar</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.actionBtn} onPress={() => confirmarEliminar(m)}>
-          <InstitutionalIcon name="trash" size={18} color={I.danger} strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={[styles.actionBtnText, { color: I.danger }]}>Eliminar</Text>
-        </TouchableOpacity>
+      <View style={styles.activoRow}>
+        <Text style={styles.activoTexto}>Habilitar mecánico</Text>
+        <HostSwitch
+          value={m.activo}
+          onValueChange={() => toggleActivo(m)}
+          accessibilityLabel={'Habilitar mecánico: ' + m.nombre}
+        />
       </View>
     </Card>
   );
 
   return (
+    <FuenteMinimalContext.Provider value={inter}>
     <SafeAreaView style={styles.safe} edges={['top']}>
       <Stack.Screen options={{ headerShown: false }} />
-      <Header title="Gestión de Equipo" showBack onBackPress={() => navigateBack('/(tabs)')} />
+      <StatusBar style="light" />
+      <View style={styles.barra}>
+        <EncabezadoMinimal title="Equipo del taller" onBack={() => navigateBack('/(tabs)')} />
+      </View>
 
-      <View style={[hostScreenStyles.gutterX, styles.tabsWrap]}>
-        <InstitutionalScreenTabs<TabEquipo>
-          tabs={[
+      <View style={styles.tabsWrap}>
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {([
             { key: 'equipo', label: 'Equipo' },
             { key: 'rendimiento', label: 'Rendimiento' },
-          ]}
-          activeKey={tabActiva}
-          onChange={setTabActiva}
-        />
+          ] as const).map((tab) => {
+            const activa = tabActiva === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                onPress={() => setTabActiva(tab.key)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activa }}
+                style={({ pressed }) => [styles.tab, activa && styles.tabActiva, pressed && { opacity: 0.78 }]}
+              >
+                <TextoMinimal peso={activa ? 'medio' : 'regular'} size={14} color={activa ? MINIMAL.tinta : MINIMAL.tenue}>
+                  {tab.label}
+                </TextoMinimal>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       {tabActiva === 'rendimiento' ? (
@@ -395,19 +529,21 @@ export default function GestionEquipoScreen() {
       ) : (
         <ScrollView
           style={hostScreenStyles.scroll}
-          contentContainerStyle={[hostScreenStyles.scrollInner, { paddingBottom: SPACING['2xl'] }]}
+          contentContainerStyle={[hostScreenStyles.scrollInner, styles.contenido]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
           {/* Supervisor: solo el mandante designa, edita credenciales y permisos */}
           {!esSupervisor && (
             <>
-              <HostSectionKicker label="Supervisor" />
+              <Text accessibilityRole="header" style={styles.seccionTitulo}>Supervisor</Text>
               {supervisor ? (
-                <Card elevated padding="host" style={styles.memberCard}>
+                <Card elevated padding="host" style={[styles.memberCard, styles.cardOscura]}>
                   <View style={styles.cardHeader}>
                     <View style={styles.cardHeaderLeft}>
-                      <InstitutionalIcon name="shield-checkmark" size={22} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-                      <View style={{ marginLeft: SPACING.sm, flex: 1 }}>
+                      <View style={styles.avatarPlaceholder}>
+                        <InstitutionalIcon name="shield-checkmark" size={22} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
+                      </View>
+                      <View style={{ marginLeft: E.md, flex: 1 }}>
                         <Text style={styles.cardTitle}>{supervisor.nombre}</Text>
                         <Text style={styles.cardSubtitle}>
                           {supervisor.tiene_acceso && supervisor.usuario_username
@@ -416,14 +552,7 @@ export default function GestionEquipoScreen() {
                         </Text>
                       </View>
                     </View>
-                    <View style={styles.cardActionsInline}>
-                      <TouchableOpacity style={styles.actionBtn} onPress={() => abrirEditar(supervisor)}>
-                        <InstitutionalIcon name="create" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-                      </TouchableOpacity>
-                      <TouchableOpacity style={styles.actionBtn} onPress={() => confirmarEliminar(supervisor)}>
-                        <InstitutionalIcon name="trash" size={18} color={I.danger} strokeWidth={ICON_STROKE_WIDTH} />
-                      </TouchableOpacity>
-                    </View>
+                    {botonMenu(supervisor)}
                   </View>
                   <View style={styles.chipsRow}>
                     {PERMISOS_OPCIONES.filter((o) => supervisor.permisos?.[o.key]).map((o) => (
@@ -434,7 +563,8 @@ export default function GestionEquipoScreen() {
                   </View>
                 </Card>
               ) : (
-                <TouchableOpacity style={styles.addInline} onPress={abrirCrearSupervisor}>
+                <TouchableOpacity style={styles.addInline} onPress={abrirCrearSupervisor} accessibilityRole="button" accessibilityLabel="Designar supervisor">
+
                   <InstitutionalIcon name="add-circle" size={20} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
                   <Text style={styles.addInlineText}>Designar supervisor</Text>
                 </TouchableOpacity>
@@ -444,15 +574,12 @@ export default function GestionEquipoScreen() {
 
           {/* Mecánicos */}
           <View style={styles.sectionHeaderRow}>
-            <HostSectionKicker label={`Mecánicos (${mecanicos.length})`} style={styles.sectionKickerFlush} />
+            <Text accessibilityRole="header" style={[styles.seccionTitulo, styles.sectionKickerFlush]}>{'Mecánicos (' + mecanicos.length + ')'}</Text>
             {(!esSupervisor || puede('mecanicos')) && (
-              <InstitutionalButton
-                label="Agregar"
-                variant="primary"
-                size="compact"
-                onPress={abrirCrearMecanico}
-                leading={<InstitutionalIcon name="add" size={18} color={I.white} strokeWidth={ICON_STROKE_WIDTH} />}
-              />
+              <TouchableOpacity style={styles.agregar} onPress={abrirCrearMecanico} accessibilityRole="button" accessibilityLabel="Agregar">
+                <InstitutionalIcon name="add-circle" size={16} color={MINIMAL.secundario} strokeWidth={ICON_STROKE_WIDTH} />
+                <Text style={styles.agregarTexto}>Agregar</Text>
+              </TouchableOpacity>
             )}
           </View>
 
@@ -467,8 +594,108 @@ export default function GestionEquipoScreen() {
           ) : (
             mecanicos.map(renderMecanico)
           )}
+
+          {(!esSupervisor || puede('mecanicos')) && (
+            <View style={styles.invSection}>
+              <View style={[styles.sectionHeaderRow, anchoVentana < 480 && styles.invHeaderApilado]}>
+                <Text accessibilityRole="header" style={[styles.seccionTitulo, styles.sectionKickerFlush, anchoVentana < 480 && styles.invTituloApilado]}>
+                  Invitaciones pendientes ({invitaciones.length})
+                </Text>
+                <TouchableOpacity
+                  style={styles.agregar}
+                  onPress={abrirModalInvitar}
+                  accessibilityRole="button"
+                  accessibilityLabel="Invitar por correo"
+                >
+                  <InstitutionalIcon name="mail" size={16} color={MINIMAL.secundario} strokeWidth={ICON_STROKE_WIDTH} />
+                  <Text style={styles.agregarTexto}>Invitar por correo</Text>
+                </TouchableOpacity>
+              </View>
+
+              {invitaciones.length === 0 ? (
+                <Text style={styles.emptyText}>
+                  No hay invitaciones pendientes. Invita a un mecánico o supervisor por correo.
+                </Text>
+              ) : (
+                invitaciones.map((inv) => {
+                  const busy = invBusyId === inv.id;
+                  const ini = (inv.nombre || inv.email).slice(0, 2).toUpperCase();
+                  return (
+                    <Card key={inv.id} style={[styles.memberCard, styles.cardOscura]}>
+                      <View style={styles.cardHeader}>
+                        <View style={styles.cardHeaderLeft}>
+                          <View style={styles.avatarPlaceholder}>
+                            <Text style={styles.invAvatarText}>{ini}</Text>
+                          </View>
+                          <View style={{ flex: 1, marginLeft: E.md }}>
+                            <Text style={styles.cardTitle} numberOfLines={1}>
+                              {inv.nombre || inv.email}
+                            </Text>
+                            <Text style={styles.cardSubtitle} numberOfLines={1}>
+                              {inv.email} · Pendiente
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={styles.chipReadonly}>
+                          <Text style={styles.chipReadonlyText}>
+                            {inv.rol === 'supervisor' ? 'Supervisor' : 'Mecánico'}
+                          </Text>
+                        </View>
+                      </View>
+                      <View style={styles.invActions}>
+                        <TouchableOpacity
+                          style={[styles.invActionBtn, busy && { opacity: 0.5 }]}
+                          disabled={busy}
+                          onPress={() => handleReenviarInvitacion(inv)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Reenviar invitación a ${inv.email}`}
+                        >
+                          <Text style={styles.invActionText}>Reenviar</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.invActionBtn, styles.invActionDanger, busy && { opacity: 0.5 }]}
+                          disabled={busy}
+                          onPress={() => handleRevocarInvitacion(inv)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Revocar invitación a ${inv.email}`}
+                        >
+                          <Text style={[styles.invActionText, { color: I.danger }]}>Revocar</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </Card>
+                  );
+                })
+              )}
+            </View>
+          )}
         </ScrollView>
       )}
+
+      <Modal visible={menuMiembro !== null} transparent animationType="fade" onRequestClose={() => setMenuMiembro(null)}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={styles.menuBackdrop} onPress={() => setMenuMiembro(null)} accessibilityRole="button" accessibilityLabel="Cerrar menú" />
+          <View style={styles.menuHoja} accessibilityViewIsModal>
+            <Text style={styles.modalTitle}>{menuMiembro?.nombre}</Text>
+            {menuMiembro?.rol !== 'supervisor' && (
+              <TouchableOpacity style={styles.menuOpcion} accessibilityRole="button" onPress={() => ejecutarAccionMenu((m) => router.push(`/configuracion-horarios?miembroId=${m.id}`))}>
+                <InstitutionalIcon name="schedule" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
+                <Text style={styles.menuTexto}>Horarios</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={styles.menuOpcion} accessibilityRole="button" onPress={() => ejecutarAccionMenu(abrirEditar)}>
+              <InstitutionalIcon name="create" size={18} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
+              <Text style={styles.menuTexto}>Editar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.menuOpcion} accessibilityRole="button" onPress={() => ejecutarAccionMenu(confirmarEliminar)}>
+              <InstitutionalIcon name="trash" size={18} color={I.danger} strokeWidth={ICON_STROKE_WIDTH} />
+              <Text style={[styles.menuTexto, { color: I.danger }]}>Eliminar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.menuOpcion} accessibilityRole="button" onPress={() => setMenuMiembro(null)}>
+              <Text style={[styles.menuTexto, { color: I.muted }]}>Cancelar</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Modal de formulario */}
       <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
@@ -674,48 +901,168 @@ export default function GestionEquipoScreen() {
             </ScrollView>
 
             <View style={styles.modalActions}>
-              <InstitutionalButton
-                label="Cancelar"
-                variant="outline"
+              <TouchableOpacity
                 onPress={() => setModalVisible(false)}
                 disabled={saving}
-                style={styles.modalBtn}
-              />
-              <InstitutionalButton
-                label="Guardar"
-                variant="primary"
+                accessibilityRole="button"
+                style={[styles.modalBtn, styles.modalCancelar]}
+              >
+                <Text style={styles.modalCancelarTexto}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
                 onPress={guardar}
                 disabled={saving || !form.nombre.trim()}
-                loading={saving}
+                accessibilityRole="button"
                 testID="equipo-guardar-cta"
-                style={styles.modalBtn}
+                style={[styles.modalBtn, styles.modalGuardar, (saving || !form.nombre.trim()) && { opacity: 0.45 }]}
+              >
+                <Text style={styles.modalGuardarTexto}>{saving ? 'Guardando…' : 'Guardar'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal de invitar por correo */}
+      <Modal visible={invModalVisible} animationType="slide" transparent onRequestClose={() => setInvModalVisible(false)}>
+        <View style={styles.modalOverlay} pointerEvents="box-none">
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setInvModalVisible(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar invitación"
+          />
+          <View style={styles.modalCard} pointerEvents="auto">
+            <Text style={styles.modalTitle}>Invitar por correo</Text>
+            <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false}>
+              {invError ? (
+                <View style={styles.invErrorBox}>
+                  <Text style={styles.invErrorText}>{invError}</Text>
+                </View>
+              ) : null}
+
+              <Text style={styles.label}>Correo electrónico</Text>
+              <TextInput
+                style={styles.input}
+                value={invEmail}
+                onChangeText={(v) => { setInvEmail(v); setInvError(null); }}
+                placeholder="matias@example.com"
+                placeholderTextColor={MINIMAL.apagado}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                accessibilityLabel="Correo electrónico del invitado"
               />
+
+              <Text style={styles.label}>Nombre (opcional)</Text>
+              <TextInput
+                style={styles.input}
+                value={invNombre}
+                onChangeText={setInvNombre}
+                placeholder="Ej. Matías Soto"
+                placeholderTextColor={MINIMAL.apagado}
+                accessibilityLabel="Nombre del invitado"
+              />
+
+              {!esSupervisor && (
+                <>
+                  <Text style={styles.label}>Rol en el taller</Text>
+                  <View style={styles.invRoleRow}>
+                    <TouchableOpacity
+                      style={[styles.chip, invRol === 'mecanico' && styles.chipSelected]}
+                      onPress={() => setInvRol('mecanico')}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: invRol === 'mecanico' }}
+                    >
+                      <Text style={[styles.chipText, invRol === 'mecanico' && styles.chipTextSelected]}>Mecánico</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.chip, invRol === 'supervisor' && styles.chipSelected]}
+                      onPress={() => setInvRol('supervisor')}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: invRol === 'supervisor' }}
+                    >
+                      <Text style={[styles.chipText, invRol === 'supervisor' && styles.chipTextSelected]}>Supervisor</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              )}
+
+              {invRol === 'mecanico' ? (
+                <Text style={styles.helperText}>
+                  Entrará como mecánico y verá solo sus trabajos asignados.
+                </Text>
+              ) : !esSupervisor ? (
+                <View style={{ marginTop: E.md }}>
+                  <Text style={styles.label}>Permisos del supervisor</Text>
+                  {PERMISOS_OPCIONES.map((op) => (
+                    <View key={op.key} style={styles.permRow}>
+                      <View style={{ flex: 1, paddingRight: E.md }}>
+                        <Text style={styles.permLabel}>{op.label}</Text>
+                        <Text style={styles.permDesc}>{op.descripcion}</Text>
+                      </View>
+                      <HostSwitch
+                        value={Boolean(invPermisos[op.key])}
+                        onValueChange={(val) =>
+                          setInvPermisos((prev) => ({ ...prev, [op.key]: val }))
+                        }
+                      />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </ScrollView>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.modalCancelar]}
+                onPress={() => setInvModalVisible(false)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.modalCancelarTexto}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.modalGuardar, invSending && { opacity: 0.6 }]}
+                onPress={enviarInvitacion}
+                disabled={invSending}
+                accessibilityRole="button"
+              >
+                {invSending ? (
+                  <ActivityIndicator color="#0A0A0B" />
+                ) : (
+                  <Text style={styles.modalGuardarTexto}>Enviar invitación</Text>
+                )}
+              </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
     </SafeAreaView>
+    </FuenteMinimalContext.Provider>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background.default },
+  safe: { flex: 1, backgroundColor: '#0A0A0B' },
+  barra: { width: '100%', maxWidth: M.anchoContenido, alignSelf: 'center', paddingHorizontal: E.margen, paddingTop: E.md },
+  volver: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#141416' },
+  barraTitulo: { color: '#F5F5F7', fontSize: 17, fontFamily: FF.semibold },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  tabsWrap: {
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.xs,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-  },
-  sectionKickerFlush: {
-    flex: 1,
-    marginTop: SPACING.md,
-    marginBottom: SPACING.xs,
-  },
+  tabsWrap: { width: '100%', maxWidth: M.anchoContenido, alignSelf: 'center', paddingHorizontal: E.margen, paddingBottom: E.sm },
+  sectionHeaderRow: { marginTop: E.entreSecciones, marginBottom: E.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: E.sm },
+  sectionKickerFlush: { flex: 1, marginTop: 0, marginBottom: 0 },
+  seccionTitulo: { ...T.seccion, marginTop: 0, marginBottom: E.md },
+  tabs: { flexDirection: 'row', backgroundColor: MINIMAL.tarjeta, borderRadius: R.control, padding: E.xs, gap: E.xs, marginBottom: E.sm },
+  tab: { flex: 1, minHeight: M.controlMinimo, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: E.sm },
+  tabActiva: { backgroundColor: MINIMAL.accionSecundaria },
+  activoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: E.md, minHeight: M.controlMinimo, marginTop: E.lg, paddingTop: E.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: MINIMAL.borde },
+  activoTexto: { ...T.cuerpo, flex: 1, color: MINIMAL.tintaSuave },
+  menuBoton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  menuPuntos: { color: MINIMAL.tinta, fontSize: 24, lineHeight: 26, fontFamily: FF.semibold },
+  menuBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.65)' },
+  menuHoja: { width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: MINIMAL.tarjeta, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 32, zIndex: 1 },
+  menuOpcion: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  menuTexto: { color: MINIMAL.tinta, fontSize: 16, fontFamily: FF.regular },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -726,21 +1073,12 @@ const styles = StyleSheet.create({
     marginTop: SPACING.md,
   },
   addBtnText: { color: I.white, fontFamily: FF.semibold, marginLeft: 4 },
-  addInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: SPACING.md,
-    borderRadius: BORDERS.radius.md,
-    borderWidth: 1,
-    borderColor: withOpacity(I.primary, 0.3),
-    borderStyle: 'dashed',
-  },
-  addInlineText: { color: I.primary, fontFamily: FF.semibold, marginLeft: SPACING.sm },
-  memberCard: {
-    marginBottom: SPACING.sm,
-  },
+  addInline: { flexDirection: 'row', alignItems: 'center', gap: E.md, minHeight: 72, padding: E.xl, borderRadius: R.tarjeta, backgroundColor: MINIMAL.tarjeta },
+  addInlineText: { ...T.cuerpo, color: MINIMAL.tintaSuave, flex: 1 },
+  memberCard: { marginBottom: E.lg },
+  cardOscura: { backgroundColor: MINIMAL.tarjeta, borderWidth: 0, borderRadius: R.tarjeta, padding: E.xl },
   cardInactiva: { opacity: 0.6 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: E.sm },
   cardHeaderLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   avatar: {
     width: 44,
@@ -782,10 +1120,12 @@ const styles = StyleSheet.create({
     borderColor: withOpacity(I.primary, 0.35),
   },
   fotoPickerText: { color: I.primary, fontFamily: FF.semibold, marginLeft: 6, fontSize: 13 },
-  cardTitle: { fontFamily: FF.semibold, fontSize: 15, color: I.text },
-  cardSubtitle: { fontFamily: FF.regular, fontSize: 12, color: I.muted, marginTop: 2 },
-  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: SPACING.sm },
+  cardTitle: { ...T.seccion },
+  cardSubtitle: { ...T.secundario, marginTop: E.xs },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: E.sm, marginTop: E.lg, paddingLeft: 56 },
   chip: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
     borderRadius: BORDERS.radius.full,
@@ -796,34 +1136,16 @@ const styles = StyleSheet.create({
   },
   chipSelected: { backgroundColor: I.primary, borderColor: I.primary },
   chipText: { color: I.primary, fontFamily: FF.regular, fontSize: 13 },
-  chipTextSelected: { color: I.white, fontFamily: FF.semibold },
-  chipReadonly: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 4,
-    borderRadius: BORDERS.radius.full,
-    backgroundColor: withOpacity(I.primary, 0.1),
-    marginRight: SPACING.xs,
-    marginBottom: SPACING.xs,
-  },
-  chipReadonlyText: { color: I.primary, fontFamily: FF.regular, fontSize: 12 },
-  cardActions: { flexDirection: 'row', marginTop: SPACING.md },
-  cardActionsInline: { flexDirection: 'row', alignItems: 'center' },
-  sectionMini: { fontFamily: FF.bold, fontSize: 14, color: I.text, marginTop: SPACING.lg, marginBottom: SPACING.xs },
-  helperText: { fontFamily: FF.regular, fontSize: 12, color: I.muted, marginBottom: SPACING.xs },
+  chipTextSelected: { color: '#0A0A0B', fontFamily: FF.semibold },
+  chipReadonly: { paddingHorizontal: E.md, paddingVertical: E.xs, borderRadius: R.pildora, backgroundColor: MINIMAL.elevado },
+  chipReadonlyText: { ...T.secundario, color: MINIMAL.secundario },
+  sectionMini: { ...T.seccion, marginTop: E.xxxl, marginBottom: E.sm },
+  helperText: { ...T.secundario, marginBottom: E.sm },
   inputDisabled: { backgroundColor: withOpacity(I.text, 0.05), color: I.muted },
-  permRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: SPACING.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: withOpacity(I.text, 0.1),
-  },
-  permLabel: { fontFamily: FF.semibold, fontSize: 14, color: I.text },
-  permDesc: { fontFamily: FF.regular, fontSize: 12, color: I.muted, marginTop: 2 },
-  actionBtn: { flexDirection: 'row', alignItems: 'center', marginRight: SPACING.lg },
-  actionBtnText: { color: COLORS.primary[700], fontFamily: FF.semibold, marginLeft: 4, fontSize: 13 },
-  emptyText: { color: I.muted, fontFamily: FF.regular, fontSize: 14, paddingVertical: SPACING.md },
+  permRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: E.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: MINIMAL.borde },
+  permLabel: { ...T.cuerpo },
+  permDesc: { ...T.secundario, marginTop: E.xs },
+  emptyText: { ...T.cuerpo, color: MINIMAL.tenue, paddingVertical: E.lg },
   modalOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -832,28 +1154,32 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.4)',
   },
-  modalCard: {
-    backgroundColor: I.white,
-    borderTopLeftRadius: BORDERS.radius.lg,
-    borderTopRightRadius: BORDERS.radius.lg,
-    padding: SPACING.lg,
-    zIndex: 1,
-  },
-  modalTitle: { fontFamily: FF.bold, fontSize: 18, color: I.text, marginBottom: SPACING.md },
-  label: { fontFamily: FF.semibold, fontSize: 13, color: I.text, marginTop: SPACING.md, marginBottom: SPACING.xs },
-  input: {
-    borderWidth: 1,
-    borderColor: withOpacity(I.text, 0.15),
-    borderRadius: BORDERS.radius.md,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    fontFamily: FF.regular,
-    color: I.text,
-  },
-  modalActions: { flexDirection: 'row', marginTop: SPACING.lg, gap: SPACING.sm },
-  modalBtn: { flex: 1, paddingVertical: SPACING.md, borderRadius: BORDERS.radius.md, alignItems: 'center' },
+  modalCard: { width: '100%', maxWidth: M.anchoContenido, alignSelf: 'center', backgroundColor: MINIMAL.tarjeta, borderTopLeftRadius: R.tarjeta, borderTopRightRadius: R.tarjeta, padding: E.xl, zIndex: 1 },
+  modalTitle: { ...T.seccion, marginBottom: E.lg },
+  label: { ...T.etiqueta, marginTop: E.xl, marginBottom: E.sm },
+  input: { borderWidth: 1, borderColor: MINIMAL.bordeChip, borderRadius: R.control, paddingHorizontal: E.lg, paddingVertical: E.md, minHeight: M.control, fontSize: T.cuerpo.fontSize, fontFamily: FF.regular, color: MINIMAL.tinta, backgroundColor: MINIMAL.elevado },
+  agregar: { minHeight: M.controlMinimo, paddingHorizontal: E.md, borderRadius: R.pildora, backgroundColor: MINIMAL.elevado, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: E.xs },
+  agregarTexto: { ...T.etiqueta, color: MINIMAL.tintaSuave },
+  modalActions: { flexDirection: 'row', marginTop: E.xxl, gap: E.md },
+  modalBtn: { flex: 1, minHeight: M.control, borderRadius: R.pildora, alignItems: 'center', justifyContent: 'center' },
+  modalCancelar: { backgroundColor: '#1F1F23' },
+  modalCancelarTexto: { color: '#F5F5F7', fontSize: 16, fontFamily: FF.semibold },
+  modalGuardar: { backgroundColor: '#F5F5F7' },
+  modalGuardarTexto: { color: '#0A0A0B', fontSize: 16, fontFamily: FF.semibold },
   modalBtnGhost: { marginRight: SPACING.sm, backgroundColor: withOpacity(I.text, 0.06) },
   modalBtnGhostText: { color: I.text, fontFamily: FF.semibold },
   modalBtnPrimary: { backgroundColor: I.primary },
   modalBtnPrimaryText: { color: I.white, fontFamily: FF.semibold },
+  invSection: { marginTop: 0 },
+  invHeaderApilado: { flexDirection: 'column', alignItems: 'flex-start', gap: E.md },
+  invTituloApilado: { flex: 0 },
+  invAvatarText: { color: MINIMAL.secundario, fontFamily: FF.semibold, fontSize: 13 },
+  invActions: { flexDirection: 'row', gap: E.sm, marginTop: E.lg },
+  invActionBtn: { flex: 1, minHeight: M.controlMinimo, borderRadius: R.pildora, backgroundColor: MINIMAL.elevado, alignItems: 'center', justifyContent: 'center', paddingHorizontal: E.md },
+  invActionDanger: { borderWidth: 1, borderColor: 'rgba(229, 138, 138, 0.25)' },
+  invActionText: { color: MINIMAL.tinta, fontFamily: FF.semibold, fontSize: 14 },
+  invRoleRow: { flexDirection: 'row', gap: E.sm, marginBottom: E.md },
+  invErrorBox: { backgroundColor: 'rgba(229, 138, 138, 0.14)', borderRadius: R.control, padding: E.md, marginBottom: E.md },
+  invErrorText: { color: I.danger, fontSize: 14, fontFamily: FF.regular },
+  contenido: { width: '100%', maxWidth: M.anchoContenido, alignSelf: 'center', paddingHorizontal: E.margen, paddingTop: E.xxl, paddingBottom: E.entreSecciones },
 });

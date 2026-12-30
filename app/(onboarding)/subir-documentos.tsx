@@ -1,15 +1,7 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-  Modal,
-  Image,
-  Linking,
-  Platform,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator, Modal, Image, Linking, Platform } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { Redirect, useRootNavigationState, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -25,11 +17,12 @@ import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
 import { Card } from '@/app/design-system/components';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { showAlert, showAlertButtons, showConfirm } from '@/utils/platformAlert';
 import logger from '@/utils/logger';
+import { MINIMAL_TEXTO, MINIMAL, MINIMAL_RADIO, MINIMAL_ESPACIO } from '@/components/minimal/tokens';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 interface DocumentoInfo {
   nombre: string;
@@ -42,7 +35,7 @@ interface DocumentoInfo {
 
 const DOCS_COMUNES: DocumentoInfo[] = [
   {
-    nombre: 'Documento de Identidad (Frontal)',
+    nombre: 'Documento de identidad (frontal)',
     descripcion: 'Foto clara del frente de tu cédula o DNI',
     tipo: 'dni_frontal',
     obligatorio: true,
@@ -50,7 +43,7 @@ const DOCS_COMUNES: DocumentoInfo[] = [
     acepta: ['JPG', 'PNG', 'PDF'],
   },
   {
-    nombre: 'Documento de Identidad (Trasero)',
+    nombre: 'Documento de identidad (trasero)',
     descripcion: 'Foto clara del reverso de tu cédula o DNI',
     tipo: 'dni_trasero',
     obligatorio: true,
@@ -58,7 +51,7 @@ const DOCS_COMUNES: DocumentoInfo[] = [
     acepta: ['JPG', 'PNG', 'PDF'],
   },
   {
-    nombre: 'Licencia de Conducir',
+    nombre: 'Licencia de conducir',
     descripcion: 'Licencia de conducir vigente',
     tipo: 'licencia_conducir',
     obligatorio: true,
@@ -69,7 +62,7 @@ const DOCS_COMUNES: DocumentoInfo[] = [
 
 const DOCS_TALLER: DocumentoInfo[] = [
   {
-    nombre: 'RUT/CUIT Fiscal',
+    nombre: 'RUT fiscal',
     descripcion: 'Documento tributario oficial del negocio',
     tipo: 'rut_fiscal',
     obligatorio: true,
@@ -77,7 +70,7 @@ const DOCS_TALLER: DocumentoInfo[] = [
     acepta: ['JPG', 'PNG', 'PDF'],
   },
   {
-    nombre: 'Foto de Fachada',
+    nombre: 'Foto de fachada',
     descripcion: 'Foto exterior de tu taller (opcional)',
     tipo: 'foto_fachada',
     obligatorio: false,
@@ -85,7 +78,7 @@ const DOCS_TALLER: DocumentoInfo[] = [
     acepta: ['JPG', 'PNG'],
   },
   {
-    nombre: 'Foto Interior',
+    nombre: 'Foto interior',
     descripcion: 'Foto del interior de tu taller (opcional)',
     tipo: 'foto_interior',
     obligatorio: false,
@@ -93,7 +86,7 @@ const DOCS_TALLER: DocumentoInfo[] = [
     acepta: ['JPG', 'PNG'],
   },
   {
-    nombre: 'Foto de Equipos',
+    nombre: 'Foto de equipos',
     descripcion: 'Foto de tus herramientas y equipos (opcional)',
     tipo: 'foto_equipos',
     obligatorio: false,
@@ -104,7 +97,7 @@ const DOCS_TALLER: DocumentoInfo[] = [
 
 const DOCS_MECANICO: DocumentoInfo[] = [
   {
-    nombre: 'Foto de Herramientas',
+    nombre: 'Foto de herramientas',
     descripcion: 'Herramientas portátiles que utilizas (opcional)',
     tipo: 'foto_herramientas',
     obligatorio: false,
@@ -112,7 +105,7 @@ const DOCS_MECANICO: DocumentoInfo[] = [
     acepta: ['JPG', 'PNG'],
   },
   {
-    nombre: 'Foto de Vehículo de Trabajo',
+    nombre: 'Foto de vehículo de trabajo',
     descripcion: 'Vehículo con el que te desplazas (opcional)',
     tipo: 'foto_vehiculo',
     obligatorio: false,
@@ -180,7 +173,7 @@ export default function SubirDocumentosScreen() {
         '¿Cómo quieres agregar el documento?',
         [
           { text: 'Cancelar', style: 'cancel' },
-          { text: 'Tomar Foto', onPress: () => tomarFoto(documentoInfo) },
+          { text: 'Tomar foto', onPress: () => tomarFoto(documentoInfo) },
           { text: 'Galería', onPress: () => seleccionarImagen(documentoInfo) },
           ...(documentoInfo.acepta.includes('PDF')
             ? [{ text: 'PDF', onPress: () => seleccionarDocumento(documentoInfo) }]
@@ -527,7 +520,7 @@ export default function SubirDocumentosScreen() {
 
   const omitirDocumentosOpcionales = () => {
     showConfirm(
-      'Omitir Documentos Opcionales',
+      'Omitir Documentos opcionales',
       'Puedes agregar documentos opcionales más tarde desde tu perfil. ¿Deseas continuar?',
       {
         confirmText: 'Continuar',
@@ -549,11 +542,6 @@ export default function SubirDocumentosScreen() {
               size={24} 
               color={isObligatorio ? I.semanticDown : I.primary} 
              strokeWidth={ICON_STROKE_WIDTH} />
-            {isObligatorio && (
-              <View style={styles.obligatorioIndicador}>
-                <Text style={styles.obligatorioTexto}>*</Text>
-              </View>
-            )}
           </View>
           <View style={styles.documentoInfo}>
             <Text style={styles.documentoNombre}>{documentoInfo.nombre}</Text>
@@ -609,16 +597,16 @@ export default function SubirDocumentosScreen() {
     ).length;
 
     return (
-      <Card elevated padding="host" style={styles.progresoContainer}>
-        <Text style={styles.progresoTitulo}>Progreso de Documentación</Text>
+      <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.progresoContainer]}>
+        <Text style={styles.progresoTitulo}>Progreso de documentación</Text>
         
         <View style={styles.progresoItem}>
-          <Text style={styles.progresoLabel}>Documentos Obligatorios:</Text>
+          <Text style={styles.progresoLabel}>Documentos obligatorios:</Text>
           <Text style={styles.progresoValor}>{obligatoriosSubidos}/{obligatoriosTotal}</Text>
         </View>
         
         <View style={styles.progresoItem}>
-          <Text style={styles.progresoLabel}>Documentos Opcionales:</Text>
+          <Text style={styles.progresoLabel}>Documentos opcionales:</Text>
           <Text style={styles.progresoValor}>{opcionalesSubidos}/{opcionalesTotal}</Text>
         </View>
 
@@ -647,12 +635,12 @@ export default function SubirDocumentosScreen() {
           
           <TouchableOpacity style={styles.modalOpcion} onPress={() => tipoDocumentoActual && tomarFoto(tipoDocumentoActual)}>
             <InstitutionalIcon name="camera" size={24} color={I.primary}  strokeWidth={ICON_STROKE_WIDTH} />
-            <Text style={styles.modalOpcionTexto}>Tomar Foto</Text>
+            <Text style={styles.modalOpcionTexto}>Tomar foto</Text>
           </TouchableOpacity>
           
           <TouchableOpacity style={styles.modalOpcion} onPress={() => tipoDocumentoActual && seleccionarImagen(tipoDocumentoActual)}>
             <InstitutionalIcon name="image" size={24} color={I.primary}  strokeWidth={ICON_STROKE_WIDTH} />
-            <Text style={styles.modalOpcionTexto}>Seleccionar de Galería</Text>
+            <Text style={styles.modalOpcionTexto}>Seleccionar de galería</Text>
           </TouchableOpacity>
           
           {tipoDocumentoActual?.acepta.includes('PDF') && (
@@ -733,7 +721,7 @@ export default function SubirDocumentosScreen() {
     <>
       <OnboardingScreenLayout footer={footer}>
         <OnboardingHeader
-          title="Subir Documentos"
+          title="Subir documentos"
           subtitle="Completa tu documentación para activar tu cuenta"
           currentStep={1}
           totalSteps={1}
@@ -743,24 +731,24 @@ export default function SubirDocumentosScreen() {
 
         {renderProgreso()}
 
-        <Card elevated padding="host" style={styles.seccionContainer}>
+        <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.seccionContainer]}>
           <View style={styles.seccionHeader}>
             <InstitutionalIcon name="alert-circle" size={24} color={I.semanticDown}  strokeWidth={ICON_STROKE_WIDTH} />
-            <Text style={styles.seccionTitulo}>Documentos Obligatorios</Text>
+            <Text style={styles.seccionTitulo}>Documentos obligatorios</Text>
           </View>
           <Text style={styles.seccionDescripcion}>
-            Estos documentos son requeridos para verificar tu identidad y activar tu cuenta.
+            Necesarios para activar tu cuenta.
           </Text>
           {getDocumentosObligatorios().map(renderDocumento)}
         </Card>
 
-        <Card elevated padding="host" style={styles.seccionContainer}>
+        <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.seccionContainer]}>
           <View style={styles.seccionHeader}>
             <InstitutionalIcon name="information-circle" size={24} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-            <Text style={styles.seccionTitulo}>Documentos Opcionales</Text>
+            <Text style={styles.seccionTitulo}>Documentos opcionales</Text>
           </View>
           <Text style={styles.seccionDescripcion}>
-            Estos documentos ayudan a generar más confianza con los clientes.
+            Ayudan a generar confianza en tus clientes.
           </Text>
           {getDocumentosOpcionales().map(renderDocumento)}
         </Card>
@@ -780,10 +768,10 @@ export default function SubirDocumentosScreen() {
 
 const styles = StyleSheet.create({
   progresoContainer: {
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   progresoTitulo: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginBottom: 15,
@@ -795,11 +783,11 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   progresoLabel: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.body,
   },
   progresoValor: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
     color: I.ink,
   },
@@ -815,7 +803,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   seccionContainer: {
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   seccionHeader: {
     flexDirection: 'row',
@@ -823,13 +811,13 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   seccionTitulo: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginLeft: 10,
   },
   seccionDescripcion: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.body,
     marginBottom: 20,
     lineHeight: 20,
@@ -849,38 +837,22 @@ const styles = StyleSheet.create({
     position: 'relative',
     marginRight: 15,
   },
-  obligatorioIndicador: {
-    position: 'absolute',
-    top: -5,
-    right: -5,
-    backgroundColor: I.semanticDown,
-    borderRadius: 8,
-    width: 16,
-    height: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  obligatorioTexto: {
-    color: I.onPrimary,
-    fontSize: 10,
-    fontWeight: 'bold',
-  },
   documentoInfo: {
     flex: 1,
   },
   documentoNombre: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginBottom: 5,
   },
   documentoDescripcion: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.body,
     marginBottom: 5,
   },
   documentoFormatos: {
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.mutedSoft,
     fontStyle: 'italic',
   },
@@ -894,7 +866,7 @@ const styles = StyleSheet.create({
   subiendoseTexto: {
     color: I.primary,
     marginLeft: 10,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
   },
   subido: {
     flexDirection: 'row',
@@ -903,7 +875,7 @@ const styles = StyleSheet.create({
   subidoTexto: {
     color: I.semanticUp,
     marginLeft: 10,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
   },
   error: {
@@ -911,7 +883,7 @@ const styles = StyleSheet.create({
   },
   errorTexto: {
     color: I.semanticDown,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     marginTop: 5,
   },
   reintentarButton: {
@@ -923,7 +895,7 @@ const styles = StyleSheet.create({
   },
   reintentarTexto: {
     color: I.onPrimary,
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
   },
   subirButton: {
@@ -938,8 +910,8 @@ const styles = StyleSheet.create({
     backgroundColor: I.semanticDown,
   },
   subirButtonTexto: {
-    color: I.onPrimary,
-    fontSize: 14,
+    color: '#0A0A0B',
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
     marginLeft: 8,
   },
@@ -953,17 +925,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   completarButtonTexto: {
-    color: I.onPrimary,
-    fontSize: 16,
+    color: '#0A0A0B',
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     fontWeight: 'bold',
   },
   ayudaContainer: {
     alignItems: 'center',
   },
   ayudaTexto: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.semanticDown,
-    textAlign: 'center',
+    textAlign: 'left',
     marginBottom: 15,
   },
   ayudaButton: {
@@ -975,7 +947,7 @@ const styles = StyleSheet.create({
   },
   ayudaButtonTexto: {
     color: I.onPrimary,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
   },
   progresoSubida: {
@@ -986,7 +958,7 @@ const styles = StyleSheet.create({
   },
   progresoTexto: {
     marginLeft: 10,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.primary,
   },
   modalOverlay: {
@@ -1003,7 +975,7 @@ const styles = StyleSheet.create({
     maxWidth: 300,
   },
   modalTitulo: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginBottom: 20,
@@ -1018,7 +990,7 @@ const styles = StyleSheet.create({
     borderBottomColor: I.hairline,
   },
   modalOpcionTexto: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     color: I.ink,
     marginLeft: 15,
   },
@@ -1028,7 +1000,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   modalCancelarTexto: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     color: I.semanticDown,
     fontWeight: 'bold',
   },

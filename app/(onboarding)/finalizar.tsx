@@ -1,11 +1,7 @@
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { onboardingAPI, tallerAPI, mecanicoAPI, documentosAPI, especialidadesAPI, authAPI } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
@@ -20,11 +16,12 @@ import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS, withOpacity } from '@/app/design-system/tokens';
 import { Card } from '@/app/design-system/components';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 import { showAlert, showAlertButtons } from '@/utils/platformAlert';
 import logger from '@/utils/logger';
+import { MINIMAL_TEXTO, MINIMAL, MINIMAL_RADIO, MINIMAL_ESPACIO } from '@/components/minimal/tokens';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 export default function FinalizarOnboardingScreen() {
   const { tipo, modalidad_atencion, especialidades, marcas, documentos, ...otherParams } = useLocalSearchParams();
@@ -705,7 +702,7 @@ export default function FinalizarOnboardingScreen() {
       }
     >
       <OnboardingHeader
-          title="Finalizar Registro"
+          title="Finalizar registro"
           subtitle="Revisa tu información y completa el registro"
           currentStep={7}
           totalSteps={7}
@@ -713,7 +710,7 @@ export default function FinalizarOnboardingScreen() {
           backPath={getBackPath()}
         />
 
-        <Card elevated padding="host" style={styles.resumenContainer}>
+        <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.resumenContainer]}>
           <Text style={styles.resumenTitle}>Resumen de tu perfil</Text>
           
           <View style={styles.datoContainer}>
@@ -764,7 +761,7 @@ export default function FinalizarOnboardingScreen() {
           )}
           {datosCompletos.marcas && datosCompletos.marcas.length > 0 && (
             <View style={styles.datoContainer}>
-              <Text style={styles.datoLabel}>Marcas Atendidas:</Text>
+              <Text style={styles.datoLabel}>Marcas atendidas:</Text>
               <Text style={styles.datoValor}>
                 {datosCompletos.marcas.length} marca(s) de vehículos
               </Text>
@@ -789,7 +786,7 @@ export default function FinalizarOnboardingScreen() {
         </Card>
 
       <OnboardingNotice>
-        Al finalizar crearemos tu perfil, subiremos tus documentos y nuestro equipo revisará tu información. Te avisaremos por correo cuando tu cuenta esté verificada.
+        Te avisaremos por correo cuando verifiquemos tu cuenta.
       </OnboardingNotice>
 
       {isSubmitting && progresoSubida ? (
@@ -819,14 +816,14 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 16,
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     color: I.muted,
   },
   resumenContainer: {
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   resumenTitle: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: '600',
     color: I.ink,
     marginBottom: 16,
@@ -835,13 +832,13 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   resumenSectionTitle: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: '600',
     color: I.body,
     marginBottom: 8,
   },
   resumenText: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.muted,
     lineHeight: 20,
     marginBottom: 4,
@@ -855,7 +852,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   resumenBadgeText: {
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.primaryActive,
     fontWeight: '600',
   },
@@ -869,7 +866,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   especialidadText: {
-    fontSize: 13,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.ink,
     fontWeight: '500',
   },
@@ -883,7 +880,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   marcaText: {
-    fontSize: 13,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.ink,
     fontWeight: '500',
   },
@@ -900,7 +897,7 @@ const styles = StyleSheet.create({
   },
   documentoText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.ink,
     marginLeft: 8,
   },
@@ -915,7 +912,7 @@ const styles = StyleSheet.create({
   },
   estadoText: {
     marginLeft: 12,
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     color: I.semanticUp,
     fontWeight: '600',
   },
@@ -930,7 +927,7 @@ const styles = StyleSheet.create({
   },
   finalizarButtonText: {
     color: I.onPrimary,
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     fontWeight: '600',
   },
   buttonLoader: {
@@ -948,13 +945,13 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   infoTitle: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: '600',
     color: I.primaryActive,
     marginBottom: 4,
   },
   infoDescription: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.primaryActive,
     lineHeight: 20,
   },
@@ -962,7 +959,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
     backgroundColor: I.surfaceSoft,
     padding: 12,
     borderRadius: 8,
@@ -971,7 +968,7 @@ const styles = StyleSheet.create({
   },
   progresoTexto: {
     marginLeft: 8,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.primary,
     fontWeight: '500',
   },
@@ -983,12 +980,12 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   datoLabel: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.muted,
     marginBottom: 4,
   },
   datoValor: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     color: I.ink,
     fontWeight: '500',
   },

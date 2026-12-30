@@ -1,25 +1,11 @@
 import React from 'react';
-import { View, Text } from 'react-native';
-import { InstitutionalIcon } from '@/components/ui/InstitutionalIcon';
-import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
-import { COLORS } from '@/app/design-system/tokens';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
+import { View } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
 
-const I = COLORS.institutional;
-
-type Props = {
-  children: React.ReactNode;
-};
-
-export default function OnboardingNotice({ children }: Props) {
+export default function OnboardingNotice({ children }: { children: React.ReactNode }) {
   return (
-    <View style={onboardingStyles.notice}>
-      <InstitutionalIcon
-        name="information-circle"
-        size={20}
-        color={I.primary}
-        strokeWidth={ICON_STROKE_WIDTH}
-      />
+    <View style={{ marginBottom: 12 }}>
       <Text style={onboardingStyles.noticeText}>{children}</Text>
     </View>
   );

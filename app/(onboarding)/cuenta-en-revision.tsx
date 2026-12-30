@@ -1,12 +1,9 @@
+import EncabezadoMinimal from '@/components/minimal/EncabezadoMinimal';
+import { MINIMAL, MINIMAL_RADIO, MINIMAL_ESPACIO, MINIMAL_TEXTO } from '@/components/minimal/tokens';
+import { ONBOARDING_OSCURO } from '@/components/minimal/paletaOnboarding';
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  RefreshControl,
-  ActivityIndicator,
-} from 'react-native';
+import { View, TouchableOpacity, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
+import { TextoOnboarding as Text } from '@/components/minimal/textoOnboarding';
 import { Redirect, useRootNavigationState, useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { OnboardingScreenLayout } from '@/components/onboarding';
@@ -15,11 +12,11 @@ import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
 import { COLORS } from '@/app/design-system/tokens';
 import { Card } from '@/app/design-system/components';
 import { institutionalStatusColors } from '@/app/design-system/styles/institutionalSemantic';
-import { onboardingStyles } from '@/app/design-system/styles/onboarding';
-import { InstitutionalButton } from '@/app/design-system/components/InstitutionalButton';
+import { onboardingStyles } from '@/components/minimal/onboardingOscuro';
+import OnboardingPrimaryButton from '@/components/onboarding/OnboardingPrimaryButton';
 import logger from '@/utils/logger';
 
-const I = COLORS.institutional;
+const I = ONBOARDING_OSCURO;
 
 interface EstadisticasDocumentos {
   totalSubidos: number;
@@ -70,17 +67,17 @@ export default function CuentaEnRevisionScreen() {
   const obtenerEstadoTexto = (estado: string) => {
     switch (estado) {
       case 'pendiente':
-        return 'Pendiente de Revisión';
+        return 'Pendiente de revisión';
       case 'en_revision':
-        return 'En Revisión';
+        return 'En revisión';
       case 'revision_documentos':
-        return 'Revisión de Documentos';
+        return 'Revisión de documentos';
       case 'verificado':
         return 'Verificado';
       case 'rechazado':
         return 'Rechazado';
       default:
-        return 'Pendiente de Revisión';
+        return 'Pendiente de revisión';
     }
   };
 
@@ -138,13 +135,13 @@ export default function CuentaEnRevisionScreen() {
   const obtenerMensajeSecundario = (estado: string) => {
     switch (estado) {
       case 'pendiente':
-        return 'Recibirás una notificación cuando iniciemos la revisión. Este proceso puede tomar de 1 a 3 días hábiles.';
+        return 'Te notificaremos en 1 a 3 días hábiles.';
       case 'en_revision':
-        return 'Este proceso puede tomar de 1 a 2 días hábiles. Te notificaremos del progreso.';
+        return 'Te notificaremos en 1 a 2 días hábiles.';
       case 'revision_documentos':
-        return 'Verificamos que tus documentos sean auténticos y estén vigentes. Este proceso puede tomar hasta 24 horas.';
+        return 'La verificación puede tomar hasta 24 horas.';
       case 'verificado':
-        return 'Ya puedes empezar a recibir órdenes de servicio. Te notificaremos cuando tengas nuevas solicitudes.';
+        return 'Ya puedes recibir órdenes de servicio.';
       case 'rechazado':
         return 'Revisa los comentarios de nuestro equipo y corrige la información requerida.';
       default:
@@ -170,7 +167,7 @@ export default function CuentaEnRevisionScreen() {
     const icono = obtenerEstadoIcono(estado);
     
     return (
-      <Card elevated padding="host" style={[styles.estadoCard, { borderLeftColor: color }]}>
+      <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.estadoCard, { borderLeftColor: color }]}>
         <View style={styles.estadoHeader}>
           <InstitutionalIcon name={icono as any} size={32} color={color}  strokeWidth={ICON_STROKE_WIDTH} />
           <View style={styles.estadoInfo}>
@@ -199,14 +196,14 @@ export default function CuentaEnRevisionScreen() {
     const nombre = estadoProveedor?.nombre || 'Tu negocio';
     
     return (
-      <Card elevated padding="host" style={styles.infoCard}>
+      <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.infoCard]}>
         <View style={styles.infoHeader}>
           <InstitutionalIcon 
             name={tipoProveedor === 'taller' ? 'business-outline' : 'person-outline'} 
             size={24} 
             color={I.primary} 
            strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.infoTitulo}>Información del Perfil</Text>
+          <Text style={styles.infoTitulo}>Información del perfil</Text>
         </View>
         
         <View style={styles.infoDetalle}>
@@ -217,12 +214,12 @@ export default function CuentaEnRevisionScreen() {
         <View style={styles.infoDetalle}>
           <Text style={styles.infoLabel}>Tipo:</Text>
           <Text style={styles.infoValor}>
-            {tipoProveedor === 'taller' ? 'Taller Mecánico' : 'Mecánico a Domicilio'}
+            {tipoProveedor === 'taller' ? 'Taller mecánico' : 'Mecánico a domicilio'}
           </Text>
         </View>
         
         <View style={styles.infoDetalle}>
-          <Text style={styles.infoLabel}>Estado del Onboarding:</Text>
+          <Text style={styles.infoLabel}>Estado del registro:</Text>
           <Text style={[styles.infoValor, { color: I.semanticUp }]}>
             {estadoProveedor?.onboarding_completado ? 'Completado' : 'Pendiente'}
           </Text>
@@ -239,14 +236,14 @@ export default function CuentaEnRevisionScreen() {
     const docColor = documentosEnProceso ? I.semanticUp : institutionalStatusColors('warning').icon;
 
     return (
-      <Card elevated padding="host" style={styles.documentosCard}>
+      <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.documentosCard]}>
         <View style={styles.documentosHeader}>
           <InstitutionalIcon 
             name="document-text-outline" 
             size={24} 
             color={docColor}
            strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.documentosTitulo}>Estado de Documentos</Text>
+          <Text style={styles.documentosTitulo}>Estado de documentos</Text>
         </View>
         
         <View style={styles.documentosStatus}>
@@ -259,20 +256,14 @@ export default function CuentaEnRevisionScreen() {
             styles.documentosTexto,
             { color: docColor }
           ]}>
-            {documentosEnProceso ? 'Documentos en Revisión' : 'Documentos Pendientes'}
+            {documentosEnProceso ? 'Documentos en revisión' : 'Documentos pendientes'}
           </Text>
         </View>
         
         {!documentosEnProceso && (
-          <InstitutionalButton
-            label="Subir Documentos"
+          <OnboardingPrimaryButton
+            label="Subir documentos"
             onPress={irASubirDocumentos}
-            variant="primary"
-            size="compact"
-            leading={
-              <InstitutionalIcon name="cloud-upload-outline" size={20} color={I.onPrimary} strokeWidth={ICON_STROKE_WIDTH} />
-            }
-            style={{ alignSelf: 'stretch' }}
           />
         )}
       </Card>
@@ -285,14 +276,9 @@ export default function CuentaEnRevisionScreen() {
     return (
       <View style={styles.accionesContainer}>
         {cuentaAprobada ? (
-          <InstitutionalButton
-            label="Ir a la Aplicación"
+          <OnboardingPrimaryButton
+            label="Ir a la aplicación"
             onPress={irAInicio}
-            variant="success"
-            leading={
-              <InstitutionalIcon name="home-outline" size={20} color={I.onPrimary} strokeWidth={ICON_STROKE_WIDTH} />
-            }
-            style={{ width: '100%' }}
           />
         ) : (
           <View style={styles.accionesDisponibles}>
@@ -301,7 +287,7 @@ export default function CuentaEnRevisionScreen() {
               onPress={onRefresh}
             >
               <InstitutionalIcon name="refresh-outline" size={20} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-              <Text style={styles.accionSecundariaTexto}>Actualizar Estado</Text>
+              <Text style={styles.accionSecundariaTexto}>Actualizar estado</Text>
             </TouchableOpacity>
             
             <TouchableOpacity 
@@ -310,7 +296,7 @@ export default function CuentaEnRevisionScreen() {
             >
               <InstitutionalIcon name="log-out-outline" size={20} color={I.semanticDown} strokeWidth={ICON_STROKE_WIDTH} />
               <Text style={[styles.accionSecundariaTexto, { color: I.semanticDown }]}>
-                Cerrar Sesión
+                Cerrar sesión
               </Text>
             </TouchableOpacity>
           </View>
@@ -325,25 +311,18 @@ export default function CuentaEnRevisionScreen() {
         refreshControl: <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />,
       }}
     >
-      <View style={styles.header}>
-        <InstitutionalIcon name="shield-checkmark-outline" size={64} color={I.primary} strokeWidth={ICON_STROKE_WIDTH} />
-          <Text style={styles.headerTitulo}>Estado de tu Cuenta</Text>
-          <Text style={styles.headerSubtitulo}>
-            Verificación de Proveedor
-          </Text>
-        </View>
+      <EncabezadoMinimal title="Estado de tu cuenta" subtitle="Verificación de proveedor" />
 
         {renderEstadoCard()}
         {renderInformacionPerfil()}
         {renderDocumentosStatus()}
         {renderAcciones()}
 
-        <Card elevated padding="host" style={styles.ayudaContainer}>
+        <Card elevated padding="host" style={[{ backgroundColor: MINIMAL.tarjeta, borderColor: MINIMAL.borde, borderRadius: MINIMAL_RADIO.tarjeta, padding: MINIMAL_ESPACIO.xl, marginBottom: MINIMAL_ESPACIO.xxl }, styles.ayudaContainer]}>
           <InstitutionalIcon name="help-circle-outline" size={24} color={I.mutedSoft} strokeWidth={ICON_STROKE_WIDTH} />
           <Text style={styles.ayudaTitulo}>¿Necesitas ayuda?</Text>
           <Text style={styles.ayudaTexto}>
-            Si tienes preguntas sobre el proceso de verificación o necesitas actualizar tu información, 
-            contáctanos a través de nuestro soporte técnico.
+            Contacta a nuestro equipo de soporte.
           </Text>
         </Card>
     </OnboardingScreenLayout>
@@ -356,18 +335,18 @@ const styles = StyleSheet.create({
     marginBottom: 30,
   },
   headerTitulo: {
-    fontSize: 24,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginTop: 15,
     marginBottom: 5,
   },
   headerSubtitulo: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     color: I.body,
   },
   estadoCard: {
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
     borderLeftWidth: 4,
   },
   estadoHeader: {
@@ -380,27 +359,27 @@ const styles = StyleSheet.create({
     marginLeft: 15,
   },
   estadoTitulo: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     marginBottom: 5,
   },
   estadoFecha: {
-    fontSize: 12,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.mutedSoft,
   },
   estadoMensaje: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.cuerpo.fontSize,
     color: I.ink,
     marginBottom: 10,
     lineHeight: 22,
   },
   estadoDetalle: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.body,
     lineHeight: 20,
   },
   infoCard: {
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   infoHeader: {
     flexDirection: 'row',
@@ -408,7 +387,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   infoTitulo: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginLeft: 10,
@@ -420,16 +399,16 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   infoLabel: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.body,
   },
   infoValor: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
     color: I.ink,
   },
   documentosCard: {
-    marginBottom: 20,
+    marginBottom: MINIMAL_ESPACIO.xxl,
   },
   documentosHeader: {
     flexDirection: 'row',
@@ -437,7 +416,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   documentosTitulo: {
-    fontSize: 18,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginLeft: 10,
@@ -448,7 +427,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   documentosTexto: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
     marginLeft: 10,
   },
@@ -471,7 +450,7 @@ const styles = StyleSheet.create({
   },
   accionSecundariaTexto: {
     color: I.primary,
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     fontWeight: 'bold',
     marginLeft: 8,
   },
@@ -479,16 +458,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   ayudaTitulo: {
-    fontSize: 16,
+    fontSize: MINIMAL_TEXTO.seccion.fontSize,
     fontWeight: 'bold',
     color: I.ink,
     marginTop: 10,
     marginBottom: 10,
   },
   ayudaTexto: {
-    fontSize: 14,
+    fontSize: MINIMAL_TEXTO.secundario.fontSize,
     color: I.body,
-    textAlign: 'center',
+    textAlign: 'left',
     lineHeight: 20,
   },
 }); 
