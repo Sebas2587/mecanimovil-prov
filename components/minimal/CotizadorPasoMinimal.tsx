@@ -331,6 +331,56 @@ export function fusionarResultadoSegundoPlano(
   return out;
 }
 
+/** Desglose para el taller: precio en tienda, formato, cantidad, margen y precio final. */
+export function textoTransparenciaPrecio(rep: RepuestoCotizacion): string {
+  if (!rep || !rep.url_producto || !(Number(rep.precio_tienda_clp || 0) > 0)) return '';
+  const fmt = (n: number) => formatearMontoCLP(Math.round(n));
+  const partes: string[] = [];
+  const formato = Number(rep.formato_venta_litros || 0);
+  const envases = Array.isArray(rep.envases) ? rep.envases : [];
+  const formatos = new Set(envases.map((e) => Number(e.litros)));
+  const mixtos = formatos.size > 1;
+  const cantidad = Math.max(1, Number(rep.cantidad) || 1);
+  if (mixtos) {
+    const detalleTienda = envases.map((e) => `${e.litros} L a ${fmt(Number(e.precio_tienda_clp || 0))}`).join(' + ');
+    const sumaTienda = envases.reduce((acc, e) => acc + Number(e.precio_tienda_clp || 0), 0);
+    partes.push(`En tienda: ${detalleTienda} = ${fmt(sumaTienda)}`);
+  } else {
+    const tienda = Number(rep.precio_tienda_unitario_clp || rep.precio_tienda_clp || 0);
+    partes.push(`En tienda: ${fmt(tienda)}${formato > 0 ? ` por envase de ${formato} L` : ' por unidad'}`);
+  }
+  if (formato > 0) {
+    const req = Number(rep.litros_requeridos || 0);
+    if (req > 0 && envases.length) {
+      const cuenta = new Map<number, number>();
+      envases.forEach((e) => cuenta.set(Number(e.litros), (cuenta.get(Number(e.litros)) || 0) + 1));
+      const detalle = Array.from(cuenta.entries()).map(([l, n]) => `${n} × ${l} L`).join(' + ');
+      partes.push(`Requiere ${req} L: ${detalle}`);
+    } else {
+      partes.push('Litros requeridos por confirmar');
+    }
+  }
+  const margen = Number(rep.margen_aplicado_pct || 0);
+  if (margen > 0) partes.push(`Margen ${margen}%`);
+  const unitario = Number(rep.precio_unitario_clp || 0);
+  if (mixtos) {
+    partes.push(`Final al cliente: ${fmt(unitario * cantidad)} por ${cantidad} envases (promedio ${fmt(unitario)} por envase)`);
+  } else {
+    partes.push(`Final al cliente: ${fmt(unitario)} por ${formato > 0 ? 'envase' : 'unidad'}`);
+  }
+  partes.push(rep.precio_tienda_verificado ? 'Precio verificado en la ficha' : 'Precio de tienda sin verificar');
+  const motivos = (rep.motivos_por_confirmar || []).filter((m) => typeof m === 'string' && m.trim());
+  if (motivos.length) partes.push(`Por confirmar: ${motivos.join(' ')}`);
+  return partes.join(' · ');
+}
+
+/** Cantidad en envases cuando la línea se vende por formato (p. ej. bidón de 4 L). */
+export function etiquetaCantidadRepuesto(rep: RepuestoCotizacion): string {
+  const n = Math.max(1, redondearCLP(rep.cantidad) || 1);
+  if (Number(rep.formato_venta_litros || 0) > 0) return n === 1 ? '1 envase' : `${n} envases`;
+  return n === 1 ? '1 unidad' : `${n} unidades`;
+}
+
 export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
   const {
     visible,
@@ -1811,7 +1861,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                                 });
                               }}
                               disabled={!editable}
-                              style={styles.itemRow}
+                              style={[styles.itemRow, textoTransparenciaPrecio(rep) ? styles.itemRowConDesglose : null]}
                               accessibilityRole={editable ? 'button' : 'text'}
                               accessibilityLabel={`${rep.nombre}, ${sub != null ? formatearMontoCLP(sub) : 'Sin precio'}`}
                               testID={`cotizador-minimal-rep-${key}`}
@@ -1821,9 +1871,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                                   {rep.nombre || 'Repuesto'}
                                 </TextoMinimal>
                                 <TextoMinimal size={13} color={MINIMAL.apagado} style={styles.unidad}>
-                                  {Math.max(1, redondearCLP(rep.cantidad) || 1) === 1
-                                    ? '1 unidad'
-                                    : `${Math.max(1, redondearCLP(rep.cantidad) || 1)} unidades`}
+                                  {etiquetaCantidadRepuesto(rep)}
                                   {rep.url_producto
                                     ? (rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml
                                         ? ` · ${rep.casa_repuesto_nombre || rep.proveedor_nombre || rep.tienda_ml}`
@@ -1865,6 +1913,11 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                               >
                                 {sub == null || sub <= 0 ? 'Sin precio' : formatearMontoCLP(sub)}
                               </TextoMinimal>
+                              {textoTransparenciaPrecio(rep) ? (
+                                <TextoMinimal size={12} color={MINIMAL.apagado} style={styles.desglosePrecio} testID={`cotizador-minimal-transparencia-${key}`}>
+                                  {textoTransparenciaPrecio(rep)}
+                                </TextoMinimal>
+                              ) : null}
                             </Pressable>
                           );
                         })
@@ -3105,6 +3158,13 @@ const styles = StyleSheet.create({
   catLabel: {
     marginTop: 14,
     marginBottom: 4,
+  },
+  itemRowConDesglose: {
+    flexWrap: 'wrap',
+  },
+  desglosePrecio: {
+    width: '100%',
+    marginTop: 4,
   },
   itemRow: {
     minHeight: 48,

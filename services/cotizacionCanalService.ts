@@ -166,6 +166,17 @@ export interface LineaPendientePrecio {
 }
 
 export interface RepuestoCotizacion {
+  /** Precio del envase en la tienda enlazada, sin margen (solo taller). */
+  precio_tienda_clp?: number | null;
+  precio_tienda_unitario_clp?: number | null;
+  precio_tienda_verificado?: boolean;
+  precio_verificado_en?: string;
+  formato_venta_litros?: number | null;
+  litros_requeridos?: number | null;
+  litros_requeridos_origen?: string;
+  envases?: { litros: number; precio_tienda_clp: number }[];
+  margen_aplicado_pct?: number | null;
+  motivos_por_confirmar?: string[];
   id?: string;
   nombre: string;
   cantidad: number;
