@@ -39,6 +39,7 @@ import { useFuenteMinimal } from '@/components/minimal/fuente';
 import { MINIMAL } from '@/components/minimal/tokens';
 import { VEHICULO_PATENTE_VACIO } from '@/components/chats/VehiculoPatenteSection';
 import { CotizadorPasoMinimal } from '@/components/minimal/CotizadorPasoMinimal';
+import { AgendarCitaMinimalSheet } from '@/components/minimal/AgendarCitaMinimalSheet';
 import { DetalleCotizacionMinimal } from '@/components/minimal/DetalleCotizacionMinimal';
 import cotizacionCanalService, {
   adicionalRequiereFecha,
@@ -137,6 +138,7 @@ export default function CotizacionCanalDetalleScreen() {
   const [cancelandoBusqueda, setCancelandoBusqueda] = useState(false);
   const [editando, setEditando] = useState(false);
   const [modoEditorCompleto, setModoEditorCompleto] = useState(false);
+  const [agendarAbierto, setAgendarAbierto] = useState(false);
 
   useEffect(() => {
     if (!data) return;
@@ -176,6 +178,7 @@ export default function CotizacionCanalDetalleScreen() {
   useEffect(() => {
     setEditando(false);
     setModoEditorCompleto(false);
+    setAgendarAbierto(false);
   }, [parsedId]);
 
   const holdPrecios = shouldHoldRevealForPrecios(data) && !holdExpired;
@@ -749,9 +752,7 @@ export default function CotizacionCanalDetalleScreen() {
           onCorregir={() => void corregirCotizacion()}
           onCerrarCaso={cerrarCaso}
           onAgendarCita={() => {
-            if (draft.cita_personal_id) {
-              router.push(`/cita-agenda-personal/${draft.cita_personal_id}?agendar=1`);
-            }
+            setAgendarAbierto(true);
           }}
           onVerCita={() => {
             if (draft.cita_personal_id) {
@@ -769,6 +770,16 @@ export default function CotizacionCanalDetalleScreen() {
             }
           }}
           onAbrirEditorCompleto={() => setModoEditorCompleto(true)}
+        />
+        <AgendarCitaMinimalSheet
+          visible={agendarAbierto}
+          cotizacion={draft}
+          citaId={draft.cita_personal_id ?? draft.cita_origen_id ?? null}
+          onClose={() => setAgendarAbierto(false)}
+          onAgendada={() => {
+            void refetch();
+          }}
+          onAbrirAgendaCompleta={(cid) => router.push(`/cita-agenda-personal/${cid}?agendar=1`)}
         />
         {previewModal}
       </View>

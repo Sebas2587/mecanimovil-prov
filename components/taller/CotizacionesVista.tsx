@@ -30,6 +30,7 @@ import { PIPELINE_COMERCIAL_QUERY_KEY } from '@/hooks/usePipelineComercialQuery'
 import { useTallerShell } from '@/components/navigation/TallerShellContext';
 import type { CotizacionCanal } from '@/services/cotizacionCanalService';
 import { CotizacionDetalleSheet } from '@/components/taller/CotizacionDetalleSheet';
+import { AgendarCitaMinimalSheet } from '@/components/minimal/AgendarCitaMinimalSheet';
 import {
   ANCHO_ACCION_MINIMAL,
   FilaDeslizableMinimal,
@@ -105,6 +106,7 @@ export function CotizacionesVista({ estadoInicial }: Props) {
   const [buscadorAbierto, setBuscadorAbierto] = useState(false);
   const [ocultarPruebas, setOcultarPruebas] = useState(true);
   const [abiertaId, setAbiertaId] = useState<number | null>(null);
+  const [agendarCotizacion, setAgendarCotizacion] = useState<CotizacionCanal | null>(null);
 
   useEffect(() => {
     const handle = setTimeout(() => setConsulta(busqueda.trim()), 300);
@@ -190,8 +192,12 @@ export function CotizacionesVista({ estadoInicial }: Props) {
   const agendar = useCallback((cotizacion: CotizacionCanal) => {
     haptics.medio();
     const citaId = cotizacion.cita_personal_id || cotizacion.cita_origen_id;
-    if (citaId) {
+    if (cotizacion.tiene_horario_agendado && citaId) {
       router.push(`/cita-agenda-personal/${citaId}`);
+      return;
+    }
+    if (cotizacion.estado === 'aceptada' || citaId) {
+      setAgendarCotizacion(cotizacion);
       return;
     }
     router.push(`/cotizacion-canal/${cotizacion.id}`);
@@ -501,7 +507,23 @@ export function CotizacionesVista({ estadoInicial }: Props) {
           )}
         />
 
-        <CotizacionDetalleSheet cotizacionId={abiertaId} onClose={cerrarSheet} />
+        <CotizacionDetalleSheet
+          cotizacionId={abiertaId}
+          onClose={cerrarSheet}
+          oscuro
+          onAgendarCotizacion={setAgendarCotizacion}
+        />
+
+        <AgendarCitaMinimalSheet
+          visible={agendarCotizacion != null}
+          cotizacion={agendarCotizacion}
+          citaId={agendarCotizacion?.cita_personal_id ?? agendarCotizacion?.cita_origen_id ?? null}
+          onClose={() => setAgendarCotizacion(null)}
+          onAgendada={() => {
+            void query.refetch();
+          }}
+          onAbrirAgendaCompleta={(cid) => router.push(`/cita-agenda-personal/${cid}?agendar=1`)}
+        />
       </View>
     </FuenteMinimalContext.Provider>
   );

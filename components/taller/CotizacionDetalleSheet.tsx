@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { BottomSheet } from '@/design-system/components/BottomSheet';
+import { CotizacionHojaRapidaMinimal } from '@/components/minimal/CotizacionHojaRapidaMinimal';
 import { InstitutionalText } from '@/design-system/components/InstitutionalText';
 import { BORDERS, COLORS, SPACING } from '@/app/design-system/tokens';
 import { ICON_STROKE_WIDTH } from '@/design-system/iconography';
@@ -59,9 +60,13 @@ const I = COLORS.institutional;
 type Props = {
   cotizacionId: number | null;
   onClose: () => void;
+  /** Estilo minimalista oscuro al abrirse desde la lista de cotizaciones. */
+  oscuro?: boolean;
+  /** Si se pasa, abre la hoja minimalista de agendamiento en vez de navegar. */
+  onAgendarCotizacion?: (cotizacion: CotizacionCanal) => void;
 };
 
-function CotizacionDetalleSheetInner({ cotizacionId, onClose }: Props) {
+function CotizacionDetalleSheetInner({ cotizacionId, onClose, oscuro = false, onAgendarCotizacion }: Props) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const detalleQuery = useCotizacionCanalDetalleQuery(cotizacionId, cotizacionId != null);
@@ -85,14 +90,18 @@ function CotizacionDetalleSheetInner({ cotizacionId, onClose }: Props) {
 
   const agendar = useCallback(() => {
     if (!cotizacion) return;
-    const citaId = cotizacion.cita_ultima_id || cotizacion.cita_personal_id || cotizacion.cita_origen_id;
     onClose();
+    if (onAgendarCotizacion && cotizacion.estado === 'aceptada' && !cotizacion.tiene_horario_agendado && !cotizacion.fecha_agendada) {
+      onAgendarCotizacion(cotizacion);
+      return;
+    }
+    const citaId = cotizacion.cita_ultima_id || cotizacion.cita_personal_id || cotizacion.cita_origen_id;
     if (citaId) {
       router.push(`/cita-agenda-personal/${citaId}`);
       return;
     }
     router.push(`/cotizacion-canal/${cotizacion.id}`);
-  }, [cotizacion, onClose]);
+  }, [cotizacion, onAgendarCotizacion, onClose]);
 
   const aceptar = useCallback(async () => {
     if (!cotizacionId) return;
@@ -247,6 +256,26 @@ function CotizacionDetalleSheetInner({ cotizacionId, onClose }: Props) {
       .join(' ')
     : '';
   const enviadaEn = cotizacion?.enviada_en || cotizacion?.creado_en;
+
+  if (oscuro) {
+    return (
+      <CotizacionHojaRapidaMinimal
+        visible={cotizacionId != null}
+        cotizacion={cotizacion}
+        busy={busy}
+        puedeEliminar={Boolean(cotizacion && puedeEliminarCotizacion(cotizacion))}
+        onClose={onClose}
+        onLlamar={llamar}
+        onWhatsApp={whatsapp}
+        onAbrirChat={abrirChat}
+        onAbrirDocumento={abrirDocumento}
+        onAceptar={() => void aceptar()}
+        onRechazar={rechazar}
+        onAgendar={agendar}
+        onEliminar={eliminar}
+      />
+    );
+  }
 
   return (
     <BottomSheet
