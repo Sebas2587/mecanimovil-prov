@@ -13,6 +13,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronDown, X, Search, AlertCircle } from 'lucide-react-native';
 import { COLORS, BORDERS, TYPOGRAPHY, SPACING } from '@/app/design-system/tokens';
 import { ICON_STROKE_WIDTH } from '@/app/design-system/iconography';
+import { MINIMAL, MINIMAL_ESTADO, MINIMAL_FUENTE } from '@/components/minimal/tokens';
+import { FuenteMinimalContext } from '@/components/minimal/base';
 
 const I = COLORS.institutional;
 
@@ -99,6 +101,8 @@ export type PhoneInputProps = {
   error?: string | null;
   label?: string;
   editable?: boolean;
+  /** Variante oscura opcional; por defecto conserva el aspecto claro. */
+  oscuro?: boolean;
 };
 
 export default function PhoneInput({
@@ -107,7 +111,10 @@ export default function PhoneInput({
   error,
   label = 'Teléfono',
   editable = true,
+  oscuro = false,
 }: PhoneInputProps) {
+  const inter = React.useContext(FuenteMinimalContext);
+  const styles = oscuro ? (inter ? stylesOscurosInter : stylesOscuros) : stylesClaros;
   const [selectedCountry, setSelectedCountry] = useState<PhoneCountry>(() => parsePhoneValue(value).country);
   const [number, setNumber] = useState(() => parsePhoneValue(value).number);
   const [modalVisible, setModalVisible] = useState(false);
@@ -168,7 +175,7 @@ export default function PhoneInput({
         </TouchableOpacity>
       );
     },
-    [selectedCountry, handleCountrySelect],
+    [selectedCountry, handleCountrySelect, styles],
   );
 
   return (
@@ -188,7 +195,7 @@ export default function PhoneInput({
           <Text style={styles.flag}>{selectedCountry.flag}</Text>
           <Text style={styles.dialCode}>{selectedCountry.code}</Text>
           {editable ? (
-            <ChevronDown size={16} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
+            <ChevronDown size={16} color={oscuro ? MINIMAL.tenue : I.muted} strokeWidth={ICON_STROKE_WIDTH} />
           ) : null}
         </TouchableOpacity>
 
@@ -199,7 +206,7 @@ export default function PhoneInput({
           value={number}
           onChangeText={handleNumberChange}
           placeholder="912 345 678"
-          placeholderTextColor={I.mutedSoft}
+          placeholderTextColor={oscuro ? MINIMAL.apagado : I.mutedSoft}
           keyboardType="phone-pad"
           editable={editable}
           maxLength={15}
@@ -210,7 +217,7 @@ export default function PhoneInput({
 
       {displayError ? (
         <View style={styles.errorRow}>
-          <AlertCircle size={14} color={I.semanticDown} strokeWidth={ICON_STROKE_WIDTH} />
+          <AlertCircle size={14} color={oscuro ? MINIMAL_ESTADO.vencer.texto : I.semanticDown} strokeWidth={ICON_STROKE_WIDTH} />
           <Text style={styles.errorText}>{displayError}</Text>
         </View>
       ) : null}
@@ -230,27 +237,28 @@ export default function PhoneInput({
                   setModalVisible(false);
                   setSearch('');
                 }}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={oscuro ? { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' } : undefined}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 accessibilityRole="button"
                 accessibilityLabel="Cerrar"
               >
-                <X size={24} color={I.ink} strokeWidth={ICON_STROKE_WIDTH} />
+                <X size={24} color={oscuro ? MINIMAL.tinta : I.ink} strokeWidth={ICON_STROKE_WIDTH} />
               </TouchableOpacity>
             </View>
 
             <View style={styles.searchRow}>
-              <Search size={16} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
+              <Search size={16} color={oscuro ? MINIMAL.tenue : I.muted} strokeWidth={ICON_STROKE_WIDTH} />
               <TextInput
                 style={styles.searchInput}
                 value={search}
                 onChangeText={setSearch}
                 placeholder="Buscar país o código..."
-                placeholderTextColor={I.mutedSoft}
+                placeholderTextColor={oscuro ? MINIMAL.apagado : I.mutedSoft}
                 autoCorrect={false}
               />
               {search ? (
-                <TouchableOpacity onPress={() => setSearch('')} accessibilityRole="button">
-                  <X size={16} color={I.muted} strokeWidth={ICON_STROKE_WIDTH} />
+                <TouchableOpacity onPress={() => setSearch('')} accessibilityRole="button" style={oscuro ? { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' } : undefined}>
+                  <X size={16} color={oscuro ? MINIMAL.tenue : I.muted} strokeWidth={ICON_STROKE_WIDTH} />
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -269,7 +277,7 @@ export default function PhoneInput({
   );
 }
 
-const styles = StyleSheet.create({
+const stylesClaros = StyleSheet.create({
   wrapper: {
     marginBottom: 0,
   },
@@ -418,3 +426,40 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
 });
+
+const sinContorno = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as object;
+
+const stylesOscuros = {
+  ...stylesClaros,
+  label: { ...stylesClaros.label, fontSize: 14, fontFamily: undefined, fontWeight: '500' as const, letterSpacing: 0, textTransform: 'none' as const, color: MINIMAL.secundario, marginBottom: 8 },
+  inputRow: { ...stylesClaros.inputRow, borderRadius: 14, borderWidth: 1, borderColor: 'transparent', backgroundColor: MINIMAL.elevado, minHeight: 48 },
+  inputRowError: { ...stylesClaros.inputRowError, borderColor: MINIMAL_ESTADO.vencer.texto },
+  countrySelector: { ...stylesClaros.countrySelector, minHeight: 48, paddingHorizontal: 10 },
+  dialCode: { ...stylesClaros.dialCode, fontFamily: undefined, fontWeight: '500' as const, color: MINIMAL.tinta, minWidth: 30 },
+  divider: { ...stylesClaros.divider, backgroundColor: MINIMAL.borde },
+  numberInput: { ...stylesClaros.numberInput, ...sinContorno, minWidth: 0, paddingHorizontal: 12, fontSize: 16, fontFamily: undefined, color: MINIMAL.tinta } as unknown as typeof stylesClaros.numberInput,
+  errorText: { ...stylesClaros.errorText, fontSize: 13, fontFamily: undefined, color: MINIMAL_ESTADO.vencer.texto },
+  modalOverlay: { ...stylesClaros.modalOverlay, backgroundColor: 'rgba(0,0,0,0.7)', alignItems: 'center' as const },
+  modalCard: { ...stylesClaros.modalCard, width: '100%' as const, maxWidth: 600, backgroundColor: MINIMAL.tarjeta, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 8 },
+  modalHeader: { ...stylesClaros.modalHeader, paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: 0 },
+  modalTitle: { ...stylesClaros.modalTitle, fontSize: 18, fontFamily: undefined, color: MINIMAL.tinta },
+  searchRow: { ...stylesClaros.searchRow, backgroundColor: MINIMAL.elevado, borderRadius: 14, borderWidth: 0 },
+  searchInput: { ...stylesClaros.searchInput, ...sinContorno, fontSize: 16, fontFamily: undefined, color: MINIMAL.tinta, minHeight: 44 } as unknown as typeof stylesClaros.searchInput,
+  countryItem: { ...stylesClaros.countryItem, minHeight: 52, borderBottomWidth: 0 },
+  countryItemSelected: { ...stylesClaros.countryItemSelected, backgroundColor: MINIMAL.elevado },
+  countryName: { ...stylesClaros.countryName, fontSize: 15, fontFamily: undefined, color: MINIMAL.tinta },
+  countryCode: { ...stylesClaros.countryCode, fontSize: 13, fontFamily: undefined, color: MINIMAL.tenue },
+};
+
+const conInter = <T extends object>(estilo: T, fontFamily: string): T => ({ ...estilo, fontFamily });
+const stylesOscurosInter = {
+  ...stylesOscuros,
+  label: conInter(stylesOscuros.label, MINIMAL_FUENTE.medio),
+  dialCode: conInter(stylesOscuros.dialCode, MINIMAL_FUENTE.medio),
+  numberInput: conInter(stylesOscuros.numberInput, MINIMAL_FUENTE.regular),
+  errorText: conInter(stylesOscuros.errorText, MINIMAL_FUENTE.regular),
+  modalTitle: conInter(stylesOscuros.modalTitle, MINIMAL_FUENTE.semi),
+  searchInput: conInter(stylesOscuros.searchInput, MINIMAL_FUENTE.regular),
+  countryName: conInter(stylesOscuros.countryName, MINIMAL_FUENTE.regular),
+  countryCode: conInter(stylesOscuros.countryCode, MINIMAL_FUENTE.regular),
+};

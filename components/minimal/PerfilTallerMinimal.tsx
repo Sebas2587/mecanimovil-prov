@@ -15,7 +15,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   BarChart3,
   Building2,
-  Camera,
   ChevronDown,
   ChevronRight,
   ClipboardList,
@@ -265,22 +264,7 @@ export function PerfilTallerMinimal(p: Props) {
         >
           <View style={s.marco}>
             <View style={s.encabezado} testID="perfil-encabezado">
-              {p.puedeCambiarFoto ? (
-                <Pressable
-                  onPress={p.onCambiarFoto}
-                  disabled={p.subiendoFoto}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cambiar foto"
-                  style={s.avatarBoton}
-                >
-                  {avatar}
-                  <View style={s.camara}>
-                    {p.subiendoFoto
-                      ? <ActivityIndicator size="small" color={MINIMAL.tinta} />
-                      : <Camera size={14} color={MINIMAL.tinta} strokeWidth={1.8} />}
-                  </View>
-                </Pressable>
-              ) : p.puedeGestionarPerfil ? (
+              {p.puedeGestionarPerfil ? (
                 <Pressable
                   onPress={p.onGestionarPerfil}
                   accessibilityRole="button"
@@ -319,7 +303,8 @@ export function PerfilTallerMinimal(p: Props) {
                     accessibilityRole="button"
                     accessibilityLabel="Cambiar foto de perfil"
                   >
-                    <TextoMinimal peso="medio" size={14} color={MINIMAL.secundario}>Cambiar foto</TextoMinimal>
+                    {p.subiendoFoto ? <ActivityIndicator size="small" color={MINIMAL.tenue} /> : null}
+                    <TextoMinimal peso="medio" size={14} color={MINIMAL.secundario}>{p.subiendoFoto ? 'Subiendo foto…' : 'Cambiar foto'}</TextoMinimal>
                   </Pressable>
                 ) : null}
               </View>
@@ -365,10 +350,6 @@ const s = StyleSheet.create({
   avatar: { width: 104, height: 104, borderRadius: 52, backgroundColor: MINIMAL.elevado, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   imagen: { width: 104, height: 104, borderRadius: 52 },
   avatarBoton: { width: 104, height: 104 },
-  camara: {
-    position: 'absolute', right: -2, bottom: -2, width: 30, height: 30, borderRadius: 15,
-    backgroundColor: MINIMAL.accionSecundaria, alignItems: 'center', justifyContent: 'center',
-  },
   editar: {
     marginTop: 12, minHeight: 44, minWidth: 44, paddingHorizontal: 18, borderRadius: 22,
     backgroundColor: MINIMAL.tarjeta, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
