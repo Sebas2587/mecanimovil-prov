@@ -242,6 +242,8 @@ export type CotizadorPasoMinimalProps = {
   onAbrirVistaPrevia: () => void;
   /** Servicios reales del taller para este vehículo (plantillas). */
   sugerenciasServicio?: string[];
+  /** Título opcional en barra superior (cuando se reutiliza desde el detalle). */
+  tituloBarra?: string;
 };
 
 type EdicionItem =
@@ -296,6 +298,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
     onAbrirEditorCompleto,
     onAbrirVistaPrevia,
   sugerenciasServicio = [],
+    tituloBarra,
   } = props;
 
   const insets = useSafeAreaInsets();
@@ -760,14 +763,20 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                 <ChevronLeft size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
               </BotonIconoMinimal>
 
-              <View style={styles.steps} accessibilityLabel={`Paso ${pasoNumero} de 3`}>
-                <View style={[styles.stepBar, styles.stepBarOn]} />
-                <View style={[styles.stepBar, styles.stepBarOn]} />
-                <View style={[styles.stepBar, pasoNumero === 3 && styles.stepBarOn]} />
-                <TextoMinimal size={13} color={MINIMAL.apagado} style={styles.stepTexto}>
-                  Paso {pasoNumero} de 3
+              {tituloBarra ? (
+                <TextoMinimal peso="medio" size={15} color={MINIMAL.tenue} numberOfLines={1}>
+                  {tituloBarra}
                 </TextoMinimal>
-              </View>
+              ) : (
+                <View style={styles.steps} accessibilityLabel={`Paso ${pasoNumero} de 3`}>
+                  <View style={[styles.stepBar, styles.stepBarOn]} />
+                  <View style={[styles.stepBar, styles.stepBarOn]} />
+                  <View style={[styles.stepBar, pasoNumero === 3 && styles.stepBarOn]} />
+                  <TextoMinimal size={13} color={MINIMAL.apagado} style={styles.stepTexto}>
+                    Paso {pasoNumero} de 3
+                  </TextoMinimal>
+                </View>
+              )}
 
               {cotizacion || vistaActual === 'pedido' ? (
                 <BotonIconoMinimal
