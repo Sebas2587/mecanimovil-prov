@@ -129,6 +129,8 @@ const setupInterceptors = (api: any) => {
         '/usuarios/google-login-proveedor/', // Google login proveedores
         '/usuarios/login-codigo/solicitar/', // OTP email request
         '/usuarios/login-codigo/verificar/', // OTP email verify
+        '/usuarios/registro-taller-v7/solicitar-codigo/', // registro v7: código a correo nuevo
+        '/usuarios/registro-taller-v7/verificar-codigo/', // registro v7: verificar código
         '/usuarios/invitaciones/validar/', // validar invitación equipo
         '/usuarios/invitaciones/aceptar/', // aceptar invitación equipo
         '/usuarios/vapid-public-key/', // Web Push: la clave es pública (AllowAny)
