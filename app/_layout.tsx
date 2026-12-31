@@ -1,4 +1,5 @@
 // Configuración de LogBox: Ignorar solo warnings específicos ruidosos
+import { AvisosProvider } from '@/components/estados/avisos';
 import { useEffect } from 'react';
 import { ActivityIndicator, LogBox as RNLogBox, Text, TextInput, View } from 'react-native';
 import { COLORS, TYPOGRAPHY } from '@/app/design-system/tokens';
@@ -135,6 +136,7 @@ export default function RootLayout() {
                 <ThemeProvider value={DefaultTheme}>
                 <AgenteTallerProvider>
                   <PlatformAlertHost />
+                  <AvisosProvider>
                   <Stack
                     screenLayout={guardarPantalla}
                     screenOptions={{
@@ -215,6 +217,7 @@ export default function RootLayout() {
                   <Stack.Screen name="agente-taller" options={{ headerShown: false, animation: 'fade' }} />
                   <Stack.Screen name="+not-found" />
                   </Stack>
+                  </AvisosProvider>
                   <StatusBar style="auto" />
                 </AgenteTallerProvider>
                 </ThemeProvider>

@@ -5,6 +5,7 @@ import { Stack, router, useFocusEffect } from 'expo-router';
 import { Bell, Lock, Moon } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useSenalRed } from '@/hooks/useSenalRed';
+import { useCargaVisible } from '@/components/estados/carga';
 import { TextoMinimal } from '@/components/minimal/base';
 import { MINIMAL } from '@/components/minimal/tokens';
 import {
@@ -34,7 +35,9 @@ export default function PreferenciasNotificacionesScreen() {
   const { esMecanicoEquipo, rolTaller } = useAuth();
   const enLinea = useSenalRed();
   const [prefs, setPrefs] = useState<PreferenciasAvisos | null>(null);
-  const [cargando, setCargando] = useState(true);
+  const [cargandoReal, setCargando] = useState(true);
+  const carga = useCargaVisible(cargandoReal);
+  const cargando = carga.visible;
   const [error, setError] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [permisoNegado, setPermisoNegado] = useState(false);
@@ -116,7 +119,7 @@ export default function PreferenciasNotificacionesScreen() {
         <AvisoSinConexionV7 visible={enLinea === false} />
         {cargando ? (
           <EsqueletoFilasV7 grupos={[1, 5, 2]} />
-        ) : error || !prefs ? (
+        ) : cargandoReal ? null : error || !prefs ? (
           <EstadoV7
             tipo={enLinea === false ? 'sin-conexion' : 'error'}
             titulo={enLinea === false ? 'Sin conexión' : 'No pudimos cargar tus preferencias'}

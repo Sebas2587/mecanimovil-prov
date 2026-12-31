@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, BellOff, CalendarDays, Check, CreditCard, Eye, Plus, Wrench, X } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useSenalRed } from '@/hooks/useSenalRed';
+import { useCargaVisible } from '@/components/estados/carga';
 import { TextoMinimal, ChipFiltro } from '@/components/minimal/base';
 import { MINIMAL } from '@/components/minimal/tokens';
 import {
@@ -131,7 +132,8 @@ export default function NotificacionesScreen() {
     }
   };
 
-  const cargando = query.isLoading;
+  const carga = useCargaVisible(query.isLoading);
+  const cargando = carga.visible;
   const errorSinDatos = query.isError && !query.data;
 
   const renderGrupo = (titulo: string, lista: ItemCentro[]) => {
@@ -192,7 +194,7 @@ export default function NotificacionesScreen() {
 
         {cargando ? (
           <EsqueletoFilasV7 grupos={[4, 2]} />
-        ) : errorSinDatos ? (
+        ) : query.isLoading ? null : errorSinDatos ? (
           enLinea === false ? (
             <EstadoV7
               tipo="sin-conexion"

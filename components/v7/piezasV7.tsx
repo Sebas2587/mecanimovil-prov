@@ -1,8 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import {
   ActivityIndicator,
-  Animated,
-  Easing,
   Pressable,
   StyleSheet,
   Switch,
@@ -13,6 +11,7 @@ import {
 import { ChevronLeft, ChevronRight, RefreshCw, WifiOff } from 'lucide-react-native';
 import { TextoMinimal } from '@/components/minimal/base';
 import { MINIMAL, MINIMAL_FUENTE } from '@/components/minimal/tokens';
+import { Esqueleto, BloqueEsqueleto } from '@/components/estados/esqueleto';
 
 /** Encabezado v7: flecha atrás con el nombre de la pantalla de origen y título grande. */
 export function EncabezadoV7({
@@ -151,44 +150,27 @@ export function InterruptorV7({
   );
 }
 
-function Bloque({ w, h, r = 8, style }: { w: number | string; h: number; r?: number; style?: StyleProp<ViewStyle> }) {
-  return <View style={[{ width: w as number, height: h, borderRadius: r, backgroundColor: '#252529' }, style]} />;
-}
-
-/** Esqueleto con la forma final: grupos de filas. Brillo sincronizado cada 1,6 s. */
+/** Esqueleto con la forma final: grupos de filas. Usa el esqueleto compartido (brillo sincronizado cada 1,6 s). */
 export function EsqueletoFilasV7({ grupos = [1, 3, 3], testID }: { grupos?: number[]; testID?: string }) {
-  const brillo = useRef(new Animated.Value(0.55)).current;
-  useEffect(() => {
-    const anim = Animated.loop(
-      Animated.sequence([
-        Animated.timing(brillo, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(brillo, { toValue: 0.55, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      ]),
-    );
-    anim.start();
-    return () => anim.stop();
-  }, [brillo]);
   return (
-    <View testID={testID ?? 'v7-esqueleto'} accessibilityLabel="Cargando" accessibilityRole="progressbar">
+    <Esqueleto testID={testID ?? 'v7-esqueleto'}>
       {grupos.map((filas, g) => (
         <View key={g} style={s.seccion}>
-          <Animated.View style={{ opacity: brillo }}>
-            <Bloque w={90} h={12} style={{ marginBottom: 10, marginLeft: 4 }} />
-            <View style={s.grupo}>
-              {Array.from({ length: filas }).map((_, i) => (
-                <View key={i} style={[s.fila, i < filas - 1 && s.filaBorde]}>
-                  <Bloque w={36} h={36} r={18} />
-                  <View style={s.textos}>
-                    <Bloque w="60%" h={14} />
-                    <Bloque w="40%" h={11} style={{ marginTop: 8 }} />
-                  </View>
+          <BloqueEsqueleto w={90} h={12} style={{ marginBottom: 10, marginLeft: 4 }} />
+          <View style={s.grupo}>
+            {Array.from({ length: filas }).map((_, i) => (
+              <View key={i} style={[s.fila, i < filas - 1 && s.filaBorde]}>
+                <BloqueEsqueleto w={36} h={36} r={18} />
+                <View style={s.textos}>
+                  <BloqueEsqueleto w="60%" h={14} />
+                  <BloqueEsqueleto w="40%" h={11} style={{ marginTop: 8 }} />
                 </View>
-              ))}
-            </View>
-          </Animated.View>
+              </View>
+            ))}
+          </View>
         </View>
       ))}
-    </View>
+    </Esqueleto>
   );
 }
 
