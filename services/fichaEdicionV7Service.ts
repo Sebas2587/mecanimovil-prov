@@ -44,6 +44,7 @@ export type Ficha = {
   combustible: string;
   vin: string;
   kilometraje: number | null;
+  kilometraje_editable?: boolean;
   cliente: { nombre: string; telefono: string } | null;
   historial: { tipo: string; id: number; numero: string; fecha: string | null; titulo: string; estado: string; total_con_iva: number; editable: boolean }[];
 };
@@ -53,6 +54,7 @@ export type CuerpoEdicion = { mano_obra?: ItemEnvio[]; repuestos?: ItemEnvio[]; 
 
 export const fichaV7 = {
   obtener: (patente: string) => api.get('/ordenes/ficha-vehiculo-v7/', { params: { patente } }).then((r) => r.data as Ficha),
+  kilometraje: (patente: string, kilometraje: number) => api.patch('/ordenes/ficha-vehiculo-v7/kilometraje/', { patente, kilometraje }).then((r) => r.data as { kilometraje: number }),
   detalle: (id: number) => api.get(`/ordenes/ficha-vehiculo-v7/cotizacion/${id}/`).then((r) => r.data as Edicion),
 };
 

@@ -132,6 +132,8 @@ type Props = {
   channelWindowClosedReason?: string | null;
   /** Bloque 2 minimalista: abre primero el paso de lectura de patente en estilo oscuro. */
   pasoPatenteMinimal?: boolean;
+  /** v7: patente cargada desde la ficha del vehículo. */
+  patenteInicial?: string;
 };
 
 export function CotizacionLibreModal({
@@ -145,6 +147,7 @@ export function CotizacionLibreModal({
   channelDisconnectedReason = null,
   channelWindowClosedReason = null,
   pasoPatenteMinimal = false,
+  patenteInicial = '',
 }: Props) {
   const insets = useSafeAreaInsets();
   const webViewport = useWebVisualViewport();
@@ -290,6 +293,9 @@ export function CotizacionLibreModal({
     const telefono = suggestTelefono(channel, contactPhone);
     setClienteNombre(nombre);
     setClienteTelefono(telefono);
+    if (patenteInicial.trim()) {
+      setVehiculo({ ...VEHICULO_PATENTE_VACIO, patente: patenteInicial.trim().toUpperCase() });
+    }
     if (conversationIdProp) {
       const id = parseInt(conversationIdProp, 10);
       if (!Number.isNaN(id)) {
@@ -302,7 +308,7 @@ export function CotizacionLibreModal({
         });
       }
     }
-  }, [visible, conversationIdProp, contactName, contactPhone, channel, resetForm]);
+  }, [visible, conversationIdProp, contactName, contactPhone, channel, resetForm, patenteInicial]);
 
   const cerrarModal = useCallback(() => {
     resetForm();
@@ -859,6 +865,7 @@ export function CotizacionLibreModal({
     >
       {pasoPatenteMinimal && pasoActual === 'patente' && !cotizacion && faseIa === 'idle' ? (
         <PatentePasoMinimal
+          key={patenteInicial ? 'inicial-' + patenteInicial + '-' + vehiculo.patente : 'sin-inicial'}
           value={vehiculo}
           onChange={setVehiculo}
           onCerrar={handleClose}
