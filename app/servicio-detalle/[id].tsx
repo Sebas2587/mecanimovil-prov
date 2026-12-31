@@ -828,28 +828,32 @@ export default function ServicioDetalleScreen() {
                     {formatearMontoCLP(resumen.precioFinalCliente)}
                   </Text>
                 </View>
+                {(resumen.comision > 0 || (resumen.ivaComision ?? 0) > 0) ? (
+                <>
                 <View style={styles.desgloseSeparator} />
-                <View style={styles.desgloseRow}>
-                  <Text style={styles.desgloseLabel}>Comisión de la app</Text>
-                  <Text style={[styles.desgloseValue, styles.desgloseValueNegative]}>
-                    -{formatearMontoCLP(resumen.comision)}
-                  </Text>
-                </View>
-                <View style={styles.desgloseRow}>
-                  <Text style={styles.desgloseLabel}>IVA sobre comisión</Text>
-                  <Text style={[styles.desgloseValue, styles.desgloseValueNegative]}>
-                    -{formatearMontoCLP(resumen.ivaComision)}
-                  </Text>
-                </View>
-                <View style={styles.desgloseSeparator} />
-                <View style={[styles.desgloseRow, styles.desgloseRowFinal]}>
-                  <Text style={[styles.desgloseLabel, styles.desgloseLabelBold]}>
-                    Después de comisión de la app
-                  </Text>
-                  <Text style={[styles.desgloseValue, styles.desgloseValueFinal]}>
-                    {formatearMontoCLP(resumen.despuesDeComision)}
-                  </Text>
-                </View>
+                  <View style={styles.desgloseRow}>
+                    <Text style={styles.desgloseLabel}>Comisión de la app</Text>
+                    <Text style={[styles.desgloseValue, styles.desgloseValueNegative]}>
+                      -{formatearMontoCLP(resumen.comision)}
+                    </Text>
+                  </View>
+                  <View style={styles.desgloseRow}>
+                    <Text style={styles.desgloseLabel}>IVA sobre comisión</Text>
+                    <Text style={[styles.desgloseValue, styles.desgloseValueNegative]}>
+                      -{formatearMontoCLP(resumen.ivaComision)}
+                    </Text>
+                  </View>
+                  <View style={styles.desgloseSeparator} />
+                  <View style={[styles.desgloseRow, styles.desgloseRowFinal]}>
+                    <Text style={[styles.desgloseLabel, styles.desgloseLabelBold]}>
+                      Después de comisión de la app
+                    </Text>
+                    <Text style={[styles.desgloseValue, styles.desgloseValueFinal]}>
+                      {formatearMontoCLP(resumen.despuesDeComision)}
+                    </Text>
+                  </View>
+                </>
+                ) : null}
               </View>
             );
           })()}

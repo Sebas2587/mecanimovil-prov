@@ -40,7 +40,7 @@ export const TERMS_SECTIONS = [
   {
     title: '7. Pagos y Mercado Pago',
     content:
-      'Los cobros se procesan preferentemente vía Mercado Pago vinculado a la cuenta del Proveedor. Mecanimovil registra estados de pago y puede aplicar comisión de plataforma informada oportunamente. El Proveedor es responsable de conciliar abonos, emitir documentos tributarios y gestionar devoluciones conforme a la ley.\n\nCobrar fuera de la app cuando existía opción habilitada constituye incumplimiento grave.',
+      'Los cobros se procesan preferentemente vía Mercado Pago vinculado a la cuenta del Proveedor. Mecanimovil registra estados de pago y cobra al Proveedor mediante una suscripción, sin comisión por servicio. El Proveedor es responsable de conciliar abonos, emitir documentos tributarios y gestionar devoluciones conforme a la ley.\n\nCobrar fuera de la app cuando existía opción habilitada constituye incumplimiento grave.',
   },
   {
     title: '8. Penalizaciones',
