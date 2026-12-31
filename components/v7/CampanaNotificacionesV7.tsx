@@ -6,13 +6,11 @@ import { Bell } from 'lucide-react-native';
 import { BotonIconoMinimal, TextoMinimal } from '@/components/minimal/base';
 import { MINIMAL } from '@/components/minimal/tokens';
 import { useAuth } from '@/context/AuthContext';
-import { useAlerts } from '@/context/AlertsContext';
 import { listarNotificaciones, NOTIFICACIONES_V7_KEY } from '@/services/notificacionesV7Service';
 
 /** Campana de las pantallas principales: abre el centro y muestra los no leídos. */
 export function CampanaNotificacionesV7({ desde }: { desde: 'cotizaciones' | 'taller' | 'trabajos' | 'cuenta' }) {
   const { usuario } = useAuth();
-  const { alertasNoLeidas } = useAlerts();
   const query = useQuery({
     queryKey: [NOTIFICACIONES_V7_KEY, usuario?.id ?? null],
     queryFn: listarNotificaciones,
@@ -20,7 +18,7 @@ export function CampanaNotificacionesV7({ desde }: { desde: 'cotizaciones' | 'ta
     retry: 1,
   });
   const servidor = (query.data ?? []).filter((n) => !n.leida).length;
-  const total = servidor + alertasNoLeidas;
+  const total = servidor;
   return (
     <View>
       <BotonIconoMinimal

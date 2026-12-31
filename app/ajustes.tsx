@@ -33,6 +33,7 @@ export default function AjustesScreen() {
     obtenerNombreProveedor,
     logout,
     isLoading,
+    puede,
   } = useAuth();
   const enLinea = useSenalRed();
   const [cerrando, setCerrando] = useState(false);
@@ -109,14 +110,19 @@ export default function AjustesScreen() {
               </View>
             </Pressable>
 
+            {esDueno || puede('horarios') || puede('mecanicos') ? (
             <SeccionV7 titulo="Taller">
+              {esDueno || puede('horarios') ? (
               <FilaV7
                 Icono={Store}
                 titulo="Datos del taller"
                 detalle="Contacto, dirección y horario"
                 onPress={() => router.push((esDueno ? '/configuracion-perfil' : '/configuracion-horarios') as never)}
+                ultima={!puede('mecanicos')}
                 testID="v7-ajustes-datos"
               />
+              ) : null}
+              {puede('mecanicos') ? (
               <FilaV7
                 Icono={Users}
                 titulo="Equipo"
@@ -125,9 +131,12 @@ export default function AjustesScreen() {
                 ultima
                 testID="v7-ajustes-equipo"
               />
+              ) : null}
             </SeccionV7>
+            ) : null}
 
             <SeccionV7 titulo="Cotizaciones y mensajes">
+              {puede('servicios') ? (
               <FilaV7
                 Icono={Tag}
                 titulo="Precios y servicios"
@@ -135,12 +144,14 @@ export default function AjustesScreen() {
                 onPress={() => router.push('/mis-servicios')}
                 testID="v7-ajustes-precios"
               />
+              ) : null}
               <FilaV7
                 Icono={Percent}
                 titulo="IVA y descuentos"
                 detalle="IVA 19% incluido · sin descuento inicial"
                 testID="v7-ajustes-iva"
               />
+              {(
               <FilaV7
                 Icono={MessageCircle}
                 titulo="Mensajes de WhatsApp"
@@ -149,6 +160,7 @@ export default function AjustesScreen() {
                 ultima
                 testID="v7-ajustes-whatsapp"
               />
+              )}
             </SeccionV7>
 
             <SeccionV7 titulo="Preferencias">

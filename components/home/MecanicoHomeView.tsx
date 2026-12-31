@@ -1,15 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { Bell, BookOpen, Calendar, ChevronRight } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ASIGNACIONES_MECANICO_QUERY_KEY } from '@/utils/invalidateAsignacionesMecanico';
 import { useAsignacionesMecanicoRealtime } from '@/hooks/useAsignacionesMecanicoRealtime';
 import { useAuth } from '@/context/AuthContext';
-import { useAlerts } from '@/context/AlertsContext';
-import { COLORS, TYPOGRAPHY } from '@/app/design-system/tokens';
-import { SURFACE, SURFACE_ELEVATION, SURFACE_RADIUS } from '@/design-system/tokens/surface';
+import { TextoMinimal } from '@/components/minimal/base';
+import { MINIMAL, MINIMAL_ESTADO } from '@/components/minimal/tokens';
+import { CampanaNotificacionesV7 } from '@/components/v7/CampanaNotificacionesV7';
 import { AnimatedPressable } from '@/design-system/motion/AnimatedPressable';
 import { dedupeOrdenesPorIdYOferta, ordenesProveedorService, type Orden } from '@/services/ordenesProveedor';
 import { agendaProveedorService } from '@/services/agendaProveedorService';
@@ -22,9 +21,6 @@ import {
   trabajoDeOrden,
   type TrabajoAsignado,
 } from '@/components/home/mecanico/modelo';
-
-const MARCA = COLORS.institutional.primary;
-const FF = TYPOGRAPHY.fontFamily;
 
 async function fetchAsignacionesMecanico(): Promise<TrabajoAsignado[]> {
   const [activasRes, completadasRes, citasRes] = await Promise.all([
@@ -46,7 +42,7 @@ async function fetchAsignacionesMecanico(): Promise<TrabajoAsignado[]> {
 
 export function MecanicoHomeView() {
   const { miembroId, usuario, estadoProveedor, obtenerNombreProveedor } = useAuth();
-  const { alertasNoLeidas } = useAlerts();
+  const [filtro, setFiltro] = useState<'todos' | 'curso' | 'pendientes'>('todos');
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
@@ -92,161 +88,141 @@ export function MecanicoHomeView() {
     || usuario?.username
     || 'Mecánico').split(' ')[0];
   const { actual, pendientes } = resumen;
+  const vigentes = trabajos.filter((t) => t.estado !== 'Cancelado' && !t.terminado);
+  const enTrabajo = vigentes.filter((t) => t.enCurso);
+  const porHacer = vigentes.filter((t) => !t.enCurso);
+  const lista = filtro === 'curso' ? enTrabajo : filtro === 'pendientes' ? porHacer : [...enTrabajo, ...porHacer];
+  const nombreTaller = obtenerNombreProveedor();
+  const tono = (t: TrabajoAsignado) => (t.enCurso ? MINIMAL_ESTADO.enviada : MINIMAL_ESTADO.borrador);
+
+  const tarjeta = (t: TrabajoAsignado) => (
+    <Pressable
+      key={t.key}
+      style={({ pressed }) => [s.tarjeta, pressed && { opacity: 0.75 }]}
+      onPress={() => abrir(t)}
+      accessibilityRole="button"
+      accessibilityLabel={`${t.patente ? t.patente + ', ' : ''}${t.vehiculo || t.titulo}, ${t.estado}`}
+      testID={`v7-trabajo-${t.key}`}
+    >
+      <View style={s.tarjetaTope}>
+        {t.patente ? (
+          <View style={s.placa}><TextoMinimal peso="semi" size={13} style={{ letterSpacing: 1 }}>{t.patente}</TextoMinimal></View>
+        ) : <View />}
+        <View style={[s.estado, { backgroundColor: tono(t).fondo }]}>
+          <View style={[s.punto, { backgroundColor: tono(t).texto }]} />
+          <TextoMinimal peso="medio" size={13} color={tono(t).texto}>{t.enCurso ? 'En trabajo' : t.estado}</TextoMinimal>
+        </View>
+      </View>
+      <TextoMinimal peso="semi" size={19} style={{ marginTop: 10 }} numberOfLines={2}>{t.vehiculo || t.titulo}</TextoMinimal>
+      <TextoMinimal size={15} color={MINIMAL.tenue} style={{ marginTop: 2 }} numberOfLines={2}>
+        {[t.vehiculo ? t.titulo : '', t.modalidad, cuandoCorto(t)].filter(Boolean).join(' · ')}
+      </TextoMinimal>
+    </Pressable>
+  );
 
   return (
-    <ScrollView
-      style={s.pantalla}
-      contentContainerStyle={[s.contenido, { paddingTop: insets.top + 12 }]}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={MARCA} />}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={s.encabezado}>
-        <View style={s.crece}>
-          <Text style={s.hola} numberOfLines={1} accessibilityRole="header">Hola, {nombre}</Text>
-          <Text style={s.menor} numberOfLines={2}>Mecánico del equipo · {obtenerNombreProveedor()}</Text>
-        </View>
-        <Pressable
-          style={s.campana}
-          onPress={() => router.push({ pathname: '/notificaciones', params: { desde: 'trabajos' } } as never)}
-          accessibilityRole="button"
-          accessibilityLabel="Notificaciones"
-        >
-          <Bell size={20} color={SURFACE.ink} />
-          {alertasNoLeidas > 0 ? <View style={s.punto} /> : null}
-        </Pressable>
-      </View>
-
-      <View style={s.kpis}>
-        {([
-          ['Asignados hoy', resumen.hoy],
-          ['En curso', resumen.enCurso],
-          ['Esta semana', resumen.semana],
-        ] as const).map(([etiqueta, valor]) => (
-          <View key={etiqueta} style={s.kpi} accessible accessibilityLabel={`${etiqueta}: ${valor}`}>
-            <Text style={s.kpiValor}>{isLoading ? '–' : valor}</Text>
-            <Text style={s.kpiEtiqueta}>{etiqueta}</Text>
+    <View style={s.pantalla}>
+      <ScrollView
+        style={s.pantalla}
+        contentContainerStyle={[s.contenido, { paddingTop: insets.top + 12 }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={MINIMAL.tinta} />}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={s.encabezado}>
+          <View style={s.crece}>
+            <TextoMinimal peso="semi" size={34} accessibilityRole="header" testID="v7-mis-trabajos-titulo">Mis trabajos</TextoMinimal>
+            <TextoMinimal size={15} color={MINIMAL.tenue} numberOfLines={1} style={{ marginTop: 2 }}>
+              {[nombre, nombreTaller ? (/taller/i.test(nombreTaller) ? nombreTaller : `Taller ${nombreTaller}`) : ''].filter(Boolean).join(' · ')}
+            </TextoMinimal>
           </View>
-        ))}
-      </View>
+          <CampanaNotificacionesV7 desde="trabajos" />
+        </View>
 
-      {isLoading ? <ActivityIndicator color={MARCA} style={s.cargando} /> : null}
-      {isError ? (
-        <Pressable style={s.fila} onPress={() => void refetch()} accessibilityRole="button">
-          <Text style={[s.cuerpo, s.crece]}>No pudimos cargar tus trabajos. Toca para reintentar.</Text>
-        </Pressable>
-      ) : null}
+        <View style={s.filtros} accessibilityRole="tablist">
+          {([
+            ['todos', `Todos · ${vigentes.length}`],
+            ['curso', 'En trabajo'],
+            ['pendientes', 'Pendientes'],
+          ] as const).map(([clave, etiqueta]) => {
+            const activo = filtro === clave;
+            return (
+              <Pressable
+                key={clave}
+                onPress={() => setFiltro(clave)}
+                style={[s.filtro, activo && s.filtroActivo]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activo }}
+                accessibilityLabel={etiqueta}
+                testID={`v7-trabajos-filtro-${clave}`}
+              >
+                <TextoMinimal peso="medio" size={15} color={activo ? MINIMAL.sobreBlanco : MINIMAL.tintaSuave}>{etiqueta}</TextoMinimal>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {isLoading ? <ActivityIndicator color={MINIMAL.tinta} style={s.cargando} /> : null}
+        {isError ? (
+          <Pressable style={s.tarjeta} onPress={() => void refetch()} accessibilityRole="button" accessibilityLabel="Reintentar cargar tus trabajos">
+            <TextoMinimal size={15}>No pudimos cargar tus trabajos. Toca para reintentar.</TextoMinimal>
+          </Pressable>
+        ) : null}
+
+        {!isLoading && !isError && lista.length === 0 ? (
+          <TextoMinimal size={15} color={MINIMAL.tenue} style={{ marginTop: 8 }}>
+            {filtro === 'todos'
+              ? 'Cuando el taller te asigne un trabajo, aparecerá aquí.'
+              : filtro === 'curso' ? 'No tienes trabajos en curso.' : 'No tienes trabajos pendientes.'}
+          </TextoMinimal>
+        ) : null}
+        {lista.map(tarjeta)}
+
+        <TextoMinimal size={14} color={MINIMAL.apagado} style={{ marginTop: 4 }}>Ves solo los trabajos que te asignó el taller.</TextoMinimal>
+      </ScrollView>
 
       {actual ? (
-        <>
-          <Text style={s.seccion} accessibilityRole="header">En curso</Text>
-          <View style={s.tarjeta}>
-            <Text style={s.insignia}>{actual.estado}</Text>
-            <Text style={s.titulo}>{[actual.titulo, actual.vehiculo].filter(Boolean).join(' · ')}</Text>
-            <View style={s.chips}>
-              {actual.patente ? <Text style={s.chip}>{actual.patente}</Text> : null}
-              <Text style={s.chip}>{actual.modalidad}</Text>
-            </View>
-            <AnimatedPressable
-              style={s.boton}
-              onPress={() => abrir(actual)}
-              accessibilityRole="button"
-              accessibilityLabel="Continuar servicio"
-            >
-              <Text style={s.botonTexto}>Continuar servicio</Text>
-            </AnimatedPressable>
-          </View>
-        </>
+        <View style={s.continuarWrap} pointerEvents="box-none">
+          <Pressable
+            style={({ pressed }) => [s.continuar, pressed && { opacity: 0.85 }]}
+            onPress={() => abrir(actual)}
+            accessibilityRole="button"
+            accessibilityLabel="Continuar trabajo actual"
+            testID="v7-continuar-trabajo"
+          >
+            <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>Continuar trabajo actual</TextoMinimal>
+          </Pressable>
+        </View>
       ) : null}
-
-      <Text style={s.seccion} accessibilityRole="header">Mis servicios asignados</Text>
-      {!isLoading && !isError && pendientes.length === 0 ? (
-        <Text style={s.menor}>
-          {actual ? 'No tienes más trabajos pendientes.' : 'Cuando el taller te asigne un trabajo, aparecerá aquí.'}
-        </Text>
-      ) : null}
-      {pendientes.map((t) => (
-        <AnimatedPressable
-          key={t.key}
-          style={s.fila}
-          onPress={() => abrir(t)}
-          accessibilityRole="button"
-          accessibilityLabel={`${t.titulo}, ${t.estado}, ${cuandoCorto(t)}`}
-        >
-          <View style={s.crece}>
-            <Text style={s.fuerte} numberOfLines={2}>{[t.titulo, t.vehiculo].filter(Boolean).join(' · ')}</Text>
-            <Text style={s.menor} numberOfLines={1}>{t.estado} · {t.modalidad}</Text>
-          </View>
-          <Text style={s.fuerte}>{cuandoCorto(t)}</Text>
-        </AnimatedPressable>
-      ))}
-
-      <Text style={s.seccion} accessibilityRole="header">Accesos</Text>
-      {([
-        ['Guías de reparación', 'Guías guardadas', '/guias-reparacion', BookOpen],
-        ['Mi calendario', 'Citas y servicios asignados', '/(tabs)/calendario', Calendar],
-      ] as const).map(([titulo, detalle, ruta, Icono]) => (
-        <AnimatedPressable
-          key={titulo}
-          style={s.fila}
-          onPress={() => router.push(ruta as never)}
-          accessibilityRole="button"
-          accessibilityLabel={titulo}
-        >
-          <View style={s.icono}><Icono size={18} color={MARCA} /></View>
-          <View style={s.crece}>
-            <Text style={s.fuerte}>{titulo}</Text>
-            <Text style={s.menor}>{detalle}</Text>
-          </View>
-          <ChevronRight size={18} color={SURFACE.neutral} />
-        </AnimatedPressable>
-      ))}
-    </ScrollView>
+    </View>
   );
 }
 
-const tarjeta = {
-  backgroundColor: SURFACE.paper,
-  borderRadius: SURFACE_RADIUS.card,
-  borderWidth: 1,
-  borderColor: SURFACE.border,
-  ...SURFACE_ELEVATION,
-};
-
 const s = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: SURFACE.canvas },
-  contenido: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 16, paddingBottom: 32, gap: 10 },
-  encabezado: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pantalla: { flex: 1, backgroundColor: MINIMAL.fondo },
+  contenido: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 96, gap: 12 },
+  encabezado: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   crece: { flex: 1, minWidth: 0 },
-  hola: { fontFamily: FF.sansSemiBold, fontSize: 22, color: SURFACE.ink },
-  menor: { fontFamily: FF.sansRegular, fontSize: 13, color: SURFACE.neutral },
-  cuerpo: { fontFamily: FF.sansRegular, fontSize: 15, color: SURFACE.ink },
-  fuerte: { fontFamily: FF.sansSemiBold, fontSize: 15, color: SURFACE.ink },
-  campana: { ...tarjeta, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  punto: { position: 'absolute', top: 10, right: 11, width: 8, height: 8, borderRadius: 4, backgroundColor: MARCA },
-  kpis: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  kpi: { ...tarjeta, flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 4 },
-  kpiValor: { fontFamily: FF.sansSemiBold, fontSize: 22, color: SURFACE.ink },
-  kpiEtiqueta: { fontFamily: FF.sansRegular, fontSize: 12, color: SURFACE.neutral, textAlign: 'center' },
+  filtros: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  filtro: {
+    minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center',
+    backgroundColor: MINIMAL.tarjeta, borderWidth: 1, borderColor: MINIMAL.bordeChip,
+  },
+  filtroActivo: { backgroundColor: MINIMAL.blanco, borderColor: MINIMAL.blanco },
   cargando: { marginVertical: 24 },
-  seccion: { fontFamily: FF.sansSemiBold, fontSize: 16, color: SURFACE.ink, marginTop: 8 },
-  tarjeta: { ...tarjeta, padding: 16, gap: 10 },
-  insignia: {
-    alignSelf: 'flex-start', overflow: 'hidden', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4,
-    backgroundColor: SURFACE.brandSoft, color: MARCA, fontFamily: FF.sansSemiBold, fontSize: 12,
+  tarjeta: {
+    padding: 16, borderRadius: 22, backgroundColor: MINIMAL.tarjeta,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: MINIMAL.borde,
   },
-  titulo: { fontFamily: FF.sansSemiBold, fontSize: 17, color: SURFACE.ink },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: {
-    overflow: 'hidden', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4,
-    backgroundColor: SURFACE.soft, color: SURFACE.ink, fontFamily: FF.sansMedium, fontSize: 12,
+  tarjetaTope: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  placa: {
+    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8,
+    borderWidth: 1, borderColor: MINIMAL.bordePlaca, backgroundColor: MINIMAL.chip,
   },
-  boton: {
-    minHeight: 48, borderRadius: 999, backgroundColor: MARCA, alignItems: 'center', justifyContent: 'center',
-  },
-  botonTexto: { fontFamily: FF.sansSemiBold, fontSize: 16, color: '#FFFFFF' },
-  fila: { ...tarjeta, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  icono: {
-    width: 36, height: 36, borderRadius: 10, backgroundColor: SURFACE.brandSoft,
-    alignItems: 'center', justifyContent: 'center',
+  estado: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  punto: { width: 6, height: 6, borderRadius: 3 },
+  continuarWrap: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, backgroundColor: MINIMAL.fondo },
+  continuar: {
+    minHeight: 56, borderRadius: 28, backgroundColor: MINIMAL.blanco, alignItems: 'center', justifyContent: 'center',
+    width: '100%', maxWidth: 600, alignSelf: 'center',
   },
 });

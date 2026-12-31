@@ -78,6 +78,7 @@ import { navegarServiciosCompletados } from '@/utils/navegarServiciosCompletados
 import { PerfilTallerMinimal } from '@/components/minimal/PerfilTallerMinimal';
 import { useFuenteMinimal } from '@/components/minimal/fuente';
 import { MINIMAL } from '@/components/minimal/tokens';
+import { CompletaTuTallerV7 } from '@/components/v7/AlertasConfiguracionV7';
 import { resumenHorarioTaller, telefonoLegible } from '@/utils/perfilTallerMinimal';
 import { horariosAPI } from '@/services/api';
 import { parseHorariosApiResponse } from '@/utils/horariosProveedor';
@@ -594,6 +595,7 @@ export default function PerfilScreen() {
     <View style={{ flex: 1, backgroundColor: MINIMAL.fondo }}>
     <TabScreenWrapper style={{ flex: 1, backgroundColor: MINIMAL.fondo }}>
       <Stack.Screen options={{ headerShown: false }} />
+      {!esMecanicoEquipo ? <CompletaTuTallerV7 /> : null}
       <PerfilTallerMinimal
         cargando={isLoading}
         ancho={windowWidth}
@@ -614,6 +616,7 @@ export default function PerfilScreen() {
         puedeGestionarPerfil={!esSupervisor && !esMecanicoEquipo}
         onGestionarPerfil={() => router.push('/configuracion-perfil')}
         datos={datosPerfil}
+        tallerPertenece={nombreTaller || subtituloTaller || ''}
         puedeVerHistorial={!esMecanicoEquipo}
         onHistorial={() => router.push('/historial-cotizaciones' as never)}
         negocio={negocio}

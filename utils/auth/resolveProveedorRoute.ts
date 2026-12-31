@@ -3,6 +3,7 @@ import type { EstadoProveedor } from '@/services/api';
 
 export type ProveedorRouteHref =
   | '/(tabs)'
+  | '/cotizaciones'
   | '/(onboarding)/tipo-cuenta'
   | '/(onboarding)/informacion-basica'
   | '/(auth)/login';
@@ -29,15 +30,15 @@ export function resolveProveedorRoute(
   }
 
   if (estado.estado_verificacion === 'aprobado') {
-    return { kind: 'href', href: '/(tabs)' };
+    return { kind: 'href', href: inicioSegunRol(estado) };
   }
 
   if (estado.onboarding_completado) {
-    return { kind: 'href', href: '/(tabs)' };
+    return { kind: 'href', href: inicioSegunRol(estado) };
   }
 
   if (estado.necesita_onboarding === false) {
-    return { kind: 'href', href: '/(tabs)' };
+    return { kind: 'href', href: inicioSegunRol(estado) };
   }
 
   if (!estado.tiene_perfil) {
@@ -52,7 +53,12 @@ export function resolveProveedorRoute(
     return { kind: 'href', href: '/(onboarding)/tipo-cuenta' };
   }
 
-  return { kind: 'href', href: '/(tabs)' };
+  return { kind: 'href', href: inicioSegunRol(estado) };
+}
+
+/** v7: el administrador y el supervisor entran a Cotizaciones; el mecánico, a Mis trabajos. */
+export function inicioSegunRol(estado: EstadoProveedor | null | undefined): ProveedorRouteHref {
+  return estado?.rol_taller === 'mecanico' ? '/(tabs)' : '/cotizaciones';
 }
 
 /** true si el usuario no debería ver la pantalla tipo-cuenta (registro inicial). */

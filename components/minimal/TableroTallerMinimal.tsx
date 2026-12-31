@@ -270,6 +270,28 @@ export function TableroTallerMinimal({
               </View>
             </View>
 
+            {/* v7: accesos a Clientes, Agenda y Servicios desde Taller */}
+            {!modoMecanico ? (
+              <View style={styles.accesosV7} testID="v7-accesos-taller">
+                {([
+                  ['Clientes', '/(tabs)/bandeja'],
+                  ['Agenda', '/(tabs)/calendario'],
+                  ['Servicios', '/(tabs)/ordenes'],
+                ] as const).map(([etiqueta, ruta]) => (
+                  <Pressable
+                    key={etiqueta}
+                    onPress={() => router.push(ruta as Href)}
+                    style={({ pressed }) => [styles.accesoV7, pressed && { opacity: 0.7 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={etiqueta}
+                    testID={`v7-acceso-${etiqueta.toLowerCase()}`}
+                  >
+                    <TextoMinimal peso="medio" size={15} color={MINIMAL.tintaSuave}>{etiqueta}</TextoMinimal>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+
             {/* Buscador inline */}
             {busquedaAbierta ? (
               <Animated.View
@@ -577,6 +599,11 @@ export function TableroTallerMinimal({
 }
 
 const styles = StyleSheet.create({
+  accesosV7: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  accesoV7: {
+    minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center',
+    backgroundColor: MINIMAL.tarjeta, borderWidth: 1, borderColor: MINIMAL.bordeChip,
+  },
   screen: {
     flex: 1,
     backgroundColor: MINIMAL.fondo,

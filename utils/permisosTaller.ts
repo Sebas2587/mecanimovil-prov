@@ -82,7 +82,12 @@ export function rutaPermitida(rol: RolTaller, permisos: Permisos, ruta: string):
   if (rol === 'mandante') return true;
   const nombre = normalizarRuta(ruta);
   const raiz = nombre.split('/')[0];
-  if (rol === 'supervisor') return !RUTAS_DEL_DUENO.has(raiz);
+  if (rol === 'supervisor') {
+    if (RUTAS_DEL_DUENO.has(raiz)) return false;
+    // v7: cada sección respeta los permisos que dio el dueño.
+    const recursoSupervisor = RUTAS_POR_RECURSO[nombre];
+    return recursoSupervisor ? puedeEnTaller(rol, permisos, recursoSupervisor) : true;
+  }
   if (RUTAS_MECANICO.has(nombre)) return true;
   const recurso = RUTAS_POR_RECURSO[nombre];
   return recurso ? puedeEnTaller(rol, permisos, recurso) : false;

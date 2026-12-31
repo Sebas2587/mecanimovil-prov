@@ -28,7 +28,8 @@ import { CotizacionLibreModal } from '@/components/chats/CotizacionLibreModal';
 import { useInvalidateCotizacionesCanalTaller } from '@/hooks/useCotizacionesCanalTallerQuery';
 import logger from '@/utils/logger';
 import { MINIMAL } from '@/components/minimal/tokens';
-import { etiquetaPestanaV7, muestraNuevaCotizacionV7, pestanaVisibleV7 } from '@/utils/navegacionV7';
+import { esPantallaPrincipalV7, etiquetaPestanaV7, muestraNuevaCotizacionV7, pestanaVisibleV7 } from '@/utils/navegacionV7';
+import { ChevronLeft } from 'lucide-react-native';
 import { Wrench } from 'lucide-react-native';
 
 const C = COLORS;
@@ -46,7 +47,13 @@ export default function TabLayout() {
   /** Bloque 1 minimalista: barra inferior oscura solo en la lista de cotizaciones. */
   const barraOscura = rutaActual === '/cotizaciones' || rutaActual === '/' || rutaActual === '/index' || rutaActual === '/perfil' || rutaActual === '/historial-cotizaciones';
   const visibleV7 = (pestana: Parameters<typeof pestanaVisibleV7>[1]) => pestanaVisibleV7(rolTaller, pestana);
+  const volverDesdeSecundaria = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace((esMecanicoEquipo ? '/' : '/cotizaciones') as never);
+  };
   const escritorio = Platform.OS === 'web' && width >= 1024 && !esMecanicoEquipo;
+  /** v7: Clientes, Agenda, Servicios y Mensajes son secundarias: sin barra inferior y con flecha atrás. */
+  const pantallaSecundariaV7 = !escritorio && !esPantallaPrincipalV7(rutaActual) && !rutaActual.startsWith('/historial-cotizaciones');
   const cuentaAprobada = estadoProveedor?.estado_verificacion === 'aprobado';
   const { needsConsent, clearNeedsConsent } = useLegalConsentGate(isAuthenticated);
   const { radarOportunidadesActivo, radarPreferenciaCargada } = useRadarOportunidades();
@@ -70,7 +77,7 @@ export default function TabLayout() {
   const sinFlotantes = ocultarFlotantesEnRuta(rutaActual);
   const shell = useMemo(
     () => ({
-      ocupaTope: !esMecanicoEquipo,
+      ocupaTope: !esMecanicoEquipo && escritorio,
       accionFlotante: !escritorio && !esMecanicoEquipo && !sinFlotantes && muestraNuevaCotizacionV7(rutaActual),
       reservaLista: sinFlotantes ? 0 : reservaLista,
       fijarReservaLista,
@@ -146,7 +153,7 @@ export default function TabLayout() {
   return (
     <TallerShellContext.Provider value={shell}>
     <View style={[shellStyles.frame, escritorio && shellStyles.fila, barraOscura && { backgroundColor: MINIMAL.fondo }]}>
-    {!esMecanicoEquipo ? (
+    {!esMecanicoEquipo && escritorio ? (
       <TallerChrome
         nombre={obtenerNombreProveedor()}
         porAgendar={porAgendar}
@@ -155,9 +162,23 @@ export default function TabLayout() {
       />
     ) : null}
     <View style={[shellStyles.escena, barraOscura && { backgroundColor: MINIMAL.fondo }]}>
+    {pantallaSecundariaV7 ? (
+      <View style={[shellStyles.volverBarra, { paddingTop: insets.top + 4 }]}>
+        <Pressable
+          onPress={volverDesdeSecundaria}
+          style={shellStyles.volverBoton}
+          accessibilityRole="button"
+          accessibilityLabel="Volver"
+          testID="v7-volver-secundaria"
+        >
+          <ChevronLeft size={22} color={MINIMAL.tintaSuave} strokeWidth={1.8} />
+          <Text style={shellStyles.volverTexto}>Volver</Text>
+        </Pressable>
+      </View>
+    ) : null}
     <Tabs
       screenLayout={guardarPantalla}
-      tabBar={escritorio ? () => null : undefined}
+      tabBar={escritorio || pantallaSecundariaV7 ? () => null : undefined}
       screenOptions={{
         tabBarActiveTintColor: barraOscura ? MINIMAL.tinta : activeTint,
         tabBarInactiveTintColor: barraOscura ? MINIMAL.apagado : inactiveTint,
@@ -381,5 +402,21 @@ const shellStyles = StyleSheet.create({
   escena: {
     minWidth: 0,
     flex: 1,
+  },
+  volverBarra: {
+    backgroundColor: MINIMAL.fondo,
+    paddingHorizontal: 12,
+  },
+  volverBoton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    paddingRight: 12,
+    gap: 2,
+  },
+  volverTexto: {
+    color: MINIMAL.tintaSuave,
+    fontSize: 16,
   },
 });

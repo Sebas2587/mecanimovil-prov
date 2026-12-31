@@ -99,3 +99,41 @@ describe('centro de notificaciones v7', () => {
     expect(g.antes).toHaveLength(1);
   });
 });
+
+describe('inicio por rol tras el ingreso (respuesta de Diseño)', () => {
+  const { resolveProveedorRoute } = require('@/utils/auth/resolveProveedorRoute');
+  const base = { tiene_perfil: true, onboarding_completado: true, estado_verificacion: 'aprobado' };
+  it('administrador y supervisor entran a Cotizaciones', () => {
+    expect(resolveProveedorRoute({ ...base, rol_taller: 'mandante' })).toEqual({ kind: 'href', href: '/cotizaciones' });
+    expect(resolveProveedorRoute({ ...base, rol_taller: 'supervisor' })).toEqual({ kind: 'href', href: '/cotizaciones' });
+    expect(resolveProveedorRoute({ ...base })).toEqual({ kind: 'href', href: '/cotizaciones' });
+  });
+  it('el mecánico entra a Mis trabajos', () => {
+    expect(resolveProveedorRoute({ ...base, rol_taller: 'mecanico' })).toEqual({ kind: 'href', href: '/(tabs)' });
+  });
+});
+
+describe('permisos del supervisor en Ajustes', () => {
+  it('abre Ajustes, pero no las pantallas solo del dueño', () => {
+    expect(rutaPermitida('supervisor', null, 'ajustes')).toBe(true);
+    expect(rutaPermitida('supervisor', null, 'configuracion-perfil')).toBe(false);
+    expect(rutaPermitida('supervisor', null, 'configuracion-canales')).toBe(true);
+  });
+});
+
+describe('supervisor: secciones según permisos', () => {
+  it('sin el permiso no abre la sección; con el permiso sí', () => {
+    const sinNada = { servicios: false, mecanicos: false, horarios: false };
+    expect(rutaPermitida('supervisor', sinNada, 'mis-servicios')).toBe(false);
+    expect(rutaPermitida('supervisor', sinNada, 'gestion-equipo')).toBe(false);
+    expect(rutaPermitida('supervisor', sinNada, 'configuracion-horarios')).toBe(false);
+    const todo = { servicios: true, mecanicos: true, horarios: true };
+    expect(rutaPermitida('supervisor', todo, 'mis-servicios')).toBe(true);
+    expect(rutaPermitida('supervisor', todo, 'gestion-equipo')).toBe(true);
+    expect(rutaPermitida('supervisor', todo, 'configuracion-horarios')).toBe(true);
+  });
+  it('el dueño siempre puede y lo del dueño sigue bloqueado para el supervisor', () => {
+    expect(rutaPermitida('mandante', null, 'mis-servicios')).toBe(true);
+    expect(rutaPermitida('supervisor', { finanzas: true }, 'configuracion-mercadopago')).toBe(false);
+  });
+});

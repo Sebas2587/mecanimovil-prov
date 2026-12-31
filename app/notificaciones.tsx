@@ -5,7 +5,6 @@ import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, BellOff, CalendarDays, Check, CreditCard, Eye, Plus, Wrench, X } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
-import { useAlerts, type Alerta } from '@/context/AlertsContext';
 import { useSenalRed } from '@/hooks/useSenalRed';
 import { TextoMinimal, ChipFiltro } from '@/components/minimal/base';
 import { MINIMAL } from '@/components/minimal/tokens';
@@ -33,7 +32,6 @@ import {
 type ItemCentro = {
   clave: string;
   servidorId?: number;
-  alertaId?: string;
   titulo: string;
   mensaje: string;
   fecha: string;
@@ -53,13 +51,6 @@ const ICONOS: Record<CategoriaAviso, React.ComponentType<{ size?: number; color?
   otro: Bell,
 };
 
-function categoriaAlerta(a: Alerta): CategoriaAviso {
-  if (a.tipo === 'orden_asignada_mecanico') return 'asignado';
-  if (a.tipo === 'checklist_pendiente') return 'asignado';
-  if (a.tipo === 'pago_expirado') return 'pago';
-  return 'otro';
-}
-
 function origenDesde(desde: string | undefined, esMecanico: boolean): string {
   if (desde === 'taller') return 'Taller';
   if (desde === 'cuenta') return 'Cuenta';
@@ -72,7 +63,6 @@ export default function NotificacionesScreen() {
   const { esMecanicoEquipo, usuario } = useAuth();
   const params = useLocalSearchParams<{ desde?: string | string[] }>();
   const desde = Array.isArray(params.desde) ? params.desde[0] : params.desde;
-  const { alertasVisibles, marcarComoLeida } = useAlerts();
   const enLinea = useSenalRed();
   const queryClient = useQueryClient();
   const [soloNoLeidas, setSoloNoLeidas] = useState(false);
@@ -97,20 +87,9 @@ export default function NotificacionesScreen() {
       categoria: categoriaAviso(n),
       destino: destinoAviso(n, Boolean(esMecanicoEquipo)),
     }));
-    const locales: ItemCentro[] = alertasVisibles
-      .filter((a) => !esMecanicoEquipo || a.tipo === 'orden_asignada_mecanico' || a.tipo === 'checklist_pendiente')
-      .map((a) => ({
-        clave: `loc-${a.id}`,
-        alertaId: a.id,
-        titulo: a.titulo,
-        mensaje: esMecanicoEquipo ? a.mensaje.replace(/\$\s?\d[\d.,]*/g, '').trim() : a.mensaje,
-        fecha: (a.fecha instanceof Date ? a.fecha : new Date(a.fecha)).toISOString(),
-        leida: a.leida,
-        categoria: categoriaAlerta(a),
-        destino: a.accion?.ruta ?? null,
-      }));
-    return [...servidor, ...locales].sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
-  }, [query.data, alertasVisibles, esMecanicoEquipo]);
+    // v7: el centro muestra solo avisos del servidor; las alertas de configuración van en Cuenta.
+    return servidor.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+  }, [query.data, esMecanicoEquipo]);
 
   const noLeidas = items.filter((i) => !i.leida).length;
   const visibles = soloNoLeidas ? items.filter((i) => !i.leida) : items;
@@ -123,7 +102,6 @@ export default function NotificacionesScreen() {
 
   const abrir = async (item: ItemCentro) => {
     if (!item.leida) {
-      if (item.alertaId) marcarComoLeida(item.alertaId);
       if (item.servidorId !== undefined) {
         queryClient.setQueryData<NotificacionServidor[]>([NOTIFICACIONES_V7_KEY, usuario?.id ?? null], (prev) =>
           prev?.map((n) => (n.id === item.servidorId ? { ...n, leida: true } : n)),
@@ -142,7 +120,6 @@ export default function NotificacionesScreen() {
     if (marcando || noLeidas === 0) return;
     setMarcando(true);
     try {
-      items.filter((i) => !i.leida && i.alertaId).forEach((i) => marcarComoLeida(i.alertaId as string));
       queryClient.setQueryData<NotificacionServidor[]>([NOTIFICACIONES_V7_KEY, usuario?.id ?? null], (prev) =>
         prev?.map((n) => ({ ...n, leida: true })),
       );
@@ -155,7 +132,7 @@ export default function NotificacionesScreen() {
   };
 
   const cargando = query.isLoading;
-  const errorSinDatos = query.isError && !query.data && items.length === 0;
+  const errorSinDatos = query.isError && !query.data;
 
   const renderGrupo = (titulo: string, lista: ItemCentro[]) => {
     if (lista.length === 0) return null;
