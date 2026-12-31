@@ -232,7 +232,6 @@ export function NuevaCotizacionFlotante({ bottom }: { bottom: number }) {
           <Plus size={16} color={oscuro ? MINIMAL.sobreBlanco : I.onDark} strokeWidth={2.25} />
           <InstitutionalText role="bodyBold" color={I.onDark} style={oscuro ? { color: MINIMAL.sobreBlanco } : undefined}>Nueva cotización</InstitutionalText>
         </Pressable>
-        <BotonAgente minimal={oscuro} compacto={estrecho} />
       </View>
     </View>
   );

@@ -18,6 +18,8 @@ import { router, Stack, useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   User,
+  Settings,
+  Bell,
   ChevronRight,
   CreditCard,
   Wallet,
@@ -76,6 +78,7 @@ import { navegarServiciosCompletados } from '@/utils/navegarServiciosCompletados
 import { PerfilTallerMinimal } from '@/components/minimal/PerfilTallerMinimal';
 import { useFuenteMinimal } from '@/components/minimal/fuente';
 import { MINIMAL } from '@/components/minimal/tokens';
+import { CompletaTuTallerV7 } from '@/components/v7/AlertasConfiguracionV7';
 import { resumenHorarioTaller, telefonoLegible } from '@/utils/perfilTallerMinimal';
 import { horariosAPI } from '@/services/api';
 import { parseHorariosApiResponse } from '@/utils/horariosProveedor';
@@ -592,6 +595,7 @@ export default function PerfilScreen() {
     <View style={{ flex: 1, backgroundColor: MINIMAL.fondo }}>
     <TabScreenWrapper style={{ flex: 1, backgroundColor: MINIMAL.fondo }}>
       <Stack.Screen options={{ headerShown: false }} />
+      {!esMecanicoEquipo ? <CompletaTuTallerV7 /> : null}
       <PerfilTallerMinimal
         cargando={isLoading}
         ancho={windowWidth}
@@ -612,6 +616,7 @@ export default function PerfilScreen() {
         puedeGestionarPerfil={!esSupervisor && !esMecanicoEquipo}
         onGestionarPerfil={() => router.push('/configuracion-perfil')}
         datos={datosPerfil}
+        tallerPertenece={nombreTaller || subtituloTaller || ''}
         puedeVerHistorial={!esMecanicoEquipo}
         onHistorial={() => router.push('/historial-cotizaciones' as never)}
         negocio={negocio}
@@ -624,6 +629,17 @@ export default function PerfilScreen() {
         }]}
         esMecanico={esMecanicoEquipo}
         cuenta={[
+          ...(!esMecanicoEquipo ? [{
+            Icon: Settings,
+            title: 'Ajustes',
+            subtitle: 'Taller, equipo, precios y notificaciones',
+            onPress: () => router.push('/ajustes' as never),
+          }] : [{
+            Icon: Bell,
+            title: 'Notificaciones',
+            subtitle: 'Avisos del teléfono y horario de silencio',
+            onPress: () => router.push('/preferencias-notificaciones' as never),
+          }]),
           {
             Icon: FileText,
             title: 'Privacidad, datos y términos',

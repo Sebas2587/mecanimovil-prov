@@ -30,7 +30,7 @@ describe('resolveProveedorRoute', () => {
     };
 
     const route = resolveProveedorRoute(estado);
-    expect(route).toEqual({ kind: 'href', href: '/(tabs)' });
+    expect(route).toEqual({ kind: 'href', href: '/cotizaciones' });
   });
 
   it('debe ir a tipo-cuenta si no tiene perfil', () => {
@@ -82,7 +82,7 @@ describe('resolveProveedorRoute', () => {
     };
 
     const route = resolveProveedorRoute(estado);
-    expect(route).toEqual({ kind: 'href', href: '/(tabs)' });
+    expect(route).toEqual({ kind: 'href', href: '/cotizaciones' });
   });
 
   it('debe ir a tabs si necesita_onboarding es false', () => {
@@ -100,7 +100,7 @@ describe('resolveProveedorRoute', () => {
     };
 
     const route = resolveProveedorRoute(estado);
-    expect(route).toEqual({ kind: 'href', href: '/(tabs)' });
+    expect(route).toEqual({ kind: 'href', href: '/cotizaciones' });
   });
 });
 

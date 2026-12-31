@@ -65,6 +65,8 @@ type Props = {
   puedeGestionarPerfil: boolean;
   onGestionarPerfil: () => void;
   datos: DatoPerfilMinimal[];
+  /** Mecánico: nombre del taller al que pertenece, solo lectura. */
+  tallerPertenece?: string;
   puedeVerHistorial: boolean;
   onHistorial: () => void;
   negocio: React.ReactNode;
@@ -176,7 +178,20 @@ export function PerfilTallerMinimal(p: Props) {
   const gestion: Item[] = [];
   const cuenta: Item[] = [];
 
-  if (datos.length > 0) {
+  if (p.esMecanico) {
+    if (p.tallerPertenece) {
+      principal.push({
+        key: 'taller-pertenece',
+        node: (
+          <View style={s.fila} accessible accessibilityLabel={`Taller: ${p.tallerPertenece}`} testID="perfil-taller-pertenece">
+            <Building2 size={18} color={MINIMAL.tenue} strokeWidth={1.6} />
+            <TextoMinimal size={15} color={MINIMAL.tinta} style={s.crece}>Taller</TextoMinimal>
+            <TextoMinimal size={15} color={MINIMAL.tenue} numberOfLines={1} style={{ maxWidth: '55%' }}>{p.tallerPertenece}</TextoMinimal>
+          </View>
+        ),
+      });
+    }
+  } else if (datos.length > 0) {
     principal.push({
       key: 'datos',
       node: (

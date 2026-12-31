@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
+
   Platform,
   Pressable,
   RefreshControl,
@@ -17,7 +17,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import {
   Calendar,
-  Ellipsis,
   FileText,
   MessageCircle,
   Plus,
@@ -93,7 +92,6 @@ export function TableroTallerMinimal({
 
   const [busquedaAbierta, setBusquedaAbierta] = useState(false);
   const [busqueda, setBusqueda] = useState('');
-  const [menuAbierto, setMenuAbierto] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const citasActivasQuery = useQuery({
@@ -245,7 +243,6 @@ export function TableroTallerMinimal({
                 </TextoMinimal>
               </View>
               <View style={styles.headerAcciones}>
-                {!modoMecanico ? <IconosMensajesNotificaciones /> : null}
                 <BotonIconoMinimal
                   onPress={toggleBusqueda}
                   label={busquedaAbierta ? 'Cerrar búsqueda' : 'Buscar en el taller'}
@@ -257,18 +254,47 @@ export function TableroTallerMinimal({
                     <Search size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
                   )}
                 </BotonIconoMinimal>
-                <BotonIconoMinimal
-                  onPress={() => {
-                    haptics.seleccion();
-                    setMenuAbierto(true);
-                  }}
-                  label="Más opciones del taller"
-                  testID="tablero-minimal-opciones-btn"
-                >
-                  <Ellipsis size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
-                </BotonIconoMinimal>
+                {!modoMecanico ? <IconosMensajesNotificaciones /> : null}
               </View>
             </View>
+
+            {/* v7: accesos a Clientes, Agenda y Servicios desde Taller */}
+            {!modoMecanico ? (
+              <View style={styles.accesosV7} testID="v7-accesos-taller">
+                {([
+                  ['Clientes', '/(tabs)/bandeja'],
+                  ['Agenda', '/(tabs)/calendario'],
+                  ['Servicios', '/(tabs)/ordenes'],
+                ] as const).map(([etiqueta, ruta]) => (
+                  <Pressable
+                    key={etiqueta}
+                    onPress={() => router.push(ruta as Href)}
+                    style={({ pressed }) => [styles.accesoV7, pressed && { opacity: 0.7 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={etiqueta}
+                    testID={`v7-acceso-${etiqueta.toLowerCase()}`}
+                  >
+                    <TextoMinimal peso="medio" size={15} color={MINIMAL.tintaSuave}>{etiqueta}</TextoMinimal>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            {/* v7: «Agendar cita» vivía en «Más opciones»; solo tiene sentido en Taller. */}
+            {!modoMecanico && onAgendar ? (
+              <Pressable
+                onPress={() => {
+                  haptics.ligero();
+                  onAgendar();
+                }}
+                style={({ pressed }) => [styles.agendarV7, pressed && { opacity: 0.7 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Agendar cita"
+                testID="v7-agendar-taller"
+              >
+                <Plus size={16} color={MINIMAL.tintaSuave} strokeWidth={1.8} />
+                <TextoMinimal peso="medio" size={15} color={MINIMAL.tintaSuave}>Agendar cita</TextoMinimal>
+              </Pressable>
+            ) : null}
 
             {/* Buscador inline */}
             {busquedaAbierta ? (
@@ -411,172 +437,21 @@ export function TableroTallerMinimal({
           </View>
         </ScrollView>
 
-        {/* Hoja inferior ··· con accesos secundarios de Hoy */}
-        <Modal
-          visible={menuAbierto}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setMenuAbierto(false)}
-        >
-          <View style={styles.modalBackdrop}>
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={() => setMenuAbierto(false)}
-              accessibilityRole="button"
-              accessibilityLabel="Cerrar opciones"
-            />
-            <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 20) }]} testID="tablero-minimal-sheet">
-              <View style={styles.sheetHandle} />
-              <View style={styles.sheetHeader}>
-                <TextoMinimal peso="semi" size={18}>Taller</TextoMinimal>
-                <Pressable
-                  onPress={() => setMenuAbierto(false)}
-                  style={styles.sheetCerrar}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cerrar"
-                >
-                  <X size={18} color={MINIMAL.tenue} strokeWidth={1.8} />
-                </Pressable>
-              </View>
-
-              {!modoMecanico && onAgendar ? (
-                <Pressable
-                  onPress={() => {
-                    setMenuAbierto(false);
-                    onAgendar();
-                  }}
-                  style={({ pressed }) => [styles.sheetItem, pressed && styles.presionado]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Agendar cita rápida"
-                >
-                  <Plus size={18} color={MINIMAL.tinta} strokeWidth={1.8} />
-                  <TextoMinimal peso="medio" size={16} style={styles.flex}>Agendar cita</TextoMinimal>
-                </Pressable>
-              ) : null}
-
-              {!modoMecanico ? (
-                <>
-                  <Pressable
-                    onPress={() => {
-                      setMenuAbierto(false);
-                      router.push('/cotizaciones' as Href);
-                    }}
-                    style={({ pressed }) => [styles.sheetItem, pressed && styles.presionado]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Ver cotizaciones"
-                  >
-                    <FileText size={18} color={MINIMAL.tinta} strokeWidth={1.8} />
-                    <TextoMinimal peso="medio" size={16} style={styles.flex}>Cotizaciones</TextoMinimal>
-                    {cotizacionesPendientes > 0 ? (
-                      <TextoMinimal size={14} color={MINIMAL.apagado}>{String(cotizacionesPendientes)}</TextoMinimal>
-                    ) : null}
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => {
-                      setMenuAbierto(false);
-                      router.push('/chats' as Href);
-                    }}
-                    style={({ pressed }) => [styles.sheetItem, pressed && styles.presionado]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Ver mensajes"
-                  >
-                    <MessageCircle size={18} color={MINIMAL.tinta} strokeWidth={1.8} />
-                    <TextoMinimal peso="medio" size={16} style={styles.flex}>Mensajes</TextoMinimal>
-                    {chatsSinResponder > 0 ? (
-                      <TextoMinimal size={14} color={MINIMAL.apagado}>{String(chatsSinResponder)}</TextoMinimal>
-                    ) : null}
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => {
-                      setMenuAbierto(false);
-                      router.push('/calendario' as Href);
-                    }}
-                    style={({ pressed }) => [styles.sheetItem, pressed && styles.presionado]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Ver agenda"
-                  >
-                    <Calendar size={18} color={MINIMAL.tinta} strokeWidth={1.8} />
-                    <TextoMinimal peso="medio" size={16} style={styles.flex}>Agenda</TextoMinimal>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => {
-                      setMenuAbierto(false);
-                      router.push('/ordenes' as Href);
-                    }}
-                    style={({ pressed }) => [styles.sheetItem, pressed && styles.presionado]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Ver órdenes"
-                  >
-                    <Wrench size={18} color={MINIMAL.tinta} strokeWidth={1.8} />
-                    <TextoMinimal peso="medio" size={16} style={styles.flex}>Todas las órdenes</TextoMinimal>
-                  </Pressable>
-
-                  {verMontos ? (
-                    <Pressable
-                      onPress={() => {
-                        setMenuAbierto(false);
-                        router.push('/caja-taller' as Href);
-                      }}
-                      style={({ pressed }) => [styles.sheetItem, pressed && styles.presionado]}
-                      accessibilityRole="button"
-                      accessibilityLabel="Ir a caja del taller"
-                    >
-                      <Wallet size={18} color={MINIMAL.tinta} strokeWidth={1.8} />
-                      <TextoMinimal peso="medio" size={16} style={styles.flex}>Caja del taller</TextoMinimal>
-                    </Pressable>
-                  ) : null}
-                </>
-              ) : null}
-
-              {!modoMecanico && decisiones.length > 0 ? (
-                <View style={styles.decisionesBloque}>
-                  <TextoMinimal peso="medio" size={13} color={MINIMAL.apagado} style={styles.decisionesTitulo}>
-                    Solicitudes por responder
-                  </TextoMinimal>
-                  {decisiones.slice(0, 3).map((d) => {
-                    const key = d.kind === 'orden' ? `ord-${d.orden.id}` : `of-${d.oferta.id}`;
-                    return (
-                      <Pressable
-                        key={key}
-                        onPress={() => {
-                          setMenuAbierto(false);
-                          router.push(
-                            (d.kind === 'orden'
-                              ? `/orden-detalle/${d.orden.id}`
-                              : `/solicitud-detalle/${d.oferta.solicitud}`) as Href,
-                          );
-                        }}
-                        style={({ pressed }) => [styles.sheetItem, pressed && styles.presionado]}
-                        accessibilityRole="button"
-                        accessibilityLabel={tituloDecision(d)}
-                      >
-                        <View style={styles.flex}>
-                          <TextoMinimal peso="medio" size={15} numberOfLines={1}>
-                            {tituloDecision(d)}
-                          </TextoMinimal>
-                          {resumenDecision(d) ? (
-                            <TextoMinimal size={13} color={MINIMAL.tenue} numberOfLines={1}>
-                              {resumenDecision(d)}
-                            </TextoMinimal>
-                          ) : null}
-                        </View>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : null}
-            </View>
-          </View>
-        </Modal>
       </View>
     </FuenteMinimalContext.Provider>
   );
 }
 
 const styles = StyleSheet.create({
+  agendarV7: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start',
+    minHeight: 44, paddingHorizontal: 4, marginTop: 2,
+  },
+  accesosV7: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  accesoV7: {
+    minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center',
+    backgroundColor: MINIMAL.tarjeta, borderWidth: 1, borderColor: MINIMAL.bordeChip,
+  },
   screen: {
     flex: 1,
     backgroundColor: MINIMAL.fondo,

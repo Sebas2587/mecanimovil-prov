@@ -1,7 +1,7 @@
 import { Tabs, usePathname } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
-import { Home, ClipboardList, ArrowRight, FileText, Users } from 'lucide-react-native';
+import { ClipboardList, ArrowRight, FileText, Users } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { useAlerts } from '@/context/AlertsContext';
@@ -28,6 +28,9 @@ import { CotizacionLibreModal } from '@/components/chats/CotizacionLibreModal';
 import { useInvalidateCotizacionesCanalTaller } from '@/hooks/useCotizacionesCanalTallerQuery';
 import logger from '@/utils/logger';
 import { MINIMAL } from '@/components/minimal/tokens';
+import { esPantallaPrincipalV7, etiquetaPestanaV7, muestraNuevaCotizacionV7, pestanaVisibleV7 } from '@/utils/navegacionV7';
+import { ChevronLeft } from 'lucide-react-native';
+import { Wrench } from 'lucide-react-native';
 
 const C = COLORS;
 
@@ -38,12 +41,19 @@ const C = COLORS;
  * Mecánico: Hoy, Servicios y Menú, siempre abajo.
  */
 export default function TabLayout() {
-  const { isAuthenticated, isLoading, esMecanicoEquipo, estadoProveedor, obtenerNombreProveedor } = useAuth();
+  const { isAuthenticated, isLoading, esMecanicoEquipo, estadoProveedor, obtenerNombreProveedor, rolTaller } = useAuth();
   const { width } = useWindowDimensions();
   const rutaActual = usePathname();
   /** Bloque 1 minimalista: barra inferior oscura solo en la lista de cotizaciones. */
   const barraOscura = rutaActual === '/cotizaciones' || rutaActual === '/' || rutaActual === '/index' || rutaActual === '/perfil' || rutaActual === '/historial-cotizaciones';
+  const visibleV7 = (pestana: Parameters<typeof pestanaVisibleV7>[1]) => pestanaVisibleV7(rolTaller, pestana);
+  const volverDesdeSecundaria = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace((esMecanicoEquipo ? '/' : '/cotizaciones') as never);
+  };
   const escritorio = Platform.OS === 'web' && width >= 1024 && !esMecanicoEquipo;
+  /** v7: Clientes, Agenda, Servicios y Mensajes son secundarias: sin barra inferior y con flecha atrás. */
+  const pantallaSecundariaV7 = !escritorio && !esPantallaPrincipalV7(rutaActual) && !rutaActual.startsWith('/historial-cotizaciones');
   const cuentaAprobada = estadoProveedor?.estado_verificacion === 'aprobado';
   const { needsConsent, clearNeedsConsent } = useLegalConsentGate(isAuthenticated);
   const { radarOportunidadesActivo, radarPreferenciaCargada } = useRadarOportunidades();
@@ -67,13 +77,13 @@ export default function TabLayout() {
   const sinFlotantes = ocultarFlotantesEnRuta(rutaActual);
   const shell = useMemo(
     () => ({
-      ocupaTope: !esMecanicoEquipo,
-      accionFlotante: !escritorio && !esMecanicoEquipo && !sinFlotantes,
+      ocupaTope: !esMecanicoEquipo && escritorio,
+      accionFlotante: !escritorio && !esMecanicoEquipo && !sinFlotantes && muestraNuevaCotizacionV7(rutaActual),
       reservaLista: sinFlotantes ? 0 : reservaLista,
       fijarReservaLista,
       abrirNuevaCotizacion,
     }),
-    [esMecanicoEquipo, escritorio, abrirNuevaCotizacion, reservaLista, fijarReservaLista, sinFlotantes],
+    [esMecanicoEquipo, escritorio, abrirNuevaCotizacion, reservaLista, fijarReservaLista, sinFlotantes, rutaActual],
   );
 
   useEffect(() => {
@@ -143,7 +153,7 @@ export default function TabLayout() {
   return (
     <TallerShellContext.Provider value={shell}>
     <View style={[shellStyles.frame, escritorio && shellStyles.fila, barraOscura && { backgroundColor: MINIMAL.fondo }]}>
-    {!esMecanicoEquipo ? (
+    {!esMecanicoEquipo && escritorio ? (
       <TallerChrome
         nombre={obtenerNombreProveedor()}
         porAgendar={porAgendar}
@@ -152,9 +162,23 @@ export default function TabLayout() {
       />
     ) : null}
     <View style={[shellStyles.escena, barraOscura && { backgroundColor: MINIMAL.fondo }]}>
+    {pantallaSecundariaV7 ? (
+      <View style={[shellStyles.volverBarra, { paddingTop: insets.top + 4 }]}>
+        <Pressable
+          onPress={volverDesdeSecundaria}
+          style={shellStyles.volverBoton}
+          accessibilityRole="button"
+          accessibilityLabel="Volver"
+          testID="v7-volver-secundaria"
+        >
+          <ChevronLeft size={22} color={MINIMAL.tintaSuave} strokeWidth={1.8} />
+          <Text style={shellStyles.volverTexto}>Volver</Text>
+        </Pressable>
+      </View>
+    ) : null}
     <Tabs
       screenLayout={guardarPantalla}
-      tabBar={escritorio ? () => null : undefined}
+      tabBar={escritorio || pantallaSecundariaV7 ? () => null : undefined}
       screenOptions={{
         tabBarActiveTintColor: barraOscura ? MINIMAL.tinta : activeTint,
         tabBarInactiveTintColor: barraOscura ? MINIMAL.apagado : inactiveTint,
@@ -194,23 +218,24 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen
-        name="index"
+        name="cotizaciones"
         options={{
-          title: 'Hoy',
+          title: 'Cotizaciones',
+          tabBarLabel: etiquetaPestanaV7(rolTaller, 'cotizaciones', 'Cotizar'),
+          href: visibleV7('cotizaciones') ? undefined : null,
           tabBarIcon: ({ color, focused }) => (
-            <Home size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
+            <FileText size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
           ),
         }}
       />
 
       <Tabs.Screen
-        name="cotizaciones"
+        name="index"
         options={{
-          title: 'Cotizaciones',
-          tabBarLabel: 'Cotizar',
-          href: esMecanicoEquipo ? null : undefined,
+          title: etiquetaPestanaV7(rolTaller, 'index', 'Hoy'),
+          href: visibleV7('index') ? undefined : null,
           tabBarIcon: ({ color, focused }) => (
-            <FileText size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
+            <Wrench size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
           ),
         }}
       />
@@ -219,7 +244,7 @@ export default function TabLayout() {
         name="bandeja"
         options={{
           title: 'Clientes',
-          href: esMecanicoEquipo ? null : undefined,
+          href: null,
           tabBarIcon: ({ color, focused }) => (
             <Users size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
           ),
@@ -230,7 +255,7 @@ export default function TabLayout() {
         name="calendario"
         options={{
           title: 'Agenda',
-          href: esMecanicoEquipo ? null : undefined,
+          href: null,
           tabBarIcon: ({ color, focused }) => (
             <AgendaTabIcon color={color} focused={focused} conteo={porAgendar} />
           ),
@@ -241,7 +266,7 @@ export default function TabLayout() {
         name="ordenes"
         options={{
           title: 'Servicios',
-          href: esMecanicoEquipo ? undefined : null,
+          href: null,
           tabBarIcon: ({ color, focused }) => (
             <ClipboardList size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
           ),
@@ -259,7 +284,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="perfil"
         options={{
-          title: 'Menú',
+          title: 'Cuenta',
           tabBarIcon: ({ focused }) => <MenuTabIcon focused={focused} oscuro={barraOscura} />,
         }}
       />
@@ -377,5 +402,21 @@ const shellStyles = StyleSheet.create({
   escena: {
     minWidth: 0,
     flex: 1,
+  },
+  volverBarra: {
+    backgroundColor: MINIMAL.fondo,
+    paddingHorizontal: 12,
+  },
+  volverBoton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    paddingRight: 12,
+    gap: 2,
+  },
+  volverTexto: {
+    color: MINIMAL.tintaSuave,
+    fontSize: 16,
   },
 });

@@ -1,6 +1,9 @@
 /** Perfil y las pantallas de configuración que se abren desde él. */
 const RUTAS = [
   '/perfil',
+  '/ajustes',
+  '/notificaciones',
+  '/preferencias-notificaciones',
   '/configuracion-perfil',
   '/gestionar-taller',
   '/actualizar-ubicacion',

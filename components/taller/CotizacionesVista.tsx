@@ -70,6 +70,9 @@ import {
 } from '@/utils/eliminarCotizacionTaller';
 import { haptics } from '@/utils/haptics';
 import cotizacionCanalService from '@/services/cotizacionCanalService';
+import { CampanaNotificacionesV7 } from '@/components/v7/CampanaNotificacionesV7';
+import { BotonMensajesV7 } from '@/components/v7/BotonMensajesV7';
+import { AvisoCobroPendienteV7 } from '@/components/v7/AlertasConfiguracionV7';
 
 type Filtro = 'todas' | 'revision' | EstadoCotizacionVista;
 
@@ -278,9 +281,10 @@ export function CotizacionesVista({ estadoInicial }: Props) {
   const cabecera = (
     <View style={[styles.topWrap, ancha && styles.anchoMax]}>
       <View style={styles.tituloFila}>
-        <TextoMinimal peso="semi" size={ancha ? 40 : 36} style={styles.titulo} accessibilityRole="header">
+        <TextoMinimal peso="semi" size={ancha ? 40 : width < 360 ? 26 : 36} style={styles.titulo} accessibilityRole="header">
           Cotizaciones
         </TextoMinimal>
+        <View style={[styles.accionesTitulo, width < 360 && { gap: 4 }]}>
         <BotonIconoMinimal
           onPress={alternarBuscador}
           label={mostrarBuscador ? 'Cerrar búsqueda' : 'Buscar cotizaciones'}
@@ -293,7 +297,12 @@ export function CotizacionesVista({ estadoInicial }: Props) {
             <Search size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
           )}
         </BotonIconoMinimal>
+        <BotonMensajesV7 />
+        <CampanaNotificacionesV7 desde="cotizaciones" />
+        </View>
       </View>
+
+      <AvisoCobroPendienteV7 />
 
       {mostrarBuscador ? (
         <View style={styles.buscador}>
@@ -712,6 +721,12 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  accionesTitulo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 0,
+  },
   tituloFila: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -720,9 +735,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   titulo: {
+    flexShrink: 1,
     letterSpacing: -1,
     lineHeight: 40,
-    flexShrink: 1,
   },
   buscador: {
     flexDirection: 'row',
