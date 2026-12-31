@@ -74,7 +74,8 @@ export default function ListaPreciosV7() {
               {visibles.filter((i) => (i.categoria || 'Otros') === g).map((i, idx, arr) => (
                 <Pressable key={i.id} onPress={() => router.push(('/servicio-precio?id=' + i.id) as never)} style={[s.fila, idx < arr.length - 1 && s.borde, !i.activo && s.inactivo]} accessibilityRole="button" testID={'lista-precios-item-' + i.id}>
                   <View style={s.flex}>
-                    <TextoMinimal size={16}>{i.servicio + (i.duracion_minutos ? ' · ' + (i.duracion_minutos >= 60 ? i.duracion_minutos / 60 + ' h' : i.duracion_minutos + ' min') : '') + (i.activo ? '' : ' · Inactivo')}</TextoMinimal>
+                    <TextoMinimal size={16}>{i.servicio + (i.activo ? '' : ' · Inactivo')}</TextoMinimal>
+                    {i.duracion_minutos ? <TextoMinimal size={13} color={MINIMAL.secundario}>{i.duracion_minutos >= 60 ? String(i.duracion_minutos / 60).replace('.', ',') + ' h' : i.duracion_minutos + ' min'}</TextoMinimal> : null}
                     <TextoMinimal size={13} color={MINIMAL.secundario}>
                       {i.repuestos_con_iva > 0 ? 'Mano de obra ' + formatoCLP(i.mano_obra_con_iva) + ' · Repuestos ' + formatoCLP(i.repuestos_con_iva) : 'Sin repuestos'}
                     </TextoMinimal>
