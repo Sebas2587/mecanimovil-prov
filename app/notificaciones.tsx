@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, BellOff, CalendarDays, Check, CreditCard, Eye, Plus, Wrench, X } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useSenalRed } from '@/hooks/useSenalRed';
+import { esErrorDeRed } from '@/utils/errorDeRed';
 import { TextoMinimal, ChipFiltro } from '@/components/minimal/base';
 import { MINIMAL } from '@/components/minimal/tokens';
 import {
@@ -63,7 +64,7 @@ export default function NotificacionesScreen() {
   const { esMecanicoEquipo, usuario } = useAuth();
   const params = useLocalSearchParams<{ desde?: string | string[] }>();
   const desde = Array.isArray(params.desde) ? params.desde[0] : params.desde;
-  const enLinea = useSenalRed();
+  const senal = useSenalRed();
   const queryClient = useQueryClient();
   const [soloNoLeidas, setSoloNoLeidas] = useState(false);
   const [marcando, setMarcando] = useState(false);
@@ -73,6 +74,7 @@ export default function NotificacionesScreen() {
     queryFn: listarNotificaciones,
     staleTime: 15_000,
   });
+  const enLinea = senal === false || esErrorDeRed(query.error) ? false : senal;
   const { refetch } = query;
   useFocusEffect(useCallback(() => { void refetch(); }, [refetch]));
 
