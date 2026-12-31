@@ -30,7 +30,14 @@ export default function DetalleTrabajoV7() {
         {d ? (
           <>
             <TextoMinimal peso="semi" size={32}>{d.titulo || 'Cotización'}</TextoMinimal>
-            <TextoMinimal size={15} color={MINIMAL.secundario}>{[d.vehiculo.patente ? patenteVisible(d.vehiculo.patente) : '', [d.vehiculo.marca, d.vehiculo.modelo, d.vehiculo.anio].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</TextoMinimal>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {d.vehiculo.patente ? (
+                <Pressable onPress={() => router.push(('/ficha-vehiculo?patente=' + encodeURIComponent(d.vehiculo.patente)) as never)} style={s.patenteEnlace} accessibilityRole="link" accessibilityLabel={'Ver ficha del vehículo ' + patenteVisible(d.vehiculo.patente)} testID="detalle-ficha-vehiculo">
+                  <TextoMinimal peso="semi" size={14}>{patenteVisible(d.vehiculo.patente)}</TextoMinimal>
+                </Pressable>
+              ) : null}
+              <TextoMinimal size={15} color={MINIMAL.secundario}>{[d.vehiculo.marca, d.vehiculo.modelo, d.vehiculo.anio].filter(Boolean).join(' ')}</TextoMinimal>
+            </View>
             <TextoMinimal size={14} color={MINIMAL.secundario}>{fechaCorta(d.fecha)}</TextoMinimal>
             <View style={s.tarjeta}>
               {d.mano_obra.length ? <TextoMinimal size={14} color={MINIMAL.secundario}>Mano de obra</TextoMinimal> : null}
@@ -66,6 +73,7 @@ export default function DetalleTrabajoV7() {
 }
 
 const s = StyleSheet.create({
+  patenteEnlace: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: '#3A3A40', borderRadius: 10, paddingHorizontal: 10 },
   pantalla: { flex: 1, backgroundColor: MINIMAL.fondo },
   flex: { flex: 1 },
   contenido: { padding: 20, gap: 10, paddingBottom: 32 },

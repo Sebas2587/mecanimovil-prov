@@ -122,7 +122,7 @@ export default function DescuentoTotalV7() {
                 <View style={s.separador} />
                 {fila('Total recalculado', c ? formatoCLP(c.total_con_iva) : '—', true)}
               </View>
-              <TextoMinimal size={13} color={MINIMAL.secundario} style={s.centro}>{'Antes: ' + formatoCLP(b.original.calculo.total_con_iva) + ' · Guardar no envía al cliente'}</TextoMinimal>
+              <TextoMinimal size={13} color={MINIMAL.secundario} style={s.centro}>{'Antes: ' + formatoCLP(b.original.total_guardado) + ' · Guardar no envía al cliente'}</TextoMinimal>
               {invalido ? <TextoMinimal size={14} color="#E58A8A">{invalido}</TextoMinimal> : null}
               {error ? <TextoMinimal size={14} color="#E58A8A">{error}</TextoMinimal> : null}
             </>
