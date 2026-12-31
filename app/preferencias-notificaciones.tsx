@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useSenalRed } from '@/hooks/useSenalRed';
 import { useCargaVisible } from '@/components/estados/carga';
 import { AvisoTardando } from '@/components/estados/AvisoTardando';
+import { useAvisoBreve } from '@/components/estados/avisos';
 import { esErrorDeRed } from '@/utils/errorDeRed';
 import { TextoMinimal } from '@/components/minimal/base';
 import { MINIMAL } from '@/components/minimal/tokens';
@@ -44,6 +45,7 @@ export default function PreferenciasNotificacionesScreen() {
   const cargando = carga.visible;
   const [error, setError] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const { mostrar: mostrarAvisoBreve } = useAvisoBreve();
   const [permisoNegado, setPermisoNegado] = useState(false);
   const [hoja, setHoja] = useState(false);
   const cola = useRef<Promise<unknown>>(Promise.resolve());
@@ -77,6 +79,8 @@ export default function PreferenciasNotificacionesScreen() {
       try {
         const guardado = await guardarPreferenciasAvisos(cambios);
         setPrefs((actual) => (actual ? { ...actual, ...guardado } : guardado));
+        // Confirmación simple de 4 s (estados v7).
+        mostrarAvisoBreve({ texto: 'Guardado' });
       } catch {
         setPrefs(previo);
         setAviso(enLinea === false ? 'Sin conexión. No se guardó el cambio.' : 'No pudimos guardar el cambio. Inténtalo de nuevo.');
