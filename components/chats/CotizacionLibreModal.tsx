@@ -1,3 +1,4 @@
+import { useEnvioConDeshacer } from '@/components/estados/useEnvioConDeshacer';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -846,6 +847,8 @@ export function CotizacionLibreModal({
     : 0;
   const puedeEnviarFirme = pendientesPrecio === 0;
 
+  const envioRetenido = useEnvioConDeshacer(() => handleEnviar(tipoEnvioRef.current));
+
   return (
     <Modal
       visible={visible}
@@ -1276,8 +1279,11 @@ export function CotizacionLibreModal({
         tipoDocumento={tipoPreview}
         puedeEnviar={puedeEnviar}
         enviando={enviando}
-        onClose={() => setPreviewVisible(false)}
-        onEnviar={() => void handleEnviar(tipoEnvioRef.current)}
+        onClose={() => {
+          envioRetenido.cancelar();
+          setPreviewVisible(false);
+        }}
+        onEnviar={() => envioRetenido.pedirEnvio()}
       />
       <UpsellCuotaModal
         visible={upsellCuota.visible}
