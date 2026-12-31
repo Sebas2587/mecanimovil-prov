@@ -1,4 +1,4 @@
-import type { Calculo, Descuento, Edicion, ItemEdicion } from './fichaEdicionV7Service';
+import type { Calculo, Descuento, Edicion, ItemEdicion, IvaModo } from './fichaEdicionV7Service';
 
 /** Borrador en memoria de la edición manual, compartido entre ítems y descuento. */
 export type Borrador = {
@@ -7,6 +7,7 @@ export type Borrador = {
   mano_obra: ItemEdicion[];
   repuestos: ItemEdicion[];
   descuento: Descuento;
+  iva_modo: IvaModo;
   comentario: string;
   calculo: Calculo | null;
   quitado: { tipo: 'mano_obra' | 'repuesto'; item: ItemEdicion; indice: number } | null;
@@ -19,7 +20,7 @@ export const borradorV7 = {
   obtener: () => actual,
   iniciar: (e: Edicion) => {
     if (actual && actual.id === e.id) return actual;
-    actual = { id: e.id, original: e, mano_obra: e.mano_obra.map((i) => ({ ...i })), repuestos: e.repuestos.map((i) => ({ ...i })), descuento: { ...e.descuento }, comentario: e.comentario, calculo: e.calculo, quitado: null };
+    actual = { id: e.id, original: e, mano_obra: e.mano_obra.map((i) => ({ ...i })), repuestos: e.repuestos.map((i) => ({ ...i })), descuento: { ...e.descuento }, iva_modo: e.iva_modo ?? 'todo', comentario: e.comentario, calculo: e.calculo, quitado: null };
     return actual;
   },
   actualizar: (cambio: Partial<Borrador>) => {
@@ -30,7 +31,7 @@ export const borradorV7 = {
   descartar: () => {
     if (!actual) return;
     const e = actual.original;
-    actual = { id: e.id, original: e, mano_obra: e.mano_obra.map((i) => ({ ...i })), repuestos: e.repuestos.map((i) => ({ ...i })), descuento: { ...e.descuento }, comentario: e.comentario, calculo: e.calculo, quitado: null };
+    actual = { id: e.id, original: e, mano_obra: e.mano_obra.map((i) => ({ ...i })), repuestos: e.repuestos.map((i) => ({ ...i })), descuento: { ...e.descuento }, iva_modo: e.iva_modo ?? 'todo', comentario: e.comentario, calculo: e.calculo, quitado: null };
     oyentes.forEach((f) => f());
   },
   limpiar: () => { actual = null; },
@@ -39,12 +40,12 @@ export const borradorV7 = {
     if (!actual) return false;
     const e = actual.original;
     const limpio = (l: ItemEdicion[]) => l.map((i) => [i.nombre, i.cantidad, i.precio_unitario_con_iva]);
-    return JSON.stringify([limpio(actual.mano_obra), limpio(actual.repuestos), actual.descuento, actual.comentario]) !== JSON.stringify([limpio(e.mano_obra), limpio(e.repuestos), e.descuento, e.comentario]);
+    return JSON.stringify([limpio(actual.mano_obra), limpio(actual.repuestos), actual.descuento, actual.iva_modo, actual.comentario]) !== JSON.stringify([limpio(e.mano_obra), limpio(e.repuestos), e.descuento, e.iva_modo ?? 'todo', e.comentario]);
   },
   cuerpo: () => {
     if (!actual) return {};
     const env = (l: ItemEdicion[]) => l.map((i) => ({ id: i.id.startsWith('nuevo-') ? '' : i.id, nombre: i.nombre, cantidad: i.cantidad, precio_unitario_con_iva: i.precio_unitario_con_iva }));
-    return { mano_obra: env(actual.mano_obra), repuestos: env(actual.repuestos), descuento: actual.descuento, comentario: actual.comentario };
+    return { mano_obra: env(actual.mano_obra), repuestos: env(actual.repuestos), descuento: actual.descuento, iva_modo: actual.iva_modo, comentario: actual.comentario };
   },
   invalido: () => {
     if (!actual) return 'Sin borrador';

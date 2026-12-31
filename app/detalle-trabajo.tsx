@@ -46,8 +46,9 @@ export default function DetalleTrabajoV7() {
               {d.repuestos.map((i) => linea(i.nombre + ' · ' + i.cantidad + (i.unidad ? ' ' + i.unidad : ''), formatoCLP(i.subtotal_con_iva)))}
               <View style={s.separador} />
               {c && c.descuento_con_iva > 0 ? linea('Descuento', '−' + formatoCLP(c.descuento_con_iva)) : null}
-              {linea('Neto', c ? formatoCLP(c.neto) : '—')}
-              {linea('IVA 19% · incluido', c ? formatoCLP(c.iva) : '—')}
+              {linea(c?.iva_modo === 'solo_mano_obra' ? 'Neto mano de obra' : 'Neto', c ? formatoCLP(c.neto) : '—')}
+              {linea(c?.iva_modo === 'solo_mano_obra' ? 'IVA 19% sobre mano de obra' : 'IVA 19% · incluido', c ? formatoCLP(c.iva) : '—')}
+              {c?.iva_modo === 'solo_mano_obra' && (c.repuestos_exentos ?? 0) > 0 ? linea('Repuestos (sin IVA)', formatoCLP(c.repuestos_exentos ?? 0)) : null}
               <View style={s.separador} />
               {linea('Total', c ? formatoCLP(c.total_con_iva) : '—', true)}
             </View>
@@ -57,7 +58,7 @@ export default function DetalleTrabajoV7() {
                 <TextoMinimal size={15}>{d.comentario}</TextoMinimal>
               </View>
             ) : null}
-            <TextoMinimal size={13} color={MINIMAL.secundario} style={s.centro}>Montos con IVA incluido. Los precios pueden haber cambiado.</TextoMinimal>
+            <TextoMinimal size={13} color={MINIMAL.secundario} style={s.centro}>{c?.iva_modo === 'solo_mano_obra' ? 'IVA 19% aplicado solo sobre mano de obra. Repuestos al precio final sin desglose de IVA.' : 'Montos con IVA incluido. Los precios pueden haber cambiado.'}</TextoMinimal>
           </>
         ) : null}
       </ScrollView>
