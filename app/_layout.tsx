@@ -169,6 +169,10 @@ export default function RootLayout() {
                   <Stack.Screen name="registro-taller" options={{ headerShown: false }} />
                   <Stack.Screen name="lista-precios" options={{ headerShown: false }} />
                   <Stack.Screen name="servicio-precio" options={{ headerShown: false }} />
+                  <Stack.Screen name="ficha-vehiculo" options={{ headerShown: false }} />
+                  <Stack.Screen name="detalle-trabajo" options={{ headerShown: false }} />
+                  <Stack.Screen name="editar-cotizacion" options={{ headerShown: false }} />
+                  <Stack.Screen name="descuento-total" options={{ headerShown: false }} />
                   <Stack.Screen name="configuracion-horarios" options={{ headerShown: false }} />
                   <Stack.Screen name="especialidades-marcas" options={{ headerShown: false }} />
                   <Stack.Screen name="configuracion-mercadopago" options={{ headerShown: false }} />

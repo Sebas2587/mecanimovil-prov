@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -467,7 +468,15 @@ export default function ClienteComercialScreen() {
                       {vehiculo}
                     </Text>
                     {patente ? (
-                      <Text style={styles.vehiculoPatente}>{patente}</Text>
+                      <Pressable
+                        onPress={() => router.push(`/ficha-vehiculo?patente=${encodeURIComponent(patente)}` as never)}
+                        accessibilityRole="link"
+                        accessibilityLabel={`Ver ficha del vehículo ${patente}`}
+                        hitSlop={8}
+                        testID="cliente-ficha-vehiculo"
+                      >
+                        <Text style={[styles.vehiculoPatente, { textDecorationLine: 'underline' }]}>{patente}</Text>
+                      </Pressable>
                     ) : null}
                   </View>
                   <View style={styles.grid}>

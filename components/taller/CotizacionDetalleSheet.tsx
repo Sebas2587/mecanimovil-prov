@@ -315,11 +315,23 @@ function CotizacionDetalleSheetInner({ cotizacionId, onClose, oscuro = false, on
               <InstitutionalText role="h3">
                 {cotizacion.servicio_nombre?.trim() || 'Servicio'}
               </InstitutionalText>
-              <InstitutionalText role="caption" color="body">
-                {[vehiculo, cotizacion.vehiculo_patente ? `Patente ${cotizacion.vehiculo_patente}` : '']
-                  .filter(Boolean)
-                  .join(' · ')}
-              </InstitutionalText>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                {vehiculo ? <InstitutionalText role="caption" color="body">{vehiculo}</InstitutionalText> : null}
+                {cotizacion.vehiculo_patente ? (
+                  <Pressable
+                    onPress={() => {
+                      onClose?.();
+                      router.push(`/ficha-vehiculo?patente=${encodeURIComponent(cotizacion.vehiculo_patente || '')}` as never);
+                    }}
+                    accessibilityRole="link"
+                    accessibilityLabel={`Ver ficha del vehículo ${cotizacion.vehiculo_patente}`}
+                    hitSlop={8}
+                    testID="cotizacion-ficha-vehiculo"
+                  >
+                    <InstitutionalText role="caption" color="body" style={{ textDecorationLine: 'underline' }}>{`${vehiculo ? '· ' : ''}Patente ${cotizacion.vehiculo_patente}`}</InstitutionalText>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
 
             <View style={styles.cliente}>
