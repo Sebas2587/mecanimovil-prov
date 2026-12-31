@@ -1,3 +1,4 @@
+import { CampanaNotificacionesV7 } from '@/components/v7/CampanaNotificacionesV7';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
@@ -104,12 +105,7 @@ export function IconosMensajesNotificaciones() {
         </BotonIconoMinimal>
         {totalMensajesNoLeidos > 0 ? <View style={s.punto} pointerEvents="none" /> : null}
       </View>
-      <View>
-        <BotonIconoMinimal onPress={() => router.push('/notificaciones' as Href)} label="Notificaciones" testID="tablero-minimal-notificaciones">
-          <Bell size={20} color={MINIMAL.tinta} strokeWidth={1.8} />
-        </BotonIconoMinimal>
-        {alertasNoLeidas > 0 ? <View style={s.punto} pointerEvents="none" /> : null}
-      </View>
+      <CampanaNotificacionesV7 desde="taller" />
     </>
   );
 }

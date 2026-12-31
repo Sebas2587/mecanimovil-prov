@@ -1,460 +1,305 @@
-import React, { useCallback, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Animated,
-  RefreshControl,
-} from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useRouter } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bell, BellOff, CalendarDays, Check, CreditCard, Eye, Plus, Wrench, X } from 'lucide-react-native';
+import { useAuth } from '@/context/AuthContext';
+import { useAlerts, type Alerta } from '@/context/AlertsContext';
+import { useSenalRed } from '@/hooks/useSenalRed';
+import { TextoMinimal, ChipFiltro } from '@/components/minimal/base';
+import { MINIMAL } from '@/components/minimal/tokens';
 import {
-  Bell,
-  BellOff,
-  CreditCard,
-  Wallet,
-  MapPin,
-  ShieldAlert,
-  Clock,
-  AlertTriangle,
-  Coins,
-  ChevronRight,
-  Trash2,
-  X,
-} from 'lucide-react-native';
-import { useAlerts, type Alerta, type TipoAlerta } from '@/context/AlertsContext';
-import { showConfirm } from '@/utils/platformAlert';
-import Header from '@/components/Header';
-import { WebPushSettingsRow } from '@/components/push/WebPushPermissionBanner';
-import { COLORS, TYPOGRAPHY, SPACING, BORDERS, withOpacity } from '@/app/design-system/tokens';
+  AvisoSinConexionV7,
+  EncabezadoV7,
+  EsqueletoFilasV7,
+  EstadoV7,
+  v7Styles,
+} from '@/components/v7/piezasV7';
 import {
-  Card,
-  HostSectionKicker,
-  hostScreenStyles,
-} from '@/app/design-system/components';
+  agruparPorDia,
+  categoriaAviso,
+  destinoAviso,
+  horaAviso,
+  listarNotificaciones,
+  marcarNotificacionLeida,
+  marcarTodasLeidas,
+  type CategoriaAviso,
+  type NotificacionServidor,
+  NOTIFICACIONES_V7_KEY,
+} from '@/services/notificacionesV7Service';
 
-const I = COLORS.institutional;
-const FF = TYPOGRAPHY.fontFamily;
 
-const getAlertIcon = (tipo: TipoAlerta) => {
-  const plate = I.surfaceStrong;
-  const primary = I.primary;
-  const danger = I.semanticDown;
-  const warnBg = withOpacity(I.accentYellow, 0.22);
-  const dangerBg = withOpacity(danger, 0.12);
-
-  switch (tipo) {
-    case 'mercado_pago_no_configurado':
-      return { Icon: CreditCard, bg: plate, color: primary };
-    case 'zonas_cobertura_no_configuradas':
-      return { Icon: MapPin, bg: plate, color: I.ink };
-    case 'ubicacion_no_configurada':
-      return { Icon: MapPin, bg: plate, color: primary };
-    case 'creditos_bajos':
-      return { Icon: Coins, bg: warnBg, color: COLORS.warning.text };
-    case 'creditos_agotados':
-    case 'creditos_para_confirmar':
-      return { Icon: Wallet, bg: dangerBg, color: danger };
-    case 'pago_expirado':
-      return { Icon: Clock, bg: dangerBg, color: danger };
-    case 'suscripcion_por_vencer':
-      return { Icon: ShieldAlert, bg: withOpacity(I.accentYellow, 0.18), color: COLORS.warning.text };
-    case 'suscripcion_vencida':
-    case 'suscripcion_pago_fallido':
-      return { Icon: AlertTriangle, bg: dangerBg, color: danger };
-    case 'orden_asignada_mecanico':
-      return { Icon: Bell, bg: plate, color: primary };
-    case 'checklist_pendiente':
-      return { Icon: Clock, bg: warnBg, color: COLORS.warning.text };
-    default:
-      return { Icon: Bell, bg: plate, color: I.muted };
-  }
+type ItemCentro = {
+  clave: string;
+  servidorId?: number;
+  alertaId?: string;
+  titulo: string;
+  mensaje: string;
+  fecha: string;
+  leida: boolean;
+  categoria: CategoriaAviso;
+  destino: string | null;
 };
 
-const getPriorityStyle = (prioridad: 'alta' | 'media' | 'baja') => {
-  switch (prioridad) {
-    case 'alta':
-      return {
-        label: 'Urgente',
-        bg: withOpacity(I.semanticDown, 0.12),
-        color: I.semanticDown,
-      };
-    case 'media':
-      return {
-        label: 'Importante',
-        bg: withOpacity(I.accentYellow, 0.22),
-        color: COLORS.warning.text,
-      };
-    case 'baja':
-      return { label: 'Info', bg: COLORS.primary[50], color: I.primary };
-  }
+const ICONOS: Record<CategoriaAviso, React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>> = {
+  aprobacion: Check,
+  hora: CalendarDays,
+  enlace: Eye,
+  pago: CreditCard,
+  extra: Plus,
+  asignado: Wrench,
+  rechazo: X,
+  otro: Bell,
 };
 
-const AlertCard = ({
-  alerta,
-  onPress,
-  onDelete,
-}: {
-  alerta: Alerta;
-  onPress: () => void;
-  onDelete: () => void;
-}) => {
-  const { Icon, bg: iconBg, color: iconColor } = getAlertIcon(alerta.tipo);
-  const priority = getPriorityStyle(alerta.prioridad);
+function categoriaAlerta(a: Alerta): CategoriaAviso {
+  if (a.tipo === 'orden_asignada_mecanico') return 'asignado';
+  if (a.tipo === 'checklist_pendiente') return 'asignado';
+  if (a.tipo === 'pago_expirado') return 'pago';
+  return 'otro';
+}
 
-  return (
-    <Card
-      elevated
-      padding="host"
-      onPress={onPress}
-      style={[styles.cardGap, alerta.leida && styles.cardRead]}
-    >
-      <View style={styles.cardRow}>
-        <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
-          <Icon size={20} color={iconColor} />
-        </View>
+function origenDesde(desde: string | undefined, esMecanico: boolean): string {
+  if (desde === 'taller') return 'Taller';
+  if (desde === 'cuenta') return 'Cuenta';
+  if (desde === 'trabajos' || esMecanico) return 'Mis trabajos';
+  return 'Cotizaciones';
+}
 
-        <View style={styles.cardBody}>
-          <View style={styles.cardTitleRow}>
-            <Text
-              style={[styles.cardTitle, alerta.leida && styles.cardTitleRead]}
-              numberOfLines={1}
-            >
-              {alerta.titulo}
-            </Text>
-            {!alerta.leida && <View style={styles.unreadDot} />}
-          </View>
-
-          <Text
-            style={[styles.cardMsg, alerta.leida && styles.cardMsgRead]}
-            numberOfLines={2}
-          >
-            {alerta.mensaje}
-          </Text>
-
-          <View style={styles.cardFooter}>
-            <View style={[styles.priorityBadge, { backgroundColor: priority.bg }]}>
-              <Text style={[styles.priorityText, { color: priority.color }]}>{priority.label}</Text>
-            </View>
-
-            <Text style={styles.cardDate}>
-              {alerta.fecha.toLocaleDateString('es-ES', {
-                day: 'numeric',
-                month: 'short',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </Text>
-          </View>
-
-          {alerta.accion && (
-            <View style={styles.actionRow}>
-              <Text style={styles.actionText}>{alerta.accion.texto}</Text>
-              <ChevronRight size={14} color={I.primary} />
-            </View>
-          )}
-        </View>
-
-        <TouchableOpacity
-          style={styles.deleteBtn}
-          onPress={onDelete}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <X size={16} color={I.muted} />
-        </TouchableOpacity>
-      </View>
-    </Card>
-  );
-};
-
+/** Centro de notificaciones (diseño v7): Hoy / Antes, filtro de no leídos y marcar todas. */
 export default function NotificacionesScreen() {
-  const router = useRouter();
-  const {
-    alertasVisibles,
-    alertasNoLeidas,
-    marcarComoLeida,
-    eliminarAlerta,
-    verificarYGenerarAlertas,
-    limpiarAlertas,
-  } = useAlerts();
+  const { esMecanicoEquipo, usuario } = useAuth();
+  const params = useLocalSearchParams<{ desde?: string | string[] }>();
+  const desde = Array.isArray(params.desde) ? params.desde[0] : params.desde;
+  const { alertasVisibles, marcarComoLeida } = useAlerts();
+  const enLinea = useSenalRed();
+  const queryClient = useQueryClient();
+  const [soloNoLeidas, setSoloNoLeidas] = useState(false);
+  const [marcando, setMarcando] = useState(false);
 
-  const [refreshing, setRefreshing] = React.useState(false);
-
-  const alertasOrdenadas = [...alertasVisibles].sort((a, b) => {
-    const prioridadOrder = { alta: 3, media: 2, baja: 1 };
-    if (prioridadOrder[a.prioridad] !== prioridadOrder[b.prioridad]) {
-      return prioridadOrder[b.prioridad] - prioridadOrder[a.prioridad];
-    }
-    return b.fecha.getTime() - a.fecha.getTime();
+  const query = useQuery({
+    queryKey: [NOTIFICACIONES_V7_KEY, usuario?.id ?? null],
+    queryFn: listarNotificaciones,
+    staleTime: 15_000,
   });
+  const { refetch } = query;
+  useFocusEffect(useCallback(() => { void refetch(); }, [refetch]));
 
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await verificarYGenerarAlertas();
-    setRefreshing(false);
-  }, [verificarYGenerarAlertas]);
+  const items = useMemo<ItemCentro[]>(() => {
+    const servidor: ItemCentro[] = (query.data ?? []).map((n: NotificacionServidor) => ({
+      clave: `srv-${n.id}`,
+      servidorId: n.id,
+      titulo: n.titulo,
+      mensaje: n.mensaje,
+      fecha: n.fecha_creacion,
+      leida: n.leida,
+      categoria: categoriaAviso(n),
+      destino: destinoAviso(n, Boolean(esMecanicoEquipo)),
+    }));
+    const locales: ItemCentro[] = alertasVisibles
+      .filter((a) => !esMecanicoEquipo || a.tipo === 'orden_asignada_mecanico' || a.tipo === 'checklist_pendiente')
+      .map((a) => ({
+        clave: `loc-${a.id}`,
+        alertaId: a.id,
+        titulo: a.titulo,
+        mensaje: esMecanicoEquipo ? a.mensaje.replace(/\$\s?\d[\d.,]*/g, '').trim() : a.mensaje,
+        fecha: (a.fecha instanceof Date ? a.fecha : new Date(a.fecha)).toISOString(),
+        leida: a.leida,
+        categoria: categoriaAlerta(a),
+        destino: a.accion?.ruta ?? null,
+      }));
+    return [...servidor, ...locales].sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+  }, [query.data, alertasVisibles, esMecanicoEquipo]);
 
-  const onFullRefresh = useCallback(async () => {
-    await AsyncStorage.removeItem('@mecanimovil_prov_dismissed_alerts');
-    await verificarYGenerarAlertas();
-  }, [verificarYGenerarAlertas]);
+  const noLeidas = items.filter((i) => !i.leida).length;
+  const visibles = soloNoLeidas ? items.filter((i) => !i.leida) : items;
+  const grupos = agruparPorDia(visibles.map((i) => ({ ...i, fecha_creacion: i.fecha })));
 
-  const handlePress = (alerta: Alerta) => {
-    marcarComoLeida(alerta.id);
-    if (alerta.accion) {
-      router.push(alerta.accion.ruta as any);
+  const volver = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace(esMecanicoEquipo ? '/' : '/cotizaciones');
+  };
+
+  const abrir = async (item: ItemCentro) => {
+    if (!item.leida) {
+      if (item.alertaId) marcarComoLeida(item.alertaId);
+      if (item.servidorId !== undefined) {
+        queryClient.setQueryData<NotificacionServidor[]>([NOTIFICACIONES_V7_KEY, usuario?.id ?? null], (prev) =>
+          prev?.map((n) => (n.id === item.servidorId ? { ...n, leida: true } : n)),
+        );
+        try {
+          await marcarNotificacionLeida(item.servidorId);
+        } catch {
+          void refetch();
+        }
+      }
+    }
+    if (item.destino) router.push(item.destino as never);
+  };
+
+  const marcarTodas = async () => {
+    if (marcando || noLeidas === 0) return;
+    setMarcando(true);
+    try {
+      items.filter((i) => !i.leida && i.alertaId).forEach((i) => marcarComoLeida(i.alertaId as string));
+      queryClient.setQueryData<NotificacionServidor[]>([NOTIFICACIONES_V7_KEY, usuario?.id ?? null], (prev) =>
+        prev?.map((n) => ({ ...n, leida: true })),
+      );
+      await marcarTodasLeidas();
+    } catch {
+      void refetch();
+    } finally {
+      setMarcando(false);
     }
   };
 
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(fadeAnim, {
-      toValue: 1,
-      duration: 400,
-      useNativeDriver: true,
-    }).start();
-  }, []);
+  const cargando = query.isLoading;
+  const errorSinDatos = query.isError && !query.data && items.length === 0;
+
+  const renderGrupo = (titulo: string, lista: ItemCentro[]) => {
+    if (lista.length === 0) return null;
+    return (
+      <View style={s.grupo}>
+        <TextoMinimal peso="medio" size={14} color={MINIMAL.apagado} style={s.grupoTitulo}>{titulo}</TextoMinimal>
+        <View style={s.tarjeta}>
+          {lista.map((item, idx) => {
+            const Icono = ICONOS[item.categoria];
+            return (
+              <Pressable
+                key={item.clave}
+                onPress={() => void abrir(item)}
+                style={({ pressed }) => [s.fila, idx < lista.length - 1 && s.borde, pressed && { opacity: 0.65 }]}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.titulo}. ${item.mensaje}. ${item.leida ? 'Leída' : 'No leída'}`}
+                testID={`v7-aviso-${item.clave}`}
+              >
+                <View style={s.icono}>
+                  <Icono size={18} color={MINIMAL.tintaSuave} strokeWidth={1.8} />
+                </View>
+                <View style={s.textos}>
+                  <TextoMinimal peso={item.leida ? 'medio' : 'semi'} size={16} numberOfLines={2}>{item.titulo}</TextoMinimal>
+                  {item.mensaje ? (
+                    <TextoMinimal size={14} color={MINIMAL.apagado} numberOfLines={2} style={{ marginTop: 2 }}>{item.mensaje}</TextoMinimal>
+                  ) : null}
+                </View>
+                <View style={s.derecha}>
+                  <TextoMinimal size={13} color={MINIMAL.apagado}>{horaAviso(item.fecha)}</TextoMinimal>
+                  {!item.leida ? <View style={s.punto} accessibilityLabel="No leída" /> : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
 
   return (
-    <SafeAreaView style={styles.root} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView style={v7Styles.pantalla} edges={['top', 'left', 'right']}>
       <Stack.Screen options={{ headerShown: false }} />
-
-      <Header
-        title="Notificaciones"
-        showBack
-        onBackPress={() => router.back()}
-        backgroundColor={I.canvas}
-        titleColor={I.ink}
-        rightComponent={
-          alertasVisibles.length > 0 ? (
-            <TouchableOpacity
-              onPress={() => showConfirm(
-                'Limpiar alertas',
-                'Se quitan de esta lista. No borra trabajos ni cotizaciones.',
-                { confirmText: 'Limpiar', cancelText: 'Cancelar', onConfirm: limpiarAlertas },
-              )}
-              style={styles.headerIconHit}
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Trash2 size={20} color={I.muted} />
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.headerIconHit} />
-          )
-        }
-      />
-
       <ScrollView
-        style={hostScreenStyles.scroll}
-        contentContainerStyle={[hostScreenStyles.scrollInner, styles.scrollInner]}
+        contentContainerStyle={v7Styles.contenido}
+        refreshControl={<RefreshControl refreshing={query.isRefetching && !cargando} onRefresh={() => void refetch()} tintColor={MINIMAL.tinta} />}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={I.primary} />
-        }
       >
-        <Animated.View style={{ opacity: fadeAnim }}>
-          <HostSectionKicker label="Resumen" />
-          <View style={styles.summaryPill}>
-            <Bell size={14} color={I.primary} />
-            <Text style={styles.summaryText}>
-              {alertasNoLeidas > 0
-                ? `${alertasNoLeidas} alerta${alertasNoLeidas > 1 ? 's' : ''} sin leer`
-                : 'Sin alertas pendientes'}
-            </Text>
-          </View>
-        </Animated.View>
+        <EncabezadoV7
+          volver={origenDesde(desde, Boolean(esMecanicoEquipo))}
+          onBack={volver}
+          titulo="Notificaciones"
+          accion={noLeidas > 0 ? 'Marcar como leídas' : undefined}
+          onAccion={() => void marcarTodas()}
+          accionDeshabilitada={marcando}
+        />
+        <AvisoSinConexionV7 visible={enLinea === false} />
 
-        <WebPushSettingsRow />
-
-        <HostSectionKicker label="Alertas" />
-        {alertasOrdenadas.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <View style={styles.emptyCircle}>
-              <BellOff size={40} color={I.mutedSoft} />
-            </View>
-            <Text style={styles.emptyTitle}>Todo en orden</Text>
-            <Text style={styles.emptySub}>
-              No tienes alertas ni notificaciones pendientes.
-            </Text>
-            <TouchableOpacity style={styles.emptyBtn} activeOpacity={0.7} onPress={onFullRefresh}>
-              <Text style={styles.emptyBtnText}>Verificar ahora</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          alertasOrdenadas.map((alerta) => (
-            <AlertCard
-              key={alerta.id}
-              alerta={alerta}
-              onPress={() => handlePress(alerta)}
-              onDelete={() => showConfirm(
-                'Quitar alerta',
-                'Se quita de la lista. Cancelar la deja.',
-                { confirmText: 'Quitar', cancelText: 'Cancelar', onConfirm: () => eliminarAlerta(alerta.id) },
-              )}
+        {cargando ? (
+          <EsqueletoFilasV7 grupos={[4, 2]} />
+        ) : errorSinDatos ? (
+          enLinea === false ? (
+            <EstadoV7
+              tipo="sin-conexion"
+              titulo="Sin conexión"
+              detalle="Cuando vuelva la conexión podrás ver tus avisos."
+              accion="Reintentar"
+              onAccion={() => void refetch()}
             />
-          ))
+          ) : (
+            <EstadoV7
+              tipo="error"
+              titulo="No pudimos cargar tus avisos"
+              detalle="Revisa tu conexión e inténtalo de nuevo."
+              accion="Reintentar"
+              onAccion={() => void refetch()}
+            />
+          )
+        ) : (
+          <>
+            <View style={s.filtros}>
+              <ChipFiltro etiqueta="Todas" activo={!soloNoLeidas} onPress={() => setSoloNoLeidas(false)} testID="v7-filtro-todas" />
+              <ChipFiltro
+                etiqueta={`No leídas · ${noLeidas}`}
+                activo={soloNoLeidas}
+                onPress={() => setSoloNoLeidas(true)}
+                testID="v7-filtro-no-leidas"
+              />
+            </View>
+            {items.length === 0 && (query.isError || enLinea === false) ? (
+              <EstadoV7
+                tipo="sin-conexion"
+                titulo="Sin conexión"
+                detalle="Cuando vuelva la conexión podrás ver tus avisos."
+                accion="Reintentar"
+                onAccion={() => void refetch()}
+              />
+            ) : items.length === 0 ? (
+              <EstadoV7
+                tipo="vacio"
+                Icono={BellOff}
+                titulo="No tienes avisos"
+                detalle={esMecanicoEquipo
+                  ? 'Aquí verás los trabajos que te asignen y los extras de tus órdenes.'
+                  : 'Aquí verás cuando un cliente abra, apruebe, pida hora o pague.'}
+                accion="Actualizar"
+                onAccion={() => void refetch()}
+              />
+            ) : visibles.length === 0 ? (
+              <EstadoV7
+                tipo="vacio"
+                Icono={Check}
+                titulo="Estás al día"
+                detalle="No tienes avisos sin leer."
+                accion="Ver todas"
+                onAccion={() => setSoloNoLeidas(false)}
+              />
+            ) : (
+              <>
+                {renderGrupo('Hoy', grupos.hoy)}
+                {renderGrupo('Antes', grupos.antes)}
+              </>
+            )}
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: I.surfaceSoft,
+const s = StyleSheet.create({
+  filtros: { flexDirection: 'row', gap: 8, marginBottom: 20, flexWrap: 'wrap' },
+  grupo: { marginBottom: 24 },
+  grupoTitulo: { marginBottom: 8, marginLeft: 4 },
+  tarjeta: {
+    backgroundColor: MINIMAL.tarjeta,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: MINIMAL.borde,
+    overflow: 'hidden',
   },
-  headerIconHit: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  summaryPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: COLORS.primary[50],
-    borderRadius: BORDERS.radius.pill,
-    paddingHorizontal: SPACING.fixed.sm,
-    paddingVertical: SPACING.fixed.xxs + 2,
-    gap: 6,
-    borderWidth: BORDERS.width.thin,
-    borderColor: COLORS.primary[100],
-    marginBottom: SPACING.fixed.xs,
-  },
-  summaryText: {
-    fontSize: TYPOGRAPHY.fontSize.sm,
-    fontFamily: FF.sansSemiBold,
-    color: I.primary,
-  },
-  scrollInner: {
-    paddingBottom: SPACING.fixed['2xl'],
-  },
-  cardGap: {
-    marginBottom: SPACING.fixed.sm,
-  },
-  cardRead: {
-    opacity: 0.62,
-    backgroundColor: I.surfaceSoft,
-  },
-  cardRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: BORDERS.radius.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: SPACING.fixed.sm,
-  },
-  cardBody: { flex: 1 },
-  cardTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: SPACING.fixed.xxs,
-  },
-  cardTitle: {
-    fontSize: TYPOGRAPHY.fontSize.md,
-    fontFamily: FF.sansSemiBold,
-    color: I.ink,
-    flex: 1,
-  },
-  cardTitleRead: { color: I.muted },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: I.primary,
-    marginLeft: SPACING.fixed.xs,
-  },
-  cardMsg: {
-    fontSize: TYPOGRAPHY.fontSize.base,
-    fontFamily: FF.sansRegular,
-    color: I.body,
-    lineHeight: Math.round(TYPOGRAPHY.fontSize.base * TYPOGRAPHY.lineHeight.normal),
-    marginBottom: SPACING.fixed.xs,
-  },
-  cardMsgRead: { color: I.mutedSoft },
-  cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.fixed.xs,
-  },
-  priorityBadge: {
-    borderRadius: BORDERS.radius.sm,
-    paddingHorizontal: SPACING.fixed.xs,
-    paddingVertical: 3,
-  },
-  priorityText: {
-    fontSize: TYPOGRAPHY.fontSize.xs,
-    fontFamily: FF.sansSemiBold,
-  },
-  cardDate: {
-    fontSize: TYPOGRAPHY.fontSize.xs,
-    fontFamily: FF.sansRegular,
-    color: I.muted,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: SPACING.fixed.sm,
-    gap: 4,
-  },
-  actionText: {
-    fontSize: TYPOGRAPHY.fontSize.base,
-    fontFamily: FF.sansSemiBold,
-    color: I.primary,
-  },
-  deleteBtn: {
-    padding: SPACING.fixed.xxs,
-    marginLeft: SPACING.fixed.xxs,
-  },
-  emptyWrap: {
-    alignItems: 'center',
-    paddingTop: SPACING.fixed.section,
-  },
-  emptyCircle: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: I.surfaceStrong,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: BORDERS.width.thin,
-    borderColor: I.hairline,
-    marginBottom: SPACING.fixed.md,
-  },
-  emptyTitle: {
-    fontSize: TYPOGRAPHY.fontSize.xl,
-    fontFamily: FF.sansSemiBold,
-    color: I.ink,
-    marginBottom: SPACING.fixed.xxs + 2,
-  },
-  emptySub: {
-    fontSize: TYPOGRAPHY.fontSize.base,
-    fontFamily: FF.sansRegular,
-    color: I.body,
-    textAlign: 'center',
-    paddingHorizontal: SPACING.fixed.xl,
-    lineHeight: Math.round(TYPOGRAPHY.fontSize.base * TYPOGRAPHY.lineHeight.normal),
-    marginBottom: SPACING.fixed.lg,
-  },
-  emptyBtn: {
-    backgroundColor: I.primary,
-    borderRadius: BORDERS.radius.lg,
-    paddingHorizontal: SPACING.fixed.lg,
-    paddingVertical: SPACING.fixed.sm,
-  },
-  emptyBtnText: {
-    color: I.onPrimary,
-    fontSize: TYPOGRAPHY.fontSize.base,
-    fontFamily: FF.sansSemiBold,
-  },
+  fila: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingHorizontal: 14, paddingVertical: 12 },
+  borde: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.07)' },
+  icono: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#1F1F23', alignItems: 'center', justifyContent: 'center' },
+  textos: { flex: 1, minWidth: 0 },
+  derecha: { alignItems: 'flex-end', gap: 8, minWidth: 40 },
+  punto: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#F5F5F7' },
 });

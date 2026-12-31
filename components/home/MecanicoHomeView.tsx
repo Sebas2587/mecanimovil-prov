@@ -107,7 +107,7 @@ export function MecanicoHomeView() {
         </View>
         <Pressable
           style={s.campana}
-          onPress={() => router.push('/notificaciones')}
+          onPress={() => router.push({ pathname: '/notificaciones', params: { desde: 'trabajos' } } as never)}
           accessibilityRole="button"
           accessibilityLabel="Notificaciones"
         >
