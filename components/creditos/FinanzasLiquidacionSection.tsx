@@ -78,7 +78,11 @@ export function FinanzasLiquidacionSection() {
                 key={item.id}
                 label={item.estado_display}
                 value={formatearMontoCLP(item.monto_neto_proveedor)}
-                meta={`Cliente ${formatearMontoCLP(item.monto_cobrado_cliente)} · Comisión ${formatearMontoCLP(item.comision_plataforma)}`}
+                meta={
+                  Number(item.comision_plataforma) > 0
+                    ? `Cliente ${formatearMontoCLP(item.monto_cobrado_cliente)} · Comisión ${formatearMontoCLP(item.comision_plataforma)}`
+                    : `Cliente ${formatearMontoCLP(item.monto_cobrado_cliente)}`
+                }
                 last={index === items.length - 1}
               />
             ))}
