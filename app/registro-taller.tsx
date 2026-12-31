@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Check, ChevronLeft, Mail } from 'lucide-react-native';
+import { Check, ChevronLeft, ChevronRight, Mail } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
+import { desplazarAlFoco } from '@/components/v7/desplazarAlFoco';
 import { BotonEnCurso } from '@/components/estados/BotonEnCurso';
 import { TextoMinimal } from '@/components/minimal/base';
 import { MINIMAL } from '@/components/minimal/tokens';
@@ -11,6 +12,18 @@ import { formatoCLP, mensajeErrorApi, registroV7, soloDigitos, type EstadoRegist
 
 type Paso = 'correo' | 'codigo' | 'datos' | 'direccion' | 'servicios' | 'listo';
 const DIAS = ['Lunes a viernes', 'Sábado', 'Domingo'];
+const DIAS_GRUPO = [[0, 1, 2, 3, 4], [5], [6]];
+type BloqueHorario = { activo: boolean; inicio: string; fin: string };
+const HORARIO_INICIAL: BloqueHorario[] = [
+  { activo: true, inicio: '09:00', fin: '18:30' },
+  { activo: true, inicio: '09:00', fin: '13:00' },
+  { activo: false, inicio: '09:00', fin: '13:00' },
+];
+// Horas en punto; se conserva la media hora del horario propuesto (18:30) mientras no se cambie.
+const HORAS = Array.from({ length: 18 }, (_, i) => String(i + 6).padStart(2, '0') + ':00');
+const horaVisible = (h: string) => h.replace(/^0/, '');
+const textoBloque = (b: BloqueHorario) => (b.activo ? horaVisible(b.inicio) + ' a ' + horaVisible(b.fin) : 'Cerrado');
+const aMinutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 
 function telefonoVisible(digitos: string) {
   const d = digitos.slice(0, 9);
@@ -28,6 +41,9 @@ export default function RegistroTallerV7() {
   const [calle, setCalle] = useState('');
   const [comuna, setComuna] = useState('');
   const [ciudad, setCiudad] = useState('Santiago');
+  const [horario, setHorario] = useState<BloqueHorario[]>(HORARIO_INICIAL);
+  const [editandoHorario, setEditandoHorario] = useState<number | null>(null);
+  const [borradorHorario, setBorradorHorario] = useState<BloqueHorario>(HORARIO_INICIAL[0]);
   const [estado, setEstado] = useState<EstadoRegistro | null>(null);
   const [activos, setActivos] = useState<Record<string, boolean>>({ aceite: true, pastillas: true, escaner: true, bateria: true, rotacion: true, alineacion: false });
   const [ocupado, setOcupado] = useState(false);
@@ -80,7 +96,8 @@ export default function RegistroTallerV7() {
     setPaso('direccion');
   });
   const guardarDireccion = () => ejecutar(async () => {
-    setEstado(await registroV7.guardar({ calle: calle.trim(), comuna: comuna.trim(), ciudad: ciudad.trim() }));
+    const horarios = horario.flatMap((b, i) => DIAS_GRUPO[i].map((dia) => ({ dia_semana: dia, activo: b.activo, hora_inicio: b.inicio, hora_fin: b.fin })));
+    setEstado(await registroV7.guardar({ calle: calle.trim(), comuna: comuna.trim(), ciudad: ciudad.trim(), horarios }));
     setPaso('servicios');
   });
   const crearTaller = () => ejecutar(async () => {
@@ -98,7 +115,7 @@ export default function RegistroTallerV7() {
   const campo = (label: string, value: string, onChange: (v: string) => void, placeholder?: string, testID?: string) => (
     <View style={s.grupo}>
       <TextoMinimal size={14} color={MINIMAL.secundario}>{label}</TextoMinimal>
-      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor="#8E8E95" style={s.input} accessibilityLabel={label} testID={testID} />
+      <TextInput onFocus={desplazarAlFoco} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor="#8E8E95" style={s.input} accessibilityLabel={label} testID={testID} />
     </View>
   );
 
@@ -132,7 +149,7 @@ export default function RegistroTallerV7() {
                 <TextoMinimal size={14} color={MINIMAL.secundario}>Correo electrónico</TextoMinimal>
                 <View style={s.inputFila}>
                   <Mail size={18} color={MINIMAL.secundario} />
-                  <TextInput value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="taller@example.com" placeholderTextColor="#8E8E95" style={s.inputInterno} accessibilityLabel="Correo electrónico" testID="registro-v7-email" />
+                  <TextInput onFocus={desplazarAlFoco} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="taller@example.com" placeholderTextColor="#8E8E95" style={s.inputInterno} accessibilityLabel="Correo electrónico" testID="registro-v7-email" />
                 </View>
                 <TextoMinimal size={13} color={MINIMAL.apagado}>Te enviaremos un código de 6 dígitos. No necesitas crear una contraseña.</TextoMinimal>
               </View>
@@ -160,7 +177,7 @@ export default function RegistroTallerV7() {
                     <TextoMinimal peso="semi" size={26}>{codigo[i] ?? ''}</TextoMinimal>
                   </View>
                 ))}
-                <TextInput ref={codigoRef} value={codigo} onChangeText={(t) => setCodigo(soloDigitos(t).slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" maxLength={6} style={s.oculto} testID="registro-v7-codigo" />
+                <TextInput onFocus={desplazarAlFoco} ref={codigoRef} value={codigo} onChangeText={(t) => setCodigo(soloDigitos(t).slice(0, 6))} keyboardType="number-pad" textContentType="oneTimeCode" maxLength={6} style={s.oculto} testID="registro-v7-codigo" />
               </Pressable>
               <View style={s.reenviar}>
                 <TextoMinimal size={14} color={MINIMAL.secundario}>¿No llegó? </TextoMinimal>
@@ -184,7 +201,7 @@ export default function RegistroTallerV7() {
                 <View style={s.inputFila}>
                   <TextoMinimal size={17} color={MINIMAL.secundario}>+56</TextoMinimal>
                   <View style={s.separador} />
-                  <TextInput value={telefonoVisible(telefono)} onChangeText={(t) => setTelefono(soloDigitos(t).slice(0, 9))} keyboardType="phone-pad" placeholder="9 8765 4321" placeholderTextColor="#8E8E95" style={s.inputInterno} accessibilityLabel="Teléfono de contacto" testID="registro-v7-telefono" />
+                  <TextInput onFocus={desplazarAlFoco} value={telefonoVisible(telefono)} onChangeText={(t) => setTelefono(soloDigitos(t).slice(0, 9))} keyboardType="phone-pad" placeholder="9 8765 4321" placeholderTextColor="#8E8E95" style={s.inputInterno} accessibilityLabel="Teléfono de contacto" testID="registro-v7-telefono" />
                 </View>
                 <TextoMinimal size={13} color={MINIMAL.apagado}>Usaremos este número solo como contacto. Para ingresar, siempre usarás tu correo.</TextoMinimal>
               </View>
@@ -201,14 +218,17 @@ export default function RegistroTallerV7() {
               <TextoMinimal size={13} color={MINIMAL.apagado}>Región Metropolitana de Santiago</TextoMinimal>
               <View style={s.progresoTexto}>
                 <TextoMinimal peso="semi" size={16}>Horario de atención</TextoMinimal>
-                <TextoMinimal size={13} color={MINIMAL.secundario}>Horario habitual propuesto</TextoMinimal>
+                <TextoMinimal size={13} color={MINIMAL.secundario}>Toca para editar</TextoMinimal>
               </View>
               <View style={s.tarjeta}>
                 {DIAS.map((d, i) => (
-                  <View key={d} style={[s.filaHorario, i < 2 && s.borde]}>
+                  <Pressable key={d} onPress={() => { setBorradorHorario(horario[i]); setEditandoHorario(i); }} style={[s.filaHorario, i < 2 && s.borde]} accessibilityRole="button" accessibilityLabel={'Editar horario de ' + d} testID={'registro-v7-horario-' + i}>
                     <TextoMinimal size={15}>{d}</TextoMinimal>
-                    <TextoMinimal size={15} color={MINIMAL.secundario}>{i === 0 ? '9:00 a 18:30' : i === 1 ? '9:00 a 13:00' : 'Cerrado'}</TextoMinimal>
-                  </View>
+                    <View style={s.horarioValor}>
+                      <TextoMinimal size={15} color={MINIMAL.secundario}>{textoBloque(horario[i])}</TextoMinimal>
+                      <ChevronRight size={18} color={MINIMAL.secundario} />
+                    </View>
+                  </Pressable>
                 ))}
               </View>
             </>
@@ -256,7 +276,7 @@ export default function RegistroTallerV7() {
                   ['Teléfono', estado?.telefono ? '+56 ' + telefonoVisible(estado.telefono.replace('+56', '')) : ''],
                   ['Dirección', estado?.direccion ? [estado.direccion.calle, estado.direccion.numero].filter(Boolean).join(' ') : ''],
                   ['Comuna', estado?.direccion ? estado.direccion.comuna + ', ' + estado.direccion.ciudad : ''],
-                  ['Horario', 'Lun a vie, 9:00 a 18:30'],
+                  ['Horario', horario[0].activo ? 'Lun a vie, ' + textoBloque(horario[0]) : 'Lun a vie, cerrado'],
                 ] as [string, string][]).map(([k, v]) => (
                   <View key={k} style={s.filaHorario}>
                     <TextoMinimal size={14} color={MINIMAL.secundario}>{k}</TextoMinimal>
@@ -296,7 +316,39 @@ export default function RegistroTallerV7() {
           {paso === 'listo' ? <BotonEnCurso titulo="Crear primera cotización" onPress={() => router.replace('/cotizaciones' as never)} testID="registro-v7-primera-cotizacion" /> : null}
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+          <Modal visible={editandoHorario !== null} transparent animationType="slide" onRequestClose={() => setEditandoHorario(null)}>
+        <Pressable style={s.fondoModal} onPress={() => setEditandoHorario(null)} accessibilityLabel="Cerrar" />
+        <View style={s.hoja} testID="registro-v7-hoja-horario">
+          <View style={s.asa} />
+          <TextoMinimal peso="semi" size={22}>{editandoHorario !== null ? DIAS[editandoHorario] : ''}</TextoMinimal>
+          <View style={s.filaHorario}>
+            <TextoMinimal size={16}>Abierto</TextoMinimal>
+            <Switch value={borradorHorario.activo} onValueChange={(v) => setBorradorHorario((b) => ({ ...b, activo: v }))} accessibilityLabel="Abierto" testID="registro-v7-horario-abierto" />
+          </View>
+          {borradorHorario.activo ? (['inicio', 'fin'] as const).map((campoHora) => {
+            const actual = borradorHorario[campoHora];
+            const opciones = HORAS.includes(actual) ? HORAS : [...HORAS, actual].sort();
+            return (
+              <View key={campoHora} style={s.grupo}>
+                <TextoMinimal size={14} color={MINIMAL.secundario}>{campoHora === 'inicio' ? 'Abre' : 'Cierra'}</TextoMinimal>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.horas}>
+                  {opciones.map((h) => {
+                    const sel = h === actual;
+                    return (
+                      <Pressable key={h} onPress={() => setBorradorHorario((b) => ({ ...b, [campoHora]: h }))} style={[s.hora, sel && s.horaSel]} accessibilityRole="button" accessibilityState={{ selected: sel }} testID={'registro-v7-' + campoHora + '-' + h}>
+                        <TextoMinimal size={15} color={sel ? MINIMAL.fondo : MINIMAL.tinta}>{horaVisible(h)}</TextoMinimal>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            );
+          }) : null}
+          {borradorHorario.activo && aMinutos(borradorHorario.fin) <= aMinutos(borradorHorario.inicio) ? <TextoMinimal size={14} color="#E58A8A">La hora de cierre debe ser posterior a la de apertura.</TextoMinimal> : null}
+          <BotonEnCurso titulo="Listo" deshabilitado={borradorHorario.activo && aMinutos(borradorHorario.fin) <= aMinutos(borradorHorario.inicio)} onPress={() => { if (editandoHorario !== null) { const i = editandoHorario; setHorario((h) => h.map((b, j) => (j === i ? borradorHorario : b))); } setEditandoHorario(null); }} testID="registro-v7-horario-listo" />
+        </View>
+      </Modal>
+</SafeAreaView>
   );
 }
 
@@ -333,4 +385,11 @@ const s = StyleSheet.create({
   borde: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#2E2E33' },
   check: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#1C1C1F', alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   pie: { paddingHorizontal: 20, paddingBottom: 12, paddingTop: 8 },
+  horarioValor: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  fondoModal: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+  hoja: { backgroundColor: '#161618', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 28, gap: 14 },
+  asa: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: '#3A3A40' },
+  horas: { gap: 8, paddingVertical: 2 },
+  hora: { minWidth: 60, minHeight: 44, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: '#3A3A40', alignItems: 'center', justifyContent: 'center' },
+  horaSel: { backgroundColor: MINIMAL.tinta, borderColor: MINIMAL.tinta },
 });
