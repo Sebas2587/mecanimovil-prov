@@ -48,7 +48,7 @@ const RUTAS_MECANICO = new Set([
   'ordenes', 'perfil', 'calendario',
   'orden-detalle/[id]', 'servicio-detalle/[id]', 'oferta-detalle/[id]', 'solicitud-detalle/[id]',
   'cita-agenda-personal/[id]', 'checklist-item/[ordenId]/[itemId]', 'chat-oferta/[ofertaId]',
-  'guias-reparacion', 'notificaciones',
+  'guias-reparacion', 'notificaciones', 'preferencias-notificaciones',
   'politica-privacidad', 'terminos', 'privacidad-datos',
   'cotizacion/[token]', 'informe/[token]',
 ]);

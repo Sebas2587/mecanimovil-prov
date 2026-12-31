@@ -1,7 +1,7 @@
 import { Tabs, usePathname } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
-import { Home, ClipboardList, ArrowRight, FileText, Users } from 'lucide-react-native';
+import { ClipboardList, ArrowRight, FileText, Users } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { useAlerts } from '@/context/AlertsContext';
@@ -28,6 +28,8 @@ import { CotizacionLibreModal } from '@/components/chats/CotizacionLibreModal';
 import { useInvalidateCotizacionesCanalTaller } from '@/hooks/useCotizacionesCanalTallerQuery';
 import logger from '@/utils/logger';
 import { MINIMAL } from '@/components/minimal/tokens';
+import { etiquetaPestanaV7, muestraNuevaCotizacionV7, pestanaVisibleV7 } from '@/utils/navegacionV7';
+import { Wrench } from 'lucide-react-native';
 
 const C = COLORS;
 
@@ -38,11 +40,12 @@ const C = COLORS;
  * Mecánico: Hoy, Servicios y Menú, siempre abajo.
  */
 export default function TabLayout() {
-  const { isAuthenticated, isLoading, esMecanicoEquipo, estadoProveedor, obtenerNombreProveedor } = useAuth();
+  const { isAuthenticated, isLoading, esMecanicoEquipo, estadoProveedor, obtenerNombreProveedor, rolTaller } = useAuth();
   const { width } = useWindowDimensions();
   const rutaActual = usePathname();
   /** Bloque 1 minimalista: barra inferior oscura solo en la lista de cotizaciones. */
   const barraOscura = rutaActual === '/cotizaciones' || rutaActual === '/' || rutaActual === '/index' || rutaActual === '/perfil' || rutaActual === '/historial-cotizaciones';
+  const visibleV7 = (pestana: Parameters<typeof pestanaVisibleV7>[1]) => pestanaVisibleV7(rolTaller, pestana);
   const escritorio = Platform.OS === 'web' && width >= 1024 && !esMecanicoEquipo;
   const cuentaAprobada = estadoProveedor?.estado_verificacion === 'aprobado';
   const { needsConsent, clearNeedsConsent } = useLegalConsentGate(isAuthenticated);
@@ -68,12 +71,12 @@ export default function TabLayout() {
   const shell = useMemo(
     () => ({
       ocupaTope: !esMecanicoEquipo,
-      accionFlotante: !escritorio && !esMecanicoEquipo && !sinFlotantes,
+      accionFlotante: !escritorio && !esMecanicoEquipo && !sinFlotantes && muestraNuevaCotizacionV7(rutaActual),
       reservaLista: sinFlotantes ? 0 : reservaLista,
       fijarReservaLista,
       abrirNuevaCotizacion,
     }),
-    [esMecanicoEquipo, escritorio, abrirNuevaCotizacion, reservaLista, fijarReservaLista, sinFlotantes],
+    [esMecanicoEquipo, escritorio, abrirNuevaCotizacion, reservaLista, fijarReservaLista, sinFlotantes, rutaActual],
   );
 
   useEffect(() => {
@@ -194,23 +197,24 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen
-        name="index"
+        name="cotizaciones"
         options={{
-          title: 'Hoy',
+          title: 'Cotizaciones',
+          tabBarLabel: etiquetaPestanaV7(rolTaller, 'cotizaciones', 'Cotizar'),
+          href: visibleV7('cotizaciones') ? undefined : null,
           tabBarIcon: ({ color, focused }) => (
-            <Home size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
+            <FileText size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
           ),
         }}
       />
 
       <Tabs.Screen
-        name="cotizaciones"
+        name="index"
         options={{
-          title: 'Cotizaciones',
-          tabBarLabel: 'Cotizar',
-          href: esMecanicoEquipo ? null : undefined,
+          title: etiquetaPestanaV7(rolTaller, 'index', 'Hoy'),
+          href: visibleV7('index') ? undefined : null,
           tabBarIcon: ({ color, focused }) => (
-            <FileText size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
+            <Wrench size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
           ),
         }}
       />
@@ -219,7 +223,7 @@ export default function TabLayout() {
         name="bandeja"
         options={{
           title: 'Clientes',
-          href: esMecanicoEquipo ? null : undefined,
+          href: null,
           tabBarIcon: ({ color, focused }) => (
             <Users size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
           ),
@@ -230,7 +234,7 @@ export default function TabLayout() {
         name="calendario"
         options={{
           title: 'Agenda',
-          href: esMecanicoEquipo ? null : undefined,
+          href: null,
           tabBarIcon: ({ color, focused }) => (
             <AgendaTabIcon color={color} focused={focused} conteo={porAgendar} />
           ),
@@ -241,7 +245,7 @@ export default function TabLayout() {
         name="ordenes"
         options={{
           title: 'Servicios',
-          href: esMecanicoEquipo ? undefined : null,
+          href: null,
           tabBarIcon: ({ color, focused }) => (
             <ClipboardList size={22} color={color} strokeWidth={focused ? 2 : 1.75} />
           ),
@@ -259,7 +263,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="perfil"
         options={{
-          title: 'Menú',
+          title: 'Cuenta',
           tabBarIcon: ({ focused }) => <MenuTabIcon focused={focused} oscuro={barraOscura} />,
         }}
       />
