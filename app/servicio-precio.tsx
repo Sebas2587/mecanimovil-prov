@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleShee
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { ChevronLeft, Plus } from 'lucide-react-native';
+import { desplazarAlFoco } from '@/components/v7/desplazarAlFoco';
 import { BotonEnCurso } from '@/components/estados/BotonEnCurso';
 import { useAvisoBreve } from '@/components/estados/avisos';
 import { TextoMinimal } from '@/components/minimal/base';
@@ -115,22 +116,22 @@ export default function ServicioPrecioV7() {
           {cargando ? <TextoMinimal size={14} color={MINIMAL.secundario}>Cargando…</TextoMinimal> : null}
           <View style={s.grupo}>
             <TextoMinimal size={14} color={MINIMAL.secundario}>Servicio</TextoMinimal>
-            <TextInput value={b.servicio} onChangeText={(v) => setB({ ...b, servicio: v })} style={s.input} placeholder="Cambio de aceite y filtro" placeholderTextColor="#8E8E95" accessibilityLabel="Servicio" testID="servicio-precio-nombre" />
+            <TextInput onFocus={desplazarAlFoco} value={b.servicio} onChangeText={(v) => setB({ ...b, servicio: v })} style={s.input} placeholder="Cambio de aceite y filtro" placeholderTextColor="#8E8E95" accessibilityLabel="Servicio" testID="servicio-precio-nombre" />
           </View>
           {!editando ? (
             <View style={s.grupo}>
               <TextoMinimal size={14} color={MINIMAL.secundario}>Categoría</TextoMinimal>
-              <TextInput value={b.categoria} onChangeText={(v) => setB({ ...b, categoria: v })} style={s.input} placeholder="Mantención" placeholderTextColor="#8E8E95" accessibilityLabel="Categoría" />
+              <TextInput onFocus={desplazarAlFoco} value={b.categoria} onChangeText={(v) => setB({ ...b, categoria: v })} style={s.input} placeholder="Mantención" placeholderTextColor="#8E8E95" accessibilityLabel="Categoría" />
             </View>
           ) : null}
           <View style={s.dos}>
             <View style={[s.grupo, s.flex]}>
               <TextoMinimal size={14} color={MINIMAL.secundario}>Mano de obra</TextoMinimal>
-              <TextInput value={b.mano ? formatoCLP(Number(b.mano)) : ''} onChangeText={(v) => setB({ ...b, mano: soloDigitos(v).slice(0, 9) })} keyboardType="number-pad" style={s.input} placeholder="$0" placeholderTextColor="#8E8E95" accessibilityLabel="Mano de obra con IVA" testID="servicio-precio-mano" />
+              <TextInput onFocus={desplazarAlFoco} value={b.mano ? formatoCLP(Number(b.mano)) : ''} onChangeText={(v) => setB({ ...b, mano: soloDigitos(v).slice(0, 9) })} keyboardType="number-pad" style={s.input} placeholder="$0" placeholderTextColor="#8E8E95" accessibilityLabel="Mano de obra con IVA" testID="servicio-precio-mano" />
             </View>
             <View style={[s.grupo, s.flex]}>
               <TextoMinimal size={14} color={MINIMAL.secundario}>Tiempo estimado</TextoMinimal>
-              <TextInput value={b.minutos ? b.minutos + ' min' : ''} onChangeText={(v) => setB({ ...b, minutos: soloDigitos(v).slice(0, 4) })} keyboardType="number-pad" style={s.input} placeholder="45 min" placeholderTextColor="#8E8E95" accessibilityLabel="Tiempo estimado en minutos" />
+              <TextInput onFocus={desplazarAlFoco} value={b.minutos ? b.minutos + ' min' : ''} onChangeText={(v) => setB({ ...b, minutos: soloDigitos(v).slice(0, 4) })} keyboardType="number-pad" style={s.input} placeholder="45 min" placeholderTextColor="#8E8E95" accessibilityLabel="Tiempo estimado en minutos" />
             </View>
           </View>
           <View style={s.grupoTitulo}>
@@ -158,8 +159,8 @@ export default function ServicioPrecioV7() {
             ))}
             {nuevoRep ? (
               <View style={s.nuevo}>
-                <TextInput value={repNombre} onChangeText={setRepNombre} placeholder="Nombre del repuesto" placeholderTextColor="#8E8E95" style={s.input} accessibilityLabel="Nombre del repuesto" testID="servicio-precio-rep-nombre" />
-                <TextInput value={repPrecio ? formatoCLP(Number(repPrecio)) : ''} onChangeText={(v) => setRepPrecio(soloDigitos(v).slice(0, 9))} keyboardType="number-pad" placeholder="$0" placeholderTextColor="#8E8E95" style={s.input} accessibilityLabel="Precio del repuesto con IVA" testID="servicio-precio-rep-precio" />
+                <TextInput onFocus={desplazarAlFoco} value={repNombre} onChangeText={setRepNombre} placeholder="Nombre del repuesto" placeholderTextColor="#8E8E95" style={s.input} accessibilityLabel="Nombre del repuesto" testID="servicio-precio-rep-nombre" />
+                <TextInput onFocus={desplazarAlFoco} value={repPrecio ? formatoCLP(Number(repPrecio)) : ''} onChangeText={(v) => setRepPrecio(soloDigitos(v).slice(0, 9))} keyboardType="number-pad" placeholder="$0" placeholderTextColor="#8E8E95" style={s.input} accessibilityLabel="Precio del repuesto con IVA" testID="servicio-precio-rep-precio" />
                 <BotonEnCurso titulo="Asociar" onPress={agregarRepuesto} variante="secundario" deshabilitado={!repNombre.trim() || !Number(repPrecio)} />
               </View>
             ) : (
