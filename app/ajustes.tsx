@@ -141,7 +141,7 @@ export default function AjustesScreen() {
                 Icono={Tag}
                 titulo="Precios y servicios"
                 detalle="Repuestos y mano de obra"
-                onPress={() => router.push('/mis-servicios')}
+                onPress={() => router.push('/lista-precios' as never)}
                 testID="v7-ajustes-precios"
               />
               ) : null}
