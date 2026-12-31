@@ -7,6 +7,7 @@ import { Bell, BellOff, CalendarDays, Check, CreditCard, Eye, Plus, Wrench, X } 
 import { useAuth } from '@/context/AuthContext';
 import { useSenalRed } from '@/hooks/useSenalRed';
 import { useCargaVisible } from '@/components/estados/carga';
+import { AvisoTardando } from '@/components/estados/AvisoTardando';
 import { esErrorDeRed } from '@/utils/errorDeRed';
 import { TextoMinimal, ChipFiltro } from '@/components/minimal/base';
 import { MINIMAL } from '@/components/minimal/tokens';
@@ -195,7 +196,10 @@ export default function NotificacionesScreen() {
         <AvisoSinConexionV7 visible={enLinea === false} />
 
         {cargando ? (
+          <>
           <EsqueletoFilasV7 grupos={[4, 2]} />
+          <AvisoTardando visible={carga.tarde} onReintentar={() => void refetch()} />
+          </>
         ) : query.isLoading ? null : errorSinDatos ? (
           enLinea === false ? (
             <EstadoV7

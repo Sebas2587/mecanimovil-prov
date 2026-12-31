@@ -6,6 +6,7 @@ import { Bell, Lock, Moon } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useSenalRed } from '@/hooks/useSenalRed';
 import { useCargaVisible } from '@/components/estados/carga';
+import { AvisoTardando } from '@/components/estados/AvisoTardando';
 import { esErrorDeRed } from '@/utils/errorDeRed';
 import { TextoMinimal } from '@/components/minimal/base';
 import { MINIMAL } from '@/components/minimal/tokens';
@@ -123,7 +124,10 @@ export default function PreferenciasNotificacionesScreen() {
         <EncabezadoV7 volver={mecanico ? 'Cuenta' : 'Ajustes'} onBack={volver} titulo="Notificaciones" />
         <AvisoSinConexionV7 visible={enLinea === false} />
         {cargando ? (
+          <>
           <EsqueletoFilasV7 grupos={[1, 5, 2]} />
+          <AvisoTardando visible={carga.tarde} onReintentar={() => void cargar()} />
+          </>
         ) : cargandoReal ? null : error || !prefs ? (
           <EstadoV7
             tipo={enLinea === false ? 'sin-conexion' : 'error'}
