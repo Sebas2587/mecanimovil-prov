@@ -1,5 +1,6 @@
+import { useEnvioConDeshacer } from '@/components/estados/useEnvioConDeshacer';
 import { CampanaNotificacionesV7 } from '@/components/v7/CampanaNotificacionesV7';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { Bell, ChevronDown, ChevronRight, MessageCircle } from 'lucide-react-native';
@@ -127,11 +128,21 @@ export function AtencionHoyMinimal({ items }: { items: ItemHoy[] }) {
   const total = items.length + (esperandoRespuesta > 0 ? 1 : 0) + (porRevisar > 0 ? 1 : 0);
   const visibles = verTodas ? items : items.slice(0, 5);
 
+  const recordatorioPendiente = useRef<Extract<AccionItem, { tipo: 'recordar' }> | null>(null);
+  const envioRecordatorio = useEnvioConDeshacer(() => {
+    const accion = recordatorioPendiente.current;
+    recordatorioPendiente.current = null;
+    if (accion) void recordarPorWhatsApp(accion);
+  }, 'Abriendo el recordatorio…');
+
   const actuar = useCallback((item: ItemHoy) => {
     haptics.ligero();
     const accion = item.principal;
     if (accion.tipo === 'ruta') router.push(accion.ruta as Href);
-    else if (accion.tipo === 'recordar') void recordarPorWhatsApp(accion);
+    else if (accion.tipo === 'recordar') {
+      recordatorioPendiente.current = accion;
+      envioRecordatorio.pedirEnvio();
+    }
     else item.abrir?.();
   }, []);
 
