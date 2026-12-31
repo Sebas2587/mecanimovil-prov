@@ -451,7 +451,9 @@ describe('Dictado en tiempo real (0 costo, parciales, ondas reales y caída a te
     await act(async () => {
       rec2.onerror?.({ error: 'not-allowed' });
     });
-    expect(ui.getByText(mensajeErrorMicrofono({ error: 'not-allowed' }))).toBeTruthy();
+    // v7: permiso de micrófono negado muestra el permiso en contexto con alternativa escrita.
+    expect(ui.getByTestId('cotizador-minimal-permiso-microfono')).toBeTruthy();
+    expect(ui.getByText('Escribir en su lugar')).toBeTruthy();
 
     setupBrowser({ ua: 'Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Firefox/131.0', hasSpeech: false });
     const ui2 = await render(<CotizadorPasoMinimal {...makeProps()} />);

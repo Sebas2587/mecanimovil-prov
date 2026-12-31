@@ -1,3 +1,4 @@
+import { PermisoEnContexto } from '@/components/estados/PermisoEnContexto';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -571,6 +572,7 @@ export const ChecklistItemRenderer: React.FC<ChecklistItemRendererProps> = ({
   };
 
   // Función para tomar foto
+  const [camaraNegada, setCamaraNegada] = useState(false);
   const handleTakePicture = async () => {
     if (!takePicture) {
       showAlert('Error', 'Función de cámara no disponible');
@@ -582,6 +584,8 @@ export const ChecklistItemRenderer: React.FC<ChecklistItemRendererProps> = ({
       setPendingPhotoData(result.data);
       setPhotoDescriptionInput(defaultDesc);
       setShowDescriptionModal(true);
+    } else if (result.message === 'Permisos de cámara denegados') {
+      setCamaraNegada(true);
     } else if (result.message && result.message !== 'Captura cancelada') {
       showAlert('Error', result.message || 'No se pudo tomar la foto');
     }
@@ -1224,6 +1228,19 @@ export const ChecklistItemRenderer: React.FC<ChecklistItemRendererProps> = ({
       case 'PHOTO':
         return (
           <View style={styles.modernPhotoContainer}>
+            {camaraNegada ? (
+              <PermisoEnContexto
+                tipo="camara"
+                negado
+                onPermitir={() => setCamaraNegada(false)}
+                onAlternativa={() => {
+                  setCamaraNegada(false);
+                  void handlePickFromGallery();
+                }}
+                alternativa="Elegir de la galería"
+                testID="checklist-permiso-camara"
+              />
+            ) : null}
             {/* Botones de agregar */}
             <View style={styles.modernPhotoButtonsContainer}>
               <TouchableOpacity

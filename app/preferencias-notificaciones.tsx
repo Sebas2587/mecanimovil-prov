@@ -5,6 +5,9 @@ import { Stack, router, useFocusEffect } from 'expo-router';
 import { Bell, Lock, Moon } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useSenalRed } from '@/hooks/useSenalRed';
+import { useCargaVisible } from '@/components/estados/carga';
+import { AvisoTardando } from '@/components/estados/AvisoTardando';
+import { useAvisoBreve } from '@/components/estados/avisos';
 import { esErrorDeRed } from '@/utils/errorDeRed';
 import { TextoMinimal } from '@/components/minimal/base';
 import { MINIMAL } from '@/components/minimal/tokens';
@@ -37,9 +40,12 @@ export default function PreferenciasNotificacionesScreen() {
   const senal = useSenalRed();
   const enLinea = senal === false || falloDeRed ? false : senal;
   const [prefs, setPrefs] = useState<PreferenciasAvisos | null>(null);
-  const [cargando, setCargando] = useState(true);
+  const [cargandoReal, setCargando] = useState(true);
+  const carga = useCargaVisible(cargandoReal);
+  const cargando = carga.visible;
   const [error, setError] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const { mostrar: mostrarAvisoBreve } = useAvisoBreve();
   const [permisoNegado, setPermisoNegado] = useState(false);
   const [hoja, setHoja] = useState(false);
   const cola = useRef<Promise<unknown>>(Promise.resolve());
@@ -73,6 +79,8 @@ export default function PreferenciasNotificacionesScreen() {
       try {
         const guardado = await guardarPreferenciasAvisos(cambios);
         setPrefs((actual) => (actual ? { ...actual, ...guardado } : guardado));
+        // Confirmación simple de 4 s (estados v7).
+        mostrarAvisoBreve({ texto: 'Guardado' });
       } catch {
         setPrefs(previo);
         setAviso(enLinea === false ? 'Sin conexión. No se guardó el cambio.' : 'No pudimos guardar el cambio. Inténtalo de nuevo.');
@@ -120,8 +128,11 @@ export default function PreferenciasNotificacionesScreen() {
         <EncabezadoV7 volver={mecanico ? 'Cuenta' : 'Ajustes'} onBack={volver} titulo="Notificaciones" />
         <AvisoSinConexionV7 visible={enLinea === false} />
         {cargando ? (
+          <>
           <EsqueletoFilasV7 grupos={[1, 5, 2]} />
-        ) : error || !prefs ? (
+          <AvisoTardando visible={carga.tarde} onReintentar={() => void cargar()} />
+          </>
+        ) : cargandoReal ? null : error || !prefs ? (
           <EstadoV7
             tipo={enLinea === false ? 'sin-conexion' : 'error'}
             titulo={enLinea === false ? 'Sin conexión' : 'No pudimos cargar tus preferencias'}

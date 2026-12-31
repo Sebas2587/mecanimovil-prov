@@ -1,3 +1,4 @@
+import { useEnvioConDeshacer } from '@/components/estados/useEnvioConDeshacer';
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import {
   View,
@@ -457,6 +458,54 @@ export default function ChatOmnicanalScreen() {
     }
   };
 
+  const enviarPreviewChat = async () => {
+    if (!editingCotizacion?.id) return;
+            setPreviewEnviando(true);
+            try {
+              const eraUpdate = cotizacionEsActualizacion(editingCotizacion);
+              const res = await cotizacionCanalService.enviar(
+                editingCotizacion.id,
+                tipoEnvioRef.current,
+              );
+              const enviada = res.cotizacion;
+              const url = res.share_url || enviada.share_url || enviada.url_publica;
+              const entrega = res.entrega_via || enviada.entrega_via;
+              const entregaManual = requiereEntregaManual({
+                entregaVia: entrega,
+                esLibre: Boolean(enviada.es_libre) || !enviada.conversation,
+                conversationId: enviada.conversation,
+                channelDisconnected: Boolean(channelDisconnectedReason),
+              });
+              if (entregaManual && url) {
+                ofrecerEntregaCotizacionEnviada({
+                  url,
+                  cotizacion: enviada,
+                  actualizada: eraUpdate,
+                  esLibre: Boolean(enviada.es_libre) || !enviada.conversation,
+                  channelDisconnected: Boolean(channelDisconnectedReason),
+                });
+              } else {
+                showAlert(
+                  tituloEnvioExitoso(enviada.numero_publico, { actualizada: eraUpdate }),
+                  cuerpoEnvioExitoso({
+                    entregaVia: entrega,
+                    numeroPublico: enviada.numero_publico,
+                    actualizada: eraUpdate,
+                  }),
+                );
+              }
+              setPreviewVisible(false);
+              setEditingCotizacion(null);
+              void refetchSilent();
+            } catch {
+              Alert.alert('Error', 'No se pudo enviar la cotización');
+            } finally {
+              setPreviewEnviando(false);
+            }
+
+  };
+  const envioRetenidoChat = useEnvioConDeshacer(() => enviarPreviewChat());
+
   return (
     <View style={styles.screenRoot}>
       <SafeAreaView style={styles.safeArea} edges={['bottom']}>
@@ -874,53 +923,13 @@ export default function ChatOmnicanalScreen() {
           tipoDocumento={tipoPreview}
           puedeEnviar={Boolean(editingCotizacion && cotizacionPermiteEnviar(editingCotizacion))}
           enviando={previewEnviando}
-          onClose={() => setPreviewVisible(false)}
-          onEnviar={async () => {
-            if (!editingCotizacion?.id) return;
-            setPreviewEnviando(true);
-            try {
-              const eraUpdate = cotizacionEsActualizacion(editingCotizacion);
-              const res = await cotizacionCanalService.enviar(
-                editingCotizacion.id,
-                tipoEnvioRef.current,
-              );
-              const enviada = res.cotizacion;
-              const url = res.share_url || enviada.share_url || enviada.url_publica;
-              const entrega = res.entrega_via || enviada.entrega_via;
-              const entregaManual = requiereEntregaManual({
-                entregaVia: entrega,
-                esLibre: Boolean(enviada.es_libre) || !enviada.conversation,
-                conversationId: enviada.conversation,
-                channelDisconnected: Boolean(channelDisconnectedReason),
-              });
-              if (entregaManual && url) {
-                ofrecerEntregaCotizacionEnviada({
-                  url,
-                  cotizacion: enviada,
-                  actualizada: eraUpdate,
-                  esLibre: Boolean(enviada.es_libre) || !enviada.conversation,
-                  channelDisconnected: Boolean(channelDisconnectedReason),
-                });
-              } else {
-                showAlert(
-                  tituloEnvioExitoso(enviada.numero_publico, { actualizada: eraUpdate }),
-                  cuerpoEnvioExitoso({
-                    entregaVia: entrega,
-                    numeroPublico: enviada.numero_publico,
-                    actualizada: eraUpdate,
-                  }),
-                );
-              }
-              setPreviewVisible(false);
-              setEditingCotizacion(null);
-              void refetchSilent();
-            } catch {
-              Alert.alert('Error', 'No se pudo enviar la cotización');
-            } finally {
-              setPreviewEnviando(false);
-            }
+          onClose={() => {
+            envioRetenidoChat.cancelar();
+            setPreviewVisible(false);
           }}
+          onEnviar={() => envioRetenidoChat.pedirEnvio()}
         />
+
       </SafeAreaView>
     </View>
   );

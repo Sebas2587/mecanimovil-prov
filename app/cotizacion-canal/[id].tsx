@@ -66,6 +66,7 @@ import {
   tituloEnvioExitoso,
 } from '@/utils/entregaCotizacionCopy';
 import { omnichannelChatHref } from '@/utils/chatRoutes';
+import { useEnvioConDeshacer } from '@/components/estados/useEnvioConDeshacer';
 import {
   abrirWhatsAppCotizacion,
   mensajeSeguimientoCotizacion,
@@ -656,6 +657,8 @@ export default function CotizacionCanalDetalleScreen() {
   const puedeEnviarFirme = pendientesPrecio === 0;
   const shareUrl = draft.share_url || draft.url_publica || '';
 
+  const envioRetenido = useEnvioConDeshacer(() => enviar(tipoEnvioRef.current));
+
   const previewModal = (
     <VistaPreviaCotizacionClienteModal
       oscuro
@@ -665,8 +668,11 @@ export default function CotizacionCanalDetalleScreen() {
       tipoDocumento={tipoPreview}
       puedeEnviar={cotizacionPermiteEnviar(draft) || Boolean(draft.emision_pendiente)}
       enviando={enviando}
-      onClose={() => setPreviewVisible(false)}
-      onEnviar={() => void enviar(tipoEnvioRef.current)}
+      onClose={() => {
+        envioRetenido.cancelar();
+        setPreviewVisible(false);
+      }}
+      onEnviar={() => envioRetenido.pedirEnvio()}
     />
   );
 

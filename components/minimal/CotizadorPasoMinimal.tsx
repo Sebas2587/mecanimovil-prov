@@ -1,5 +1,7 @@
+import { PermisoEnContexto } from '@/components/estados/PermisoEnContexto';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   AppState,
   Keyboard,
   KeyboardAvoidingView,
@@ -1413,7 +1415,16 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                       </View>
                     ) : null}
 
-                    {errorDictado ? (
+                    {errorDictado && /micrófono/.test(errorDictado) && /Permite|acceder/.test(errorDictado) ? (
+                      <PermisoEnContexto
+                        tipo="microfono"
+                        negado
+                        onPermitir={() => setErrorDictado(null)}
+                        onAlternativa={() => setErrorDictado(null)}
+                        alternativa="Escribir en su lugar"
+                        testID="cotizador-minimal-permiso-microfono"
+                      />
+                    ) : errorDictado ? (
                       <View style={styles.errorCard} testID="cotizador-minimal-dictado-error">
                         <TextoMinimal size={14} color="#E2C27A">{errorDictado}</TextoMinimal>
                       </View>
@@ -2263,6 +2274,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                         accessibilityLabel={clienteFaltanteParaEnviar ? 'Continuar con cliente y modalidad' : 'Enviar cotización'}
                         testID="cotizador-minimal-enviar"
                       >
+                        {enviando ? <ActivityIndicator size="small" color={MINIMAL.sobreBlanco} style={{ marginRight: 8 }} testID="cotizador-minimal-enviar-indicador" /> : null}
                         <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
                           {enviando
                             ? 'Enviando…'
@@ -2528,6 +2540,7 @@ export function CotizadorPasoMinimal(props: CotizadorPasoMinimalProps) {
                 accessibilityLabel="Continuar"
                 testID="cotizador-minimal-datos-continuar"
               >
+                {guardandoDatos ? <ActivityIndicator size="small" color={MINIMAL.sobreBlanco} style={{ marginRight: 8 }} testID="cotizador-minimal-guardar-indicador" /> : null}
                 <TextoMinimal peso="semi" size={17} color={MINIMAL.sobreBlanco}>
                   {guardandoDatos
                     ? 'Guardando…'
@@ -3444,6 +3457,7 @@ const styles = StyleSheet.create({
   ctaBlanco: {
     height: 56,
     borderRadius: 28,
+    flexDirection: 'row',
     backgroundColor: MINIMAL.blanco,
     alignItems: 'center',
     justifyContent: 'center',
