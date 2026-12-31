@@ -61,6 +61,7 @@ export default function DescuentoTotalV7() {
   const d = b?.descuento;
   const invalido = listo ? borradorV7.invalido() : null;
   const v = b?.original.vehiculo;
+  const soloMo = (c?.iva_modo ?? b?.iva_modo) === 'solo_mano_obra';
 
   return (
     <SafeAreaView style={s.pantalla}>
@@ -107,6 +108,21 @@ export default function DescuentoTotalV7() {
                 ) : null}
               </View>
               <View style={s.fila}>
+                <TextoMinimal peso="semi" size={15}>IVA 19%</TextoMinimal>
+                <TextoMinimal size={13} color={MINIMAL.secundario} style={s.flex}>por cotización</TextoMinimal>
+              </View>
+              <View style={s.tarjeta}>
+                <View style={s.segmento}>
+                  {opcion('Todo el servicio', b.iva_modo === 'todo', () => borradorV7.actualizar({ iva_modo: 'todo' }), 'iva-modo-todo')}
+                  {opcion('Solo mano de obra', b.iva_modo === 'solo_mano_obra', () => borradorV7.actualizar({ iva_modo: 'solo_mano_obra' }), 'iva-modo-solo-mo')}
+                </View>
+                <TextoMinimal size={13} color={MINIMAL.secundario}>
+                  {b.iva_modo === 'solo_mano_obra'
+                    ? 'El IVA 19% aplica solo a la mano de obra. Los repuestos se cobran al precio final sin desglose de IVA.'
+                    : 'El IVA 19% se desglosa sobre el total del servicio (mano de obra y repuestos).'}
+                </TextoMinimal>
+              </View>
+              <View style={s.fila}>
                 <TextoMinimal peso="semi" size={15}>Comentario del taller</TextoMinimal>
                 <TextoMinimal size={13} color={MINIMAL.secundario}>opcional</TextoMinimal>
               </View>
@@ -117,8 +133,9 @@ export default function DescuentoTotalV7() {
                 {fila('Subtotal', formatoCLP(c?.subtotal_con_iva ?? 0))}
                 {c && c.descuento_con_iva > 0 ? fila(d.base === 'mano_obra' ? 'Descuento en mano de obra' : 'Descuento en el total', '−' + formatoCLP(c.descuento_con_iva)) : null}
                 <View style={s.separador} />
-                {fila('Neto', c ? formatoCLP(c.neto) : '—')}
-                {fila('IVA 19% · incluido', c ? formatoCLP(c.iva) : '—')}
+                {fila(soloMo ? 'Neto mano de obra' : 'Neto', c ? formatoCLP(c.neto) : '—')}
+                {fila(soloMo ? 'IVA 19% sobre mano de obra' : 'IVA 19% · incluido', c ? formatoCLP(c.iva) : '—')}
+                {soloMo && c && (c.repuestos_exentos ?? 0) > 0 ? fila('Repuestos (sin IVA)', formatoCLP(c.repuestos_exentos ?? 0)) : null}
                 <View style={s.separador} />
                 {fila('Total recalculado', c ? formatoCLP(c.total_con_iva) : '—', true)}
               </View>

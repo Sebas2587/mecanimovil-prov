@@ -9,6 +9,7 @@ export type ItemEdicion = {
   precio_unitario_con_iva: number;
   subtotal_con_iva: number;
 };
+export type IvaModo = 'todo' | 'solo_mano_obra';
 export type Descuento = { tipo: 'ninguno' | 'monto' | 'porcentaje'; valor: string; base: 'mano_obra' | 'total' };
 export type Calculo = {
   mano_obra_con_iva: number;
@@ -18,6 +19,8 @@ export type Calculo = {
   total_con_iva: number;
   neto: number;
   iva: number;
+  repuestos_exentos?: number;
+  iva_modo?: IvaModo;
 };
 export type Edicion = {
   id: number;
@@ -28,6 +31,7 @@ export type Edicion = {
   mano_obra: ItemEdicion[];
   repuestos: ItemEdicion[];
   descuento: Descuento;
+  iva_modo?: IvaModo;
   comentario: string;
   calculo: Calculo;
   total_guardado: number;
@@ -50,7 +54,7 @@ export type Ficha = {
 };
 
 export type ItemEnvio = { id?: string; nombre: string; cantidad: number; precio_unitario_con_iva: number };
-export type CuerpoEdicion = { mano_obra?: ItemEnvio[]; repuestos?: ItemEnvio[]; descuento?: Descuento; comentario?: string };
+export type CuerpoEdicion = { mano_obra?: ItemEnvio[]; repuestos?: ItemEnvio[]; descuento?: Descuento; iva_modo?: IvaModo; comentario?: string };
 
 export const fichaV7 = {
   obtener: (patente: string) => api.get('/ordenes/ficha-vehiculo-v7/', { params: { patente } }).then((r) => r.data as Ficha),
