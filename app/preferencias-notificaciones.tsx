@@ -6,6 +6,7 @@ import { Bell, Lock, Moon } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useSenalRed } from '@/hooks/useSenalRed';
 import { useCargaVisible } from '@/components/estados/carga';
+import { esErrorDeRed } from '@/utils/errorDeRed';
 import { TextoMinimal } from '@/components/minimal/base';
 import { MINIMAL } from '@/components/minimal/tokens';
 import {
@@ -33,7 +34,9 @@ type Clave = keyof CambiosPreferencias;
 /** Preferencias personales de notificaciones (diseño v7). Se guardan solas. */
 export default function PreferenciasNotificacionesScreen() {
   const { esMecanicoEquipo, rolTaller } = useAuth();
-  const enLinea = useSenalRed();
+  const [falloDeRed, setFalloDeRed] = useState(false);
+  const senal = useSenalRed();
+  const enLinea = senal === false || falloDeRed ? false : senal;
   const [prefs, setPrefs] = useState<PreferenciasAvisos | null>(null);
   const [cargandoReal, setCargando] = useState(true);
   const carga = useCargaVisible(cargandoReal);
@@ -47,10 +50,12 @@ export default function PreferenciasNotificacionesScreen() {
   const cargar = useCallback(async () => {
     setCargando(true);
     setError(false);
+    setFalloDeRed(false);
     try {
       setPrefs(await obtenerPreferenciasAvisos());
-    } catch {
+    } catch (e) {
       setError(true);
+      setFalloDeRed(esErrorDeRed(e));
     } finally {
       setCargando(false);
     }
