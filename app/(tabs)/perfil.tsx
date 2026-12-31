@@ -18,6 +18,8 @@ import { router, Stack, useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   User,
+  Settings,
+  Bell,
   ChevronRight,
   CreditCard,
   Wallet,
@@ -624,6 +626,17 @@ export default function PerfilScreen() {
         }]}
         esMecanico={esMecanicoEquipo}
         cuenta={[
+          ...(!esMecanicoEquipo ? [{
+            Icon: Settings,
+            title: 'Ajustes',
+            subtitle: 'Taller, equipo, precios y notificaciones',
+            onPress: () => router.push('/ajustes' as never),
+          }] : [{
+            Icon: Bell,
+            title: 'Notificaciones',
+            subtitle: 'Avisos del teléfono y horario de silencio',
+            onPress: () => router.push('/preferencias-notificaciones' as never),
+          }]),
           {
             Icon: FileText,
             title: 'Privacidad, datos y términos',
