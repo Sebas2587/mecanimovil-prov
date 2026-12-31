@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Calendar, Car, Check, ChevronDown, ChevronUp, CreditCard, MessageCircle } from 'lucide-react-native';
+import { Calendar, Car, Check, CreditCard, MessageCircle } from 'lucide-react-native';
 import { TextoMinimal } from '@/components/minimal/base';
 import { MINIMAL } from '@/components/minimal/tokens';
 import { HojaArrastrable } from '@/components/v7/HojaArrastrable';
@@ -10,7 +10,7 @@ import { BotonEnCurso } from '@/components/estados/BotonEnCurso';
 import { publicApiBase } from '@/utils/publicApiBase';
 
 /** v7 parte 5: vista web del cliente (aprobación parcial, agenda, extras, seguimiento y pago). Sin sesión. */
-type Repuesto = { id?: string; nombre?: string; cantidad?: number; precio_unitario_clp?: number; subtotal_clp?: number; aprobado_cliente?: boolean };
+type Repuesto = { id?: string; servicio_linea_id?: string | null; nombre?: string; cantidad?: number; precio_unitario_clp?: number; subtotal_clp?: number; aprobado_cliente?: boolean };
 type LineaMo = { id?: string; nombre?: string; monto_clp?: number; aprobado_cliente?: boolean };
 type CalculoParcial = { mano_obra_con_iva: number; repuestos_con_iva: number; descuento_con_iva: number; total_con_iva: number; neto: number; iva: number; repuestos_exentos?: number; iva_modo?: 'todo' | 'solo_mano_obra' };
 type ExtraPublico = { id: number; token: string; numero_publico: string; titulo: string; motivo?: string; estado: string; puede_responder: boolean; total_clp: number; neto: number; iva: number; iva_modo?: 'todo' | 'solo_mano_obra'; repuestos_exentos?: number };
@@ -38,7 +38,8 @@ export type CotizacionPublica = {
   iva?: number;
   repuestos_exentos?: number;
   puede_responder?: boolean;
-  aprobacion_parcial?: { parcial?: boolean; servicios_aprobados?: string[]; servicios_rechazados?: string[]; repuestos_aprobados?: string[]; repuestos_rechazados?: string[]; total_original_clp?: number; total_aprobado_clp?: number } | null;
+  aviso_repuestos?: string;
+  aprobacion_parcial?: { aviso_repuestos?: string; parcial?: boolean; servicios_aprobados?: string[]; servicios_rechazados?: string[]; repuestos_aprobados?: string[]; repuestos_rechazados?: string[]; total_original_clp?: number; total_aprobado_clp?: number } | null;
   agenda?: { cita_id?: number | null; fecha?: string | null; hora?: string | null; duracion_minutos?: number; confirmada?: boolean; puede_agendar?: boolean } | null;
   extras?: ExtraPublico[];
   seguimiento?: { estado_codigo: string; titulo: string; descripcion: string; pasos: PasoSeguimiento[] } | null;
@@ -73,7 +74,6 @@ export default function CotizacionPublicaV7() {
   const { width: ancho } = useWindowDimensions();
   const [doc, setDoc] = useState<CotizacionPublica | null>(null);
   const [fase, setFase] = useState<Fase>('cargando');
-  const [abiertos, setAbiertos] = useState<Record<string, boolean>>({ mo: true });
   const [confirmar, setConfirmar] = useState<Confirmacion | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -82,6 +82,7 @@ export default function CotizacionPublicaV7() {
   const [selRep, setSelRep] = useState<string[]>([]);
   const [calcParcial, setCalcParcial] = useState<CalculoParcial | null>(null);
   const [recalculando, setRecalculando] = useState(false);
+  const secuenciaCalculo = useRef(0);
 
   const [hojaAgenda, setHojaAgenda] = useState(false);
   const [diasDisp, setDiasDisp] = useState<DiaDisponible[]>([]);
@@ -92,6 +93,8 @@ export default function CotizacionPublicaV7() {
   const [agendando, setAgendando] = useState(false);
 
   const inicializarSeleccion = useCallback((body: CotizacionPublica) => {
+    secuenciaCalculo.current += 1;
+    setRecalculando(false);
     const moIds = (body.mano_obra_lineas || []).map((l, i) => l.id || 'mo-' + i);
     const repIds = (body.repuestos || []).map((r, i) => r.id || 'rep-' + i);
     setSelMo(moIds);
@@ -158,7 +161,12 @@ export default function CotizacionPublicaV7() {
   const seleccionVacia = permiteParcial && selMo.length === 0 && selRep.length === 0;
 
   const recalcular = useCallback(async (moIds: string[], repIds: string[]) => {
-    if (!token || (!moIds.length && !repIds.length)) { setCalcParcial(null); return; }
+    const secuencia = ++secuenciaCalculo.current;
+    if (!token || (!moIds.length && !repIds.length)) {
+      setCalcParcial(null);
+      setRecalculando(false);
+      return;
+    }
     setRecalculando(true);
     try {
       const resp = await fetch(apiPublica(token, 'calcular/'), {
@@ -168,22 +176,41 @@ export default function CotizacionPublicaV7() {
       });
       if (resp.ok) {
         const data = await resp.json();
+        if (secuencia !== secuenciaCalculo.current) return;
         if (data?.calculo) setCalcParcial(data.calculo);
+        if (Array.isArray(data?.repuestos_quitados) && data.repuestos_quitados.length && Array.isArray(data.repuestos_ids)) {
+          setSelRep(data.repuestos_ids.map((x: unknown) => String(x)));
+          setAviso(data.aviso_repuestos || 'Se quitaron repuestos de servicios no aprobados.');
+        }
       }
     } catch { /* mantiene último cálculo */ }
-    finally { setRecalculando(false); }
+    finally { if (secuencia === secuenciaCalculo.current) setRecalculando(false); }
   }, [token]);
 
+  const servicioDe = (r: Repuesto): string | null =>
+    r.servicio_linea_id && lineasMo.some((l) => l.id === r.servicio_linea_id) ? r.servicio_linea_id : null;
+  const repsIndependientes = reps.filter((r) => !servicioDe(r));
+  const valorRep = (r: Repuesto) => Math.round(Number(r.subtotal_clp ?? (r.cantidad || 1) * (r.precio_unitario_clp || 0)) || 0);
+
   const toggleMo = (id: string) => {
-    if (!permiteParcial) return;
-    const next = selMo.includes(id) ? selMo.filter((x) => x !== id) : [...selMo, id];
+    if (!permiteParcial || enviando) return;
+    const quitar = selMo.includes(id);
+    const next = quitar ? selMo.filter((x) => x !== id) : [...selMo, id];
+    const asociados = reps.filter((r) => servicioDe(r) === id).map((r) => r.id);
+    const resto = selRep.filter((x) => !asociados.includes(x));
+    const nextRep = quitar ? resto : [...resto, ...asociados];
     setSelMo(next);
-    void recalcular(next, selRep);
+    setSelRep(nextRep);
+    setAviso(null);
+    void recalcular(next, nextRep);
   };
   const toggleRep = (id: string) => {
-    if (!permiteParcial) return;
+    if (!permiteParcial || enviando) return;
+    const r = reps.find((x) => x.id === id);
+    if (!r || servicioDe(r)) return;
     const next = selRep.includes(id) ? selRep.filter((x) => x !== id) : [...selRep, id];
     setSelRep(next);
+    setAviso(null);
     void recalcular(selMo, next);
   };
 
@@ -214,7 +241,7 @@ export default function CotizacionPublicaV7() {
         const nuevo = body.cotizacion || body;
         setDoc(nuevo);
         inicializarSeleccion(nuevo);
-        if (body.message) setAviso(body.message);
+        if (body.aviso_repuestos || body.message) setAviso(body.aviso_repuestos || body.message || null);
       }
     } catch {
       cerrarEntradaHistorial();
@@ -276,8 +303,6 @@ export default function CotizacionPublicaV7() {
   const iva = calcParcial ? calcParcial.iva : (typeof doc?.iva === 'number' ? doc.iva : total - neto);
   const repExentos = calcParcial?.repuestos_exentos ?? doc?.repuestos_exentos ?? 0;
   const descuento = calcParcial ? calcParcial.descuento_con_iva : Math.round(Number(doc?.descuento_clp) || 0);
-  const totalMo = calcParcial ? calcParcial.mano_obra_con_iva : Math.round(Number(doc?.mano_obra_clp) || 0);
-  const totalRep = calcParcial ? calcParcial.repuestos_con_iva : Math.round(Number(doc?.costo_repuestos_clp) || 0);
   const telTaller = (doc?.taller?.telefono || '').replace(/D/g, '');
   const nombre = (doc?.cliente_nombre || '').split(' ')[0] || 'cliente';
   const auto = [doc?.vehiculo_marca, doc?.vehiculo_modelo, doc?.vehiculo_anio].filter(Boolean).join(' ');
@@ -368,49 +393,70 @@ export default function CotizacionPublicaV7() {
             ) : null}
 
             {permiteParcial ? (
-              <TextoMinimal size={13} color={MINIMAL.secundario}>Toca los trabajos o repuestos para aprobar solo lo que necesites.</TextoMinimal>
+              <TextoMinimal size={13} color={MINIMAL.secundario}>Elige los servicios que quieres aprobar. Cada servicio incluye los repuestos que aparecen debajo.</TextoMinimal>
             ) : null}
 
-            {lineasMo.length > 0 ? (
-              <View style={s.tarjeta}>
-                <Pressable onPress={() => setAbiertos((a) => ({ ...a, mo: !a.mo }))} style={s.filaEntre} accessibilityRole="button" testID="cliente-bloque-mo">
-                  <TextoMinimal peso="semi" size={17} style={s.flex}>{lineasMo.length === 1 ? lineasMo[0].nombre || 'Mano de obra' : 'Mano de obra'}</TextoMinimal>
-                  <TextoMinimal peso="semi" size={17}>{clp(totalMo)}</TextoMinimal>
-                  {abiertos.mo ? <ChevronUp size={18} color={MINIMAL.secundario} /> : <ChevronDown size={18} color={MINIMAL.secundario} />}
-                </Pressable>
-                {abiertos.mo ? lineasMo.map((l) => {
-                  const marcado = !permiteParcial || selMo.includes(l.id);
-                  const noAprobado = estado === 'aceptada' && l.aprobado_cliente === false;
-                  return (
-                    <Pressable key={l.id} onPress={() => toggleMo(l.id)} disabled={!permiteParcial} style={s.filaEntre} accessibilityRole={permiteParcial ? 'checkbox' : 'text'} accessibilityState={permiteParcial ? { checked: marcado } : undefined} testID={'cliente-mo-' + l.id}>
-                      {permiteParcial ? <View style={[s.check, marcado && s.checkActivo]}>{marcado ? <Check size={13} color={MINIMAL.fondo} /> : null}</View> : null}
-                      <TextoMinimal size={15} color={marcado && !noAprobado ? MINIMAL.secundario : '#63636A'} style={s.flex}>{l.nombre + (noAprobado ? ' (no aprobado)' : '')}</TextoMinimal>
-                      <TextoMinimal size={15} color={marcado && !noAprobado ? MINIMAL.tinta : '#63636A'}>{clp(l.monto_clp)}</TextoMinimal>
-                    </Pressable>
-                  );
-                }) : null}
-              </View>
-            ) : null}
+            {lineasMo.map((l) => {
+              const asociados = reps.filter((r) => servicioDe(r) === l.id);
+              const marcado = estado === 'aceptada' ? l.aprobado_cliente !== false : (!permiteParcial || selMo.includes(l.id));
+              const noAprobado = estado === 'aceptada' && l.aprobado_cliente === false;
+              const sumaRep = asociados.reduce((acc, r) => {
+                const incluir = !marcado || (estado === 'aceptada' ? r.aprobado_cliente !== false : (!permiteParcial || selRep.includes(r.id)));
+                return acc + (incluir ? valorRep(r) : 0);
+              }, 0);
+              const subtotal = Math.round(Number(l.monto_clp) || 0) + sumaRep;
+              return (
+                <View key={l.id} style={[s.tarjeta, s.tarjetaServicio, permiteParcial && marcado ? s.tarjetaSeleccionada : null]} testID={'cliente-servicio-' + l.id}>
+                  <Pressable onPress={() => toggleMo(l.id)} disabled={!permiteParcial} style={[s.filaEntre, s.cabeceraServicio]} accessibilityRole={permiteParcial ? 'checkbox' : 'text'} accessibilityLabel={l.nombre || 'Mano de obra'} accessibilityState={permiteParcial ? { checked: marcado } : undefined} testID={'cliente-mo-' + l.id}>
+                    {permiteParcial ? <View style={[s.check, marcado && s.checkActivo]}>{marcado ? <Check size={13} color={MINIMAL.fondo} /> : null}</View> : null}
+                    <TextoMinimal peso="semi" size={16} color={marcado ? MINIMAL.tinta : MINIMAL.secundario} style={s.flex}>{(l.nombre || 'Mano de obra') + (noAprobado ? ' (no aprobado)' : '')}</TextoMinimal>
+                    <TextoMinimal peso="semi" size={16} color={marcado ? MINIMAL.tinta : MINIMAL.secundario}>{clp(subtotal)}</TextoMinimal>
+                  </Pressable>
+                  <View style={[s.detalleServicio, !permiteParcial && s.detalleSinCheck]}>
+                    <View style={s.filaEntre}>
+                      <TextoMinimal size={14} color={marcado ? MINIMAL.secundario : '#777780'} style={s.flex}>Mano de obra</TextoMinimal>
+                      <TextoMinimal size={14} color={marcado ? MINIMAL.secundario : '#777780'}>{clp(l.monto_clp)}</TextoMinimal>
+                    </View>
+                    {asociados.map((r) => {
+                      const repNoAprobado = estado === 'aceptada' && r.aprobado_cliente === false;
+                      const incluido = marcado && !repNoAprobado && (estado === 'aceptada' || !permiteParcial || selRep.includes(r.id));
+                      return (
+                        <View key={r.id} style={s.filaEntre} testID={'cliente-rep-' + r.id}>
+                          <TextoMinimal size={14} color={incluido ? MINIMAL.secundario : '#777780'} style={[s.flex, !incluido && permiteParcial ? s.tachado : null]}>{(r.nombre || 'Repuesto') + ((r.cantidad || 1) > 1 ? ' ×' + r.cantidad : '') + (repNoAprobado ? ' (no aprobado)' : '')}</TextoMinimal>
+                          <TextoMinimal size={14} color={incluido ? MINIMAL.secundario : '#777780'} style={!incluido && permiteParcial ? s.tachado : null}>{clp(valorRep(r))}</TextoMinimal>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            })}
 
-            {reps.length > 0 ? (
-              <View style={s.tarjeta}>
-                <Pressable onPress={() => setAbiertos((a) => ({ ...a, rep: !a.rep }))} style={s.filaEntre} accessibilityRole="button" testID="cliente-bloque-rep">
-                  <TextoMinimal peso="semi" size={17} style={s.flex}>Repuestos</TextoMinimal>
-                  <TextoMinimal peso="semi" size={17}>{clp(totalRep)}</TextoMinimal>
-                  {abiertos.rep ? <ChevronUp size={18} color={MINIMAL.secundario} /> : <ChevronDown size={18} color={MINIMAL.secundario} />}
-                </Pressable>
-                {abiertos.rep ? reps.map((r) => {
+            {repsIndependientes.length > 0 ? (
+              <View style={s.tarjeta} testID="cliente-bloque-rep">
+                <View style={s.filaEntre}>
+                  <TextoMinimal peso="semi" size={17} style={s.flex}>{lineasMo.length > 0 ? 'Otros repuestos' : 'Repuestos'}</TextoMinimal>
+                  <TextoMinimal peso="semi" size={17}>{clp(repsIndependientes.reduce((acc, r) => {
+                    const incluir = estado === 'aceptada' ? r.aprobado_cliente !== false : (!permiteParcial || selRep.includes(r.id));
+                    return acc + (incluir ? valorRep(r) : 0);
+                  }, 0))}</TextoMinimal>
+                </View>
+                {repsIndependientes.map((r) => {
                   const marcado = !permiteParcial || selRep.includes(r.id);
                   const noAprobado = estado === 'aceptada' && r.aprobado_cliente === false;
                   return (
-                    <Pressable key={r.id} onPress={() => toggleRep(r.id)} disabled={!permiteParcial} style={s.filaEntre} accessibilityRole={permiteParcial ? 'checkbox' : 'text'} accessibilityState={permiteParcial ? { checked: marcado } : undefined} testID={'cliente-rep-' + r.id}>
+                    <Pressable key={r.id} onPress={() => toggleRep(r.id)} disabled={!permiteParcial} style={[s.filaEntre, s.cabeceraServicio]} accessibilityRole={permiteParcial ? 'checkbox' : 'text'} accessibilityState={permiteParcial ? { checked: marcado } : undefined} testID={'cliente-rep-' + r.id}>
                       {permiteParcial ? <View style={[s.check, marcado && s.checkActivo]}>{marcado ? <Check size={13} color={MINIMAL.fondo} /> : null}</View> : null}
                       <TextoMinimal size={15} color={marcado && !noAprobado ? MINIMAL.secundario : '#63636A'} style={s.flex}>{(r.nombre || 'Repuesto') + ((r.cantidad || 1) > 1 ? ' ×' + r.cantidad : '') + (noAprobado ? ' (no aprobado)' : '')}</TextoMinimal>
-                      <TextoMinimal size={15} color={marcado && !noAprobado ? MINIMAL.tinta : '#63636A'}>{clp(r.subtotal_clp ?? (r.cantidad || 1) * (r.precio_unitario_clp || 0))}</TextoMinimal>
+                      <TextoMinimal size={15} color={marcado && !noAprobado ? MINIMAL.tinta : '#63636A'}>{clp(valorRep(r))}</TextoMinimal>
                     </Pressable>
                   );
-                }) : null}
+                })}
               </View>
+            ) : null}
+
+            {permiteParcial ? (
+              <TextoMinimal size={13} color={MINIMAL.secundario}>Los servicios que no apruebes no se realizarán.</TextoMinimal>
             ) : null}
 
             {doc.extras && doc.extras.length > 0 ? (
@@ -577,6 +623,12 @@ const s = StyleSheet.create({
   contenido: { padding: 20, gap: 14, paddingBottom: 24, width: '100%', maxWidth: 520, alignSelf: 'center' },
   tarjeta: { backgroundColor: '#1A1A1D', borderRadius: 18, padding: 16, gap: 10 },
   filaEntre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  tarjetaServicio: { borderWidth: 1, borderColor: '#2E2E33' },
+  tarjetaSeleccionada: { borderColor: '#777780' },
+  cabeceraServicio: { minHeight: 32 },
+  detalleServicio: { paddingLeft: 32, gap: 8 },
+  detalleSinCheck: { paddingLeft: 0 },
+  tachado: { textDecorationLine: 'line-through' },
   filaPaso: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   filaBotones: { flexDirection: 'row', gap: 8, marginTop: 4 },
   pastilla: { borderRadius: 14, backgroundColor: '#1F1F23', paddingHorizontal: 10, paddingVertical: 6 },
