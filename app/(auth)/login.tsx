@@ -90,7 +90,7 @@ export default function LoginScreen() {
         family_name?: string;
       }) => {
         router.push({
-          pathname: '/registro',
+          pathname: '/registro-taller',
           params: {
             email: profile?.email || '',
             firstName: profile?.given_name || '',
@@ -252,7 +252,7 @@ export default function LoginScreen() {
 
   const goRegister = (prefillEmail?: string) => {
     router.push({
-      pathname: '/registro',
+      pathname: '/registro-taller',
       params: { email: prefillEmail || email || '' },
     } as any);
   };
